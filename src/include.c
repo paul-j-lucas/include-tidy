@@ -820,8 +820,7 @@ static void maybe_print_include( tidy_include const *include,
   print_group group;
   if ( include->is_local )
     group = PRINT_LOCAL;
-  else if ( config_is_standard_include( include->rel_path,
-                                        args->source->lang ) )
+  else if ( cfg_is_standard_include( include->rel_path, args->source->lang ) )
     group = PRINT_STANDARD;
   else
     group = PRINT_3RD_PARTY;

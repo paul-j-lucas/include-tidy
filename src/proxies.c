@@ -129,7 +129,7 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
       // isn't a standard header.  The standard header should be a proxy for
       // the implementation header.
       //
-      !config_is_standard_include( included->rel_path, source->lang ) ||
+      !cfg_is_standard_include( included->rel_path, source->lang ) ||
 
       // This handles a case like:
       //

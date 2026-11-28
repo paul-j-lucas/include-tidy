@@ -75,17 +75,17 @@
 ////////// enums //////////////////////////////////////////////////////////////
 
 /**
- * Options for the config_open() function.
+ * Options for the cfg_open() function.
  */
-enum config_opts {
-  CONFIG_OPT_ERROR_IS_FATAL = 1 << 0,   ///< An error is fatal.
-  CONFIG_OPT_IGNORE_ENOENT  = 1 << 1    ///< Ignore file not found.
+enum cfg_opts {
+  CFG_OPT_ERROR_IS_FATAL = 1 << 0,      ///< An error is fatal.
+  CFG_OPT_IGNORE_ENOENT  = 1 << 1       ///< Ignore file not found.
 };
 
 /**
  * Table kind.
  */
-enum config_table_kind {
+enum cfg_table_kind {
   TABLE_NONE          = 0,              ///< No table.
   TABLE_INCLUDE_TIDY  = 1 << 0,         ///< The `include-tidy` table.
   TABLE_HEADER        = 1 << 1,         ///< Header table.
@@ -99,11 +99,11 @@ enum config_table_kind {
 
 ////////// typedefs ///////////////////////////////////////////////////////////
 
-typedef enum    config_opts           config_opts;
-typedef struct  config_key            config_key;
-typedef struct  config_parse_fn_args  config_parse_fn_args;
-typedef enum    config_table_kind     config_table_kind;
-typedef struct  symbol_includes       symbol_includes;
+typedef enum    cfg_opts          cfg_opts;
+typedef struct  cfg_key           cfg_key;
+typedef struct  cfg_parse_fn_args cfg_parse_fn_args;
+typedef enum    cfg_table_kind    cfg_table_kind;
+typedef struct  symbol_includes   symbol_includes;
 
 /**
  * Signature for a function that parses the value of a configuration key.
@@ -111,26 +111,26 @@ typedef struct  symbol_includes       symbol_includes;
  * @note Functions ending in `_string` are functions that assume the \ref
  * toml_value::type "type" of \a value is #TOML_STRING.
  *
- * @param config The configuration arguments to use.
+ * @param cfg The configuration arguments to use.
  */
-typedef void (*config_parse_fn)( config_parse_fn_args const *config );
+typedef void (*cfg_parse_fn)( cfg_parse_fn_args const *cfg );
 
 ////////// structs ////////////////////////////////////////////////////////////
 
 /**
  * Configuration key (in a table).
  */
-struct config_key {
+struct cfg_key {
   char const       *name;               ///< Key name.
-  config_table_kind ok_table_kinds;     ///< Table kind(s) OK in.
-  config_parse_fn   parse_fn;           ///< Value parsing function.
+  cfg_table_kind ok_table_kinds;        ///< Table kind(s) OK in.
+  cfg_parse_fn   parse_fn;              ///< Value parsing function.
 };
 
 /**
- * Arguments to a config_parse_fn.
+ * Arguments to a cfg_parse_fn.
  */
-struct config_parse_fn_args {
-  char const       *config_path;        ///< Configuration file path.
+struct cfg_parse_fn_args {
+  char const       *cfg_path;           ///< Configuration file path.
   tidy_source      *source;             ///< Source file being tidied.
   toml_table const *table;              ///< Current table.
   toml_key const   *key;                ///< Current key.
@@ -179,49 +179,49 @@ struct symbol_includes {
 
 ////////// local functions ////////////////////////////////////////////////////
 
-static void         add_c_includes_parse( config_parse_fn_args const* );
-static void         add_cxx_includes_parse( config_parse_fn_args const* );
-static void         align_column_parse( config_parse_fn_args const* );
-static void         all_includes_parse( config_parse_fn_args const* );
-static void         associated_header_parse( config_parse_fn_args const* );
-static void         color_parse( config_parse_fn_args const* );
-static void         comment_style_parse( config_parse_fn_args const* );
-static void         comment_symbols_parse( config_parse_fn_args const* );
+static void         add_c_includes_parse( cfg_parse_fn_args const* );
+static void         add_cxx_includes_parse( cfg_parse_fn_args const* );
+static void         align_column_parse( cfg_parse_fn_args const* );
+static void         all_includes_parse( cfg_parse_fn_args const* );
+static void         associated_header_parse( cfg_parse_fn_args const* );
+static void         color_parse( cfg_parse_fn_args const* );
+static void         comment_style_parse( cfg_parse_fn_args const* );
+static void         comment_symbols_parse( cfg_parse_fn_args const* );
 
 NODISCARD
-static FILE*        config_open( char const*, config_opts );
+static FILE*        cfg_open( char const*, cfg_opts );
 
-static void         elide_includes_parse( config_parse_fn_args const* );
-static void         elide_include_parse_string( config_parse_fn_args const* );
-static void         error_parse( config_parse_fn_args const* );
-static void         first_parse( config_parse_fn_args const* );
+static void         elide_includes_parse( cfg_parse_fn_args const* );
+static void         elide_include_parse_string( cfg_parse_fn_args const* );
+static void         error_parse( cfg_parse_fn_args const* );
+static void         first_parse( cfg_parse_fn_args const* );
 
 NODISCARD
 static char const*  home_dir( void );
 
-static void         ignore_as_argument_parse( config_parse_fn_args const* );
-static void         ignore_parse( config_parse_fn_args const* );
-static void         ignore_symbols_parse( config_parse_fn_args const* );
-static void         ignore_symbols_parse_string( config_parse_fn_args const* );
+static void         ignore_as_argument_parse( cfg_parse_fn_args const* );
+static void         ignore_parse( cfg_parse_fn_args const* );
+static void         ignore_symbols_parse( cfg_parse_fn_args const* );
+static void         ignore_symbols_parse_string( cfg_parse_fn_args const* );
 static void         include_handle( char const*, char const*, char const*,
                                     toml_loc const*, tidy_handling );
-static void         includes_parse( config_parse_fn_args const* );
-static void         includes_parse_string( config_parse_fn_args const* );
-static void         keep_includes_parse( config_parse_fn_args const* );
-static void         keep_includes_parse_string( config_parse_fn_args const* );
-static void         keep_parse( config_parse_fn_args const* );
-static void         line_length_parse( config_parse_fn_args const* );
-static void         print_invalid_value( config_parse_fn_args const*,
+static void         includes_parse( cfg_parse_fn_args const* );
+static void         includes_parse_string( cfg_parse_fn_args const* );
+static void         keep_includes_parse( cfg_parse_fn_args const* );
+static void         keep_includes_parse_string( cfg_parse_fn_args const* );
+static void         keep_parse( cfg_parse_fn_args const* );
+static void         line_length_parse( cfg_parse_fn_args const* );
+static void         print_invalid_value( cfg_parse_fn_args const*,
                                          toml_value const*, toml_type );
 static void         print_statistics( verbose_stat_ctx* );
-static void         proxy_parse( config_parse_fn_args const* );
-static void         proxy_parse_string( config_parse_fn_args const* );
-static void         std_c_includes_parse( config_parse_fn_args const* );
-static void         std_cxx_includes_parse( config_parse_fn_args const* );
+static void         proxy_parse( cfg_parse_fn_args const* );
+static void         proxy_parse_string( cfg_parse_fn_args const* );
+static void         std_c_includes_parse( cfg_parse_fn_args const* );
+static void         std_cxx_includes_parse( cfg_parse_fn_args const* );
 static void         symbol_include_add( char const*, tidy_include const* );
 static void         symbol_includes_cleanup( symbol_includes* );
-static void         symbols_parse( config_parse_fn_args const* );
-static void         symbols_parse_string( config_parse_fn_args const* );
+static void         symbols_parse( cfg_parse_fn_args const* );
+static void         symbols_parse_string( cfg_parse_fn_args const* );
 static void         toml_value_print( toml_value const*, FILE* );
 
 ////////// local constants ////////////////////////////////////////////////////
@@ -229,7 +229,7 @@ static void         toml_value_print( toml_value const*, FILE* );
 /**
  * Configuration keys.
  */
-static config_key const CONFIG_KEYS[] = {
+static cfg_key const CFG_KEYS[] = {
   { "add-c-includes",     TABLE_INCLUDE_TIDY,     &add_c_includes_parse     },
   { "add-cxx-includes",   TABLE_INCLUDE_TIDY,     &add_cxx_includes_parse   },
   { "align-column",       TABLE_INCLUDE_TIDY,     &align_column_parse       },
@@ -302,29 +302,28 @@ static rb_tree_t symbol_includes_map;
 /**
  * Parses a TOML bool value.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  * @param *rv_bool Receives the bool value.
  * @return Returns `true` only if a bool was parsed successfully.
  */
 NODISCARD
-static bool toml_bool_parse( config_parse_fn_args const *config,
-                             bool *rv_bool ) {
-  assert( config != NULL );
+static bool toml_bool_parse( cfg_parse_fn_args const *cfg, bool *rv_bool ) {
+  assert( cfg != NULL );
   assert( rv_bool != NULL );
 
-  if ( config->value->type != TOML_BOOL ) {
-    print_invalid_value( config, /*value=*/NULL, TOML_BOOL );
+  if ( cfg->value->type != TOML_BOOL ) {
+    print_invalid_value( cfg, /*value=*/NULL, TOML_BOOL );
     return false;
   }
 
-  *rv_bool = config->value->b;
+  *rv_bool = cfg->value->b;
   return true;
 }
 
 /**
  * Parses a TOML integer value.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  * @param value_min The minimum allowed value.
  * @param value_max The maximum allowed value.
  * @param rv_int Receives the integer value.
@@ -332,29 +331,29 @@ static bool toml_bool_parse( config_parse_fn_args const *config,
  * range.
  */
 NODISCARD
-static bool toml_int_parse( config_parse_fn_args const *config, long value_min,
+static bool toml_int_parse( cfg_parse_fn_args const *cfg, long value_min,
                             long value_max, long *rv_int ) {
-  assert( config != NULL );
+  assert( cfg != NULL );
   assert( rv_int != NULL );
 
-  if ( config->value->type != TOML_INT ) {
-    print_invalid_value( config, /*value=*/NULL, TOML_INT );
+  if ( cfg->value->type != TOML_INT ) {
+    print_invalid_value( cfg, /*value=*/NULL, TOML_INT );
     return false;
   }
-  if ( config->value->i < value_min || config->value->i > value_max ) {
-    print_invalid_value( config, /*value=*/NULL, TOML_INT );
+  if ( cfg->value->i < value_min || cfg->value->i > value_max ) {
+    print_invalid_value( cfg, /*value=*/NULL, TOML_INT );
     EPRINTF( "; must be %ld-%ld\n", value_min, value_max );
     return false;
   }
 
-  *rv_int = config->value->i;
+  *rv_int = cfg->value->i;
   return true;
 }
 
 /**
  * Parses a TOML array of strings values.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  * @param rv_array Receives the parsed array.
  * @return Returns `true` only if an array of strings was parsed successfully.
  *
@@ -362,26 +361,26 @@ static bool toml_int_parse( config_parse_fn_args const *config, long value_min,
  * @sa toml_string_parse()
  */
 NODISCARD
-static bool toml_string_array_parse( config_parse_fn_args const *config,
+static bool toml_string_array_parse( cfg_parse_fn_args const *cfg,
                                      array_t *rv_array ) {
-  assert( config != NULL );
+  assert( cfg != NULL );
   assert( rv_array != NULL );
 
-  if ( config->value->type != TOML_ARRAY ) {
-    print_invalid_value( config, /*value=*/NULL, TOML_ARRAY );
+  if ( cfg->value->type != TOML_ARRAY ) {
+    print_invalid_value( cfg, /*value=*/NULL, TOML_ARRAY );
     return false;
   }
 
   array_t array = ARRAY_INIT( sizeof(char*) );
   bool    ok = true;
 
-  if ( config->value->a.size > 0 ) {
-    array_reserve( &array, config->value->a.size );
+  if ( cfg->value->a.size > 0 ) {
+    array_reserve( &array, cfg->value->a.size );
 
-    for ( unsigned i = 0; i < config->value->a.size; ++i ) {
-      toml_value *const a_value = &config->value->a.values[i];
+    for ( unsigned i = 0; i < cfg->value->a.size; ++i ) {
+      toml_value *const a_value = &cfg->value->a.values[i];
       if ( a_value->type != TOML_STRING ) {
-        print_invalid_value( config, a_value, TOML_STRING );
+        print_invalid_value( cfg, a_value, TOML_STRING );
         ok = false;
         continue;
       }
@@ -401,35 +400,35 @@ static bool toml_string_array_parse( config_parse_fn_args const *config,
 /**
  * Parses either a TOML string value or an array of string values.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  * @param parse_fn The parse function to use.
  *
  * @sa toml_string_array_parse()
  * @sa toml_string_parse()
  */
 static
-void toml_string_or_string_array_parse( config_parse_fn_args const *config,
-                                        config_parse_fn parse_fn ) {
-  assert( config != NULL );
+void toml_string_or_string_array_parse( cfg_parse_fn_args const *cfg,
+                                        cfg_parse_fn parse_fn ) {
+  assert( cfg != NULL );
   assert( parse_fn != NULL );
 
-  switch ( config->value->type ) {
+  switch ( cfg->value->type ) {
     case TOML_STRING:
-      (*parse_fn)( config );
+      (*parse_fn)( cfg );
       break;
 
     case TOML_ARRAY:
-      for ( unsigned i = 0; i < config->value->a.size; ++i ) {
-        toml_value const *const a_value = &config->value->a.values[i];
+      for ( unsigned i = 0; i < cfg->value->a.size; ++i ) {
+        toml_value const *const a_value = &cfg->value->a.values[i];
         if ( a_value->type != TOML_STRING ) {
-          print_invalid_value( config, a_value, TOML_STRING );
+          print_invalid_value( cfg, a_value, TOML_STRING );
           continue;
         }
-        config_parse_fn_args const a_value_config = {
-          .source = config->source,
-          .config_path = config->config_path,
-          .table = config->table,
-          .key = config->key,
+        cfg_parse_fn_args const a_value_config = {
+          .source = cfg->source,
+          .cfg_path = cfg->cfg_path,
+          .table = cfg->table,
+          .key = cfg->key,
           .value = a_value
         };
         (*parse_fn)( &a_value_config );
@@ -438,13 +437,12 @@ void toml_string_or_string_array_parse( config_parse_fn_args const *config,
 
     default:
       print_file_error(
-        config->config_path, config->value->loc.line, config->value->loc.col,
-        ""
+        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col, ""
       );
-      toml_value_print( config->value, stderr );
+      toml_value_print( cfg->value, stderr );
       EPRINTF(
         ": invalid value for \"%s\"; expected string or array\n",
-        config->key->name
+        cfg->key->name
       );
       ++error_count;
   } // switch
@@ -453,7 +451,7 @@ void toml_string_or_string_array_parse( config_parse_fn_args const *config,
 /**
  * Parses a TOML string value.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  * @param rv_string Receives a pointer to the string.
  * @return Returns `true` only if a string was parsed successfully.
  *
@@ -461,17 +459,17 @@ void toml_string_or_string_array_parse( config_parse_fn_args const *config,
  * @sa toml_string_or_string_array_parse()
  */
 NODISCARD
-static bool toml_string_parse( config_parse_fn_args const *config,
+static bool toml_string_parse( cfg_parse_fn_args const *cfg,
                                char const **rv_string ) {
-  assert( config != NULL );
+  assert( cfg != NULL );
   assert( rv_string != NULL );
 
-  if ( config->value->type != TOML_STRING ) {
-    print_invalid_value( config, /*value=*/NULL, TOML_STRING );
+  if ( cfg->value->type != TOML_STRING ) {
+    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
     return false;
   }
 
-  *rv_string = config->value->s;
+  *rv_string = cfg->value->s;
   return true;
 }
 
@@ -480,13 +478,13 @@ static bool toml_string_parse( config_parse_fn_args const *config,
 /**
  * Parses the value of an `"add-c-includes"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa add_cxx_includes_parse()
  */
-static void add_c_includes_parse( config_parse_fn_args const *config ) {
+static void add_c_includes_parse( cfg_parse_fn_args const *cfg ) {
   array_t add_c_includes;
-  if ( !toml_string_array_parse( config, &add_c_includes ) )
+  if ( !toml_string_array_parse( cfg, &add_c_includes ) )
     return;
   array_push_array_back( &std_c_includes, &add_c_includes );
   array_cleanup( &add_c_includes, /*free_fn=*/NULL );
@@ -495,13 +493,13 @@ static void add_c_includes_parse( config_parse_fn_args const *config ) {
 /**
  * Parses the value of an `"add-cxx-includes"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa add_c_includes_parse()
  */
-static void add_cxx_includes_parse( config_parse_fn_args const *config ) {
+static void add_cxx_includes_parse( cfg_parse_fn_args const *cfg ) {
   array_t add_cxx_includes;
-  if ( !toml_string_array_parse( config, &add_cxx_includes ) )
+  if ( !toml_string_array_parse( cfg, &add_cxx_includes ) )
     return;
   array_push_array_back( &std_cxx_includes, &add_cxx_includes );
   array_cleanup( &add_cxx_includes, /*free_fn=*/NULL );
@@ -510,11 +508,11 @@ static void add_cxx_includes_parse( config_parse_fn_args const *config ) {
 /**
  * Parses the value of an `"align-column"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void align_column_parse( config_parse_fn_args const *config ) {
+static void align_column_parse( cfg_parse_fn_args const *cfg ) {
   long int_value;
-  if ( !toml_int_parse( config, 0, OPT_ALIGN_COLUMN_MAX, &int_value ) )
+  if ( !toml_int_parse( cfg, 0, OPT_ALIGN_COLUMN_MAX, &int_value ) )
     return;
   if ( !option_is_set( COPT(ALIGN_COLUMN) ) ) {
     opt_align_column = STATIC_CAST( unsigned, int_value );
@@ -525,11 +523,11 @@ static void align_column_parse( config_parse_fn_args const *config ) {
 /**
  * Parses the value of an `"all-includes"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void all_includes_parse( config_parse_fn_args const *config ) {
+static void all_includes_parse( cfg_parse_fn_args const *cfg ) {
   bool all_includes;
-  if ( !toml_bool_parse( config, &all_includes ) )
+  if ( !toml_bool_parse( cfg, &all_includes ) )
     return;
   if ( !option_is_set( COPT(ALL_INCLUDES) ) ) {
     opt_all_includes = all_includes;
@@ -540,41 +538,41 @@ static void all_includes_parse( config_parse_fn_args const *config ) {
 /**
  * Parses the value of an `"associated-header"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void associated_header_parse( config_parse_fn_args const *config ) {
-  assert( config != NULL );
+static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
 
-  char const *const ext = path_ext( config->table->key.name );
+  char const *const ext = path_ext( cfg->table->key.name );
   if ( ext != NULL && ext[0] != 'c' ) {
     print_file_error(
-      config->config_path, config->key->loc.line, config->key->loc.col,
+      cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
       "\"%s\": only non-header files may have an associated header\n",
-      config->table->key.name
+      cfg->table->key.name
     );
     ++error_count;
   }
 
   char const *string_value;
-  if ( !toml_string_parse( config, &string_value ) )
+  if ( !toml_string_parse( cfg, &string_value ) )
     return;
-  if ( strcmp( config->table->key.name, config->source->path ) == 0 )
-    config->source->assoc_header_rel_path = strdup_or_exit( string_value );
+  if ( strcmp( cfg->table->key.name, cfg->source->path ) == 0 )
+    cfg->source->assoc_header_rel_path = strdup_or_exit( string_value );
 }
 
 /**
  * Parses the value of an `"color"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void color_parse( config_parse_fn_args const *config ) {
+static void color_parse( cfg_parse_fn_args const *cfg ) {
   char const *string_value;
-  if ( !toml_string_parse( config, &string_value ) )
+  if ( !toml_string_parse( cfg, &string_value ) )
     return;
   if ( option_is_set( COPT(COLOR) ) )
     return;                             // LCOV_EXCL_LINE
   if ( !opt_color_parse( string_value ) ) {
-    print_invalid_value( config, /*value=*/NULL, TOML_STRING );
+    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
     EPUTS(
       "; must be one of "
       "\"always\", \"auto\", \"isatty\", \"never\", "
@@ -588,16 +586,16 @@ static void color_parse( config_parse_fn_args const *config ) {
 /**
  * Parses the value of an `"comment-style"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void comment_style_parse( config_parse_fn_args const *config ) {
+static void comment_style_parse( cfg_parse_fn_args const *cfg ) {
   char const *string_value;
-  if ( !toml_string_parse( config, &string_value ) )
+  if ( !toml_string_parse( cfg, &string_value ) )
     return;
   if ( option_is_set( COPT(COMMENT_STYLE) ) )
     return;                             // LCOV_EXCL_LINE
   if ( !opt_comment_style_parse( string_value ) ) {
-    print_invalid_value( config, /*value=*/NULL, TOML_STRING );
+    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
     EPUTS( "; must be one of \"//\", \"/*\", or \"none\"\n" );
     return;
   }
@@ -607,16 +605,16 @@ static void comment_style_parse( config_parse_fn_args const *config ) {
 /**
  * Parses the value of an `"comment-symbols"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void comment_symbols_parse( config_parse_fn_args const *config ) {
+static void comment_symbols_parse( cfg_parse_fn_args const *cfg ) {
   char const *string_value;
-  if ( !toml_string_parse( config, &string_value ) )
+  if ( !toml_string_parse( cfg, &string_value ) )
     return;
   if ( option_is_set( COPT(COMMENT_SYMBOLS) ) )
     return;                             // LCOV_EXCL_LINE
   if ( !opt_comment_symbols_parse( string_value ) ) {
-    print_invalid_value( config, /*value=*/NULL, TOML_STRING );
+    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
     EPUTS(
       "; must be one of "
       "\"alpha\", \"length\", \"ref-count\", or \"most-used\"\n"
@@ -629,32 +627,32 @@ static void comment_symbols_parse( config_parse_fn_args const *config ) {
 /**
  * Parses the value of an `"elide-includes"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa elide_include_parse_string()
  */
-static void elide_includes_parse( config_parse_fn_args const *config ) {
-  assert( config != NULL );
+static void elide_includes_parse( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
 
-  if ( strcmp( config->table->key.name, config->source->path ) == 0 )
-    toml_string_or_string_array_parse( config, &elide_include_parse_string );
+  if ( strcmp( cfg->table->key.name, cfg->source->path ) == 0 )
+    toml_string_or_string_array_parse( cfg, &elide_include_parse_string );
 }
 
 /**
  * Parses a single string value of an `"elide-includes"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa elide_includes_parse()
  * @sa include_handle()
  */
-static void elide_include_parse_string( config_parse_fn_args const *config ) {
-  assert( config != NULL );
-  assert( config->value->type == TOML_STRING );
+static void elide_include_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
 
   include_handle(
-    config->config_path, config->key->name,
-    config->value->s, &config->value->loc,
+    cfg->cfg_path, cfg->key->name,
+    cfg->value->s, &cfg->value->loc,
     TIDY_HANDLE_ELIDE
   );
 }
@@ -662,16 +660,16 @@ static void elide_include_parse_string( config_parse_fn_args const *config ) {
 /**
  * Parses the value of a `"error"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void error_parse( config_parse_fn_args const *config ) {
+static void error_parse( cfg_parse_fn_args const *cfg ) {
   char const *string_value;
-  if ( !toml_string_parse( config, &string_value ) )
+  if ( !toml_string_parse( cfg, &string_value ) )
     return;
   if ( option_is_set( COPT(ERROR) ) )
     return;                             // LCOV_EXCL_LINE
   if ( !opt_error_parse( string_value ) ) {
-    print_invalid_value( config, /*value=*/NULL, TOML_STRING );
+    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
     EPUTS( "; must be one of \"always\", \"never\", or \"violations\"\n" );
   }
   option_mark_set( COPT(ERROR) );
@@ -680,20 +678,20 @@ static void error_parse( config_parse_fn_args const *config ) {
 /**
  * Parses the value of an `"first"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void first_parse( config_parse_fn_args const *config ) {
+static void first_parse( cfg_parse_fn_args const *cfg ) {
   bool first;
-  if ( !toml_bool_parse( config, &first ) || !first )
+  if ( !toml_bool_parse( cfg, &first ) || !first )
     return;
 
   ht_iterator_t it;
-  size_t const  rel_path_len = strlen( config->table->key.name );
+  size_t const  rel_path_len = strlen( cfg->table->key.name );
 
   ht_iterator_init( &it, &tidy_include_set );
   for ( tidy_include *include; (include = ht_iterator_next( &it )) != NULL; ) {
     if ( path_ends_with( include->abs_path, strlen( include->abs_path ),
-                         config->table->key.name, rel_path_len ) ) {
+                         cfg->table->key.name, rel_path_len ) ) {
       include->sort_rank = TIDY_SORT_FIRST;
     }
   } // for
@@ -702,65 +700,65 @@ static void first_parse( config_parse_fn_args const *config ) {
 /**
  * Parses the value of an `"ignore-as-argument"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void ignore_as_argument_parse( config_parse_fn_args const *config ) {
+static void ignore_as_argument_parse( cfg_parse_fn_args const *cfg ) {
   bool ignore;
-  if ( !toml_bool_parse( config, &ignore ) || !ignore )
+  if ( !toml_bool_parse( cfg, &ignore ) || !ignore )
     return;
-  if ( strcmp( config->table->key.name, config->source->path ) == 0 )
-    config->source->is_ignored = true;
+  if ( strcmp( cfg->table->key.name, cfg->source->path ) == 0 )
+    cfg->source->is_ignored = true;
 };
 
 /**
  * Parses the value of an `"ignore"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void ignore_parse( config_parse_fn_args const *config ) {
+static void ignore_parse( cfg_parse_fn_args const *cfg ) {
   bool ignore;
-  if ( !toml_bool_parse( config, &ignore ) || !ignore )
+  if ( !toml_bool_parse( cfg, &ignore ) || !ignore )
     return;
   ht_table_insert(
-    &ignore_symbol_set, CONST_CAST( char*, config->table->key.name ),
-    strlen( config->table->key.name ) + 1/*\0*/
+    &ignore_symbol_set, CONST_CAST( char*, cfg->table->key.name ),
+    strlen( cfg->table->key.name ) + 1/*\0*/
   );
 }
 
 /**
  * Parses the value of an `"ignore-symbols"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa ignore_symbols_parse_string()
  */
-static void ignore_symbols_parse( config_parse_fn_args const *config ) {
-  assert( config != NULL );
+static void ignore_symbols_parse( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
 
-  if ( strcmp( config->table->key.name, config->source->path ) == 0 )
-    toml_string_or_string_array_parse( config, &ignore_symbols_parse_string );
+  if ( strcmp( cfg->table->key.name, cfg->source->path ) == 0 )
+    toml_string_or_string_array_parse( cfg, &ignore_symbols_parse_string );
 }
 
 /**
  * Parses a single string value of an `"ignore-symbols"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa ignore_symbols_parse()
  */
-static void ignore_symbols_parse_string( config_parse_fn_args const *config ) {
-  assert( config != NULL );
-  assert( config->value->type == TOML_STRING );
+static void ignore_symbols_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
 
   ht_insert_rv_t const hti = ht_table_insert(
-    &ignore_symbol_set, CONST_CAST( char*, config->value->s ),
-    strlen( config->value->s ) + 1/*\0*/
+    &ignore_symbol_set, CONST_CAST( char*, cfg->value->s ),
+    strlen( cfg->value->s ) + 1/*\0*/
   );
   if ( !hti.inserted ) {
     print_file_warning(
-      config->config_path, config->value->loc.line, config->value->loc.col,
+      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
       "\"%s\" already ignored\n",
-      config->value->s
+      cfg->value->s
     );
     ++warning_count;
   }
@@ -769,61 +767,60 @@ static void ignore_symbols_parse_string( config_parse_fn_args const *config ) {
 /**
  * Parses the value of an `"includes"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa includes_parse_string()
  */
-static void includes_parse( config_parse_fn_args const *config ) {
-  toml_string_or_string_array_parse( config, &includes_parse_string );
+static void includes_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &includes_parse_string );
 }
 
 /**
  * Parses a single string value of an `"includes"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa includes_parse()
  * @sa symbols_parse_string()
  */
-static void includes_parse_string( config_parse_fn_args const *config ) {
-  assert( config != NULL );
-  assert( config->value->type == TOML_STRING );
+static void includes_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
 
   tidy_include const *const to_include =
-    include_find_or_add_by_rel_path( config->source, config->value->s );
+    include_find_or_add_by_rel_path( cfg->source, cfg->value->s );
   if ( to_include != NULL )
-    symbol_include_add( config->table->key.name, to_include );
+    symbol_include_add( cfg->table->key.name, to_include );
 }
 
 /**
  * Parses the value of an `"keep-includes"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa keep_includes_parse_string()
  */
-static void keep_includes_parse( config_parse_fn_args const *config ) {
-  assert( config != NULL );
+static void keep_includes_parse( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
 
-  if ( strcmp( config->table->key.name, config->source->path ) == 0 )
-    toml_string_or_string_array_parse( config, &keep_includes_parse_string );
+  if ( strcmp( cfg->table->key.name, cfg->source->path ) == 0 )
+    toml_string_or_string_array_parse( cfg, &keep_includes_parse_string );
 }
 
 /**
  * Parses a single string value of a `"keep-includes"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa include_handle()
  * @sa keep_includes_parse()
  */
-static void keep_includes_parse_string( config_parse_fn_args const *config ) {
-  assert( config != NULL );
-  assert( config->value->type == TOML_STRING );
+static void keep_includes_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
 
   include_handle(
-    config->config_path, config->key->name,
-    config->value->s, &config->value->loc,
+    cfg->cfg_path, cfg->key->name, cfg->value->s, &cfg->value->loc,
     TIDY_HANDLE_KEEP
   );
 }
@@ -831,17 +828,16 @@ static void keep_includes_parse_string( config_parse_fn_args const *config ) {
 /**
  * Parses the value of a `"keep"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa include_handle()
  */
-static void keep_parse( config_parse_fn_args const *config ) {
+static void keep_parse( cfg_parse_fn_args const *cfg ) {
   bool keep;
-  if ( !toml_bool_parse( config, &keep ) || !keep )
+  if ( !toml_bool_parse( cfg, &keep ) || !keep )
     return;
   include_handle(
-    config->config_path, config->key->name,
-    config->table->key.name, &config->table->key.loc,
+    cfg->cfg_path, cfg->key->name, cfg->table->key.name, &cfg->table->key.loc,
     TIDY_HANDLE_KEEP
   );
 }
@@ -849,11 +845,11 @@ static void keep_parse( config_parse_fn_args const *config ) {
 /**
  * Parses the value of a `"line-length"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void line_length_parse( config_parse_fn_args const *config ) {
+static void line_length_parse( cfg_parse_fn_args const *cfg ) {
   long int_value;
-  if ( !toml_int_parse( config, 0, OPT_LINE_LENGTH_MAX, &int_value ) )
+  if ( !toml_int_parse( cfg, 0, OPT_LINE_LENGTH_MAX, &int_value ) )
     return;
   if ( !option_is_set( COPT(LINE_LENGTH) ) ) {
     opt_line_length = STATIC_CAST( unsigned, int_value );
@@ -864,34 +860,34 @@ static void line_length_parse( config_parse_fn_args const *config ) {
 /**
  * Parses the value of a `"proxy"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void proxy_parse( config_parse_fn_args const *config ) {
-  toml_string_or_string_array_parse( config, &proxy_parse_string );
+static void proxy_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &proxy_parse_string );
 }
 
 /**
  * Parses a single string value of a `"proxy"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void proxy_parse_string( config_parse_fn_args const *config ) {
-  assert( config != NULL );
+static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
 
   tidy_include *const to_include =
-    include_find_by_rel_path( config->source, config->table->key.name );
+    include_find_by_rel_path( cfg->source, cfg->table->key.name );
   if ( unlikely( to_include == NULL ) )
     return;                             // LCOV_EXCL_LINE
 
   ht_iterator_t it;
-  size_t const  rel_path_len = strlen( config->value->s );
+  size_t const  rel_path_len = strlen( cfg->value->s );
 
   ht_iterator_init( &it, &tidy_include_set );
   for ( tidy_include *from_include;
         (from_include = ht_iterator_next( &it )) != NULL; ) {
     if ( !path_ends_with( from_include->abs_path,
                           strlen( from_include->abs_path ),
-                          config->value->s, rel_path_len ) ) {
+                          cfg->value->s, rel_path_len ) ) {
       continue;
     }
     if ( from_include->proxy != NULL ) {
@@ -905,7 +901,7 @@ static void proxy_parse_string( config_parse_fn_args const *config ) {
     }
     else if ( include_proxy_would_cycle( from_include, to_include ) ) {
       print_file_warning(
-        config->config_path, config->value->loc.line, config->value->loc.col,
+        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
         "\"%s\" <-> \"%s\" proxy cycle detected\n",
         from_include->rel_path,
         to_include->rel_path
@@ -922,50 +918,50 @@ static void proxy_parse_string( config_parse_fn_args const *config ) {
 /**
  * Parses the value of an `"std-c-includes"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void std_c_includes_parse( config_parse_fn_args const *config ) {
+static void std_c_includes_parse( cfg_parse_fn_args const *cfg ) {
   if ( std_c_includes.len == 0 )
-    PJL_DISCARD_RV( toml_string_array_parse( config, &std_c_includes ) );
+    PJL_DISCARD_RV( toml_string_array_parse( cfg, &std_c_includes ) );
 }
 
 /**
  * Parses the value of an `"std-cxx-includes"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  */
-static void std_cxx_includes_parse( config_parse_fn_args const *config ) {
+static void std_cxx_includes_parse( cfg_parse_fn_args const *cfg ) {
   if ( std_cxx_includes.len == 0 )
-    PJL_DISCARD_RV( toml_string_array_parse( config, &std_cxx_includes ) );
+    PJL_DISCARD_RV( toml_string_array_parse( cfg, &std_cxx_includes ) );
 }
 
 /**
  * Parses the value of a `"symbols"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa symbols_parse_string()
  */
-static void symbols_parse( config_parse_fn_args const *config ) {
-  toml_string_or_string_array_parse( config, &symbols_parse_string );
+static void symbols_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &symbols_parse_string );
 }
 
 /**
  * Parses a single string value of a `"symbols"` key.
  *
- * @param config The config_parse_fn_args to use.
+ * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa includes_parse_string()
  * @sa symbols_parse()
  */
-static void symbols_parse_string( config_parse_fn_args const *config ) {
-  assert( config != NULL );
-  assert( config->value->type == TOML_STRING );
+static void symbols_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
 
   tidy_include const *const to_include =
-    include_find_or_add_by_rel_path( config->source, config->table->key.name );
+    include_find_or_add_by_rel_path( cfg->source, cfg->table->key.name );
   if ( to_include != NULL )
-    symbol_include_add( config->value->s, to_include );
+    symbol_include_add( cfg->value->s, to_include );
 }
 
 ////////// local functions ////////////////////////////////////////////////////
@@ -973,7 +969,7 @@ static void symbols_parse_string( config_parse_fn_args const *config ) {
 /**
  * Cleans-up all configuration data.
  */
-static void config_cleanup( void ) {
+static void cfg_cleanup( void ) {
   verbose_print_statistics( &print_statistics );
   array_cleanup( &std_c_includes, &free_pptr );
   array_cleanup( &std_cxx_includes, &free_pptr );
@@ -1005,15 +1001,15 @@ static void config_cleanup( void ) {
  * @endparblock
  *
  * @param source_path The source path being tidied.
- * @param config_path The configuration file path.  May be NULL.
+ * @param cfg_path The configuration file path.  May be NULL.
  * @param rv_path_buf A path to receive the path of the configuration file that
  * was found, if any.
  * @return Returns the `FILE*` for the configuration file if found or NULL if
  * not.
  */
 NODISCARD
-static FILE* config_file_find( char const *source_path, char const *config_path,
-                               strbuf_t *rv_path_buf ) {
+static FILE* cfg_file_find( char const *source_path, char const *cfg_path,
+                            strbuf_t *rv_path_buf ) {
   assert( source_path != NULL );
   assert( rv_path_buf != NULL );
 
@@ -1021,16 +1017,16 @@ static FILE* config_file_find( char const *source_path, char const *config_path,
   // due to the fallthroughs between cases.
   static unsigned case_num = 1;
 
-  FILE *config_file = NULL;
+  FILE *cfg_file = NULL;
   strbuf_t path_buf = STRBUF_INIT();
 
   switch ( case_num ) {
     case 1:
       // Try --config/-c command-line option.
       ++case_num;
-      config_file = config_open( config_path, CONFIG_OPT_ERROR_IS_FATAL );
-      if ( config_file != NULL ) {
-        strbuf_puts( &path_buf, config_path );
+      cfg_file = cfg_open( cfg_path, CFG_OPT_ERROR_IS_FATAL );
+      if ( cfg_file != NULL ) {
+        strbuf_puts( &path_buf, cfg_path );
         break;
       }
       FALLTHROUGH;
@@ -1043,8 +1039,8 @@ static FILE* config_file_find( char const *source_path, char const *config_path,
       strbuf_reset( &path_buf );
       strbuf_puts( &path_buf, source_dirname );
       strbuf_paths( &path_buf, PACKAGE ".toml" );
-      config_file = config_open( path_buf.str, CONFIG_OPT_IGNORE_ENOENT );
-      if ( config_file != NULL )
+      cfg_file = cfg_open( path_buf.str, CFG_OPT_IGNORE_ENOENT );
+      if ( cfg_file != NULL )
         break;
       FALLTHROUGH;
 
@@ -1064,8 +1060,8 @@ static FILE* config_file_find( char const *source_path, char const *config_path,
         strbuf_reset( &path_buf );
         strbuf_putsn( &path_buf, cwd_path, cwd_path_len );
         strbuf_paths( &path_buf, PACKAGE ".toml" );
-        config_file = config_open( path_buf.str, CONFIG_OPT_IGNORE_ENOENT );
-        if ( config_file != NULL )
+        cfg_file = cfg_open( path_buf.str, CFG_OPT_IGNORE_ENOENT );
+        if ( cfg_file != NULL )
           break;
       }
       FALLTHROUGH;
@@ -1075,10 +1071,9 @@ static FILE* config_file_find( char const *source_path, char const *config_path,
       // $HOME/.config/include-tidy/config.toml.
       ++case_num;
       strbuf_reset( &path_buf );
-      char const *const config_home =
-        null_if_empty( getenv( "XDG_CONFIG_HOME" ) );
-      if ( config_home != NULL ) {
-        strbuf_puts( &path_buf, config_home );
+      char const *const cfg_home = null_if_empty( getenv( "XDG_CONFIG_HOME" ) );
+      if ( cfg_home != NULL ) {
+        strbuf_puts( &path_buf, cfg_home );
       }
       else {
         char const *const home = home_dir();
@@ -1090,8 +1085,8 @@ static FILE* config_file_find( char const *source_path, char const *config_path,
       if ( path_buf.len > 0 ) {
         strbuf_paths( &path_buf, PACKAGE );
         strbuf_paths( &path_buf, "config.toml" );
-        config_file = config_open( path_buf.str, CONFIG_OPT_IGNORE_ENOENT );
-        if ( config_file != NULL )
+        cfg_file = cfg_open( path_buf.str, CFG_OPT_IGNORE_ENOENT );
+        if ( cfg_file != NULL )
           break;
       }
       FALLTHROUGH;
@@ -1100,52 +1095,52 @@ static FILE* config_file_find( char const *source_path, char const *config_path,
       // Try $XDG_CONFIG_DIRS/include-tidy/config.toml or
       // /etc/xdg/include-tidy/config.toml.
       ++case_num;
-      char const *config_dirs = null_if_empty( getenv( "XDG_CONFIG_DIRS" ) );
-      if ( config_dirs == NULL ) {
+      char const *cfg_dirs = null_if_empty( getenv( "XDG_CONFIG_DIRS" ) );
+      if ( cfg_dirs == NULL ) {
         if ( (opt_test & TIDY_TEST_NO_ETC_XDG) == 1 )
           break;
-        config_dirs = "/etc/xdg";       // LCOV_EXCL_LINE
+        cfg_dirs = "/etc/xdg";          // LCOV_EXCL_LINE
       }
       for (;;) {
-        char const *const next_sep = strchr( config_dirs, ':' );
+        char const *const next_sep = strchr( cfg_dirs, ':' );
         size_t const dir_len = next_sep != NULL ?
-          STATIC_CAST( size_t, next_sep - config_dirs ) :
-          strlen( config_dirs );
+          STATIC_CAST( size_t, next_sep - cfg_dirs ) :
+          strlen( cfg_dirs );
         if ( dir_len > 0 ) {
           strbuf_reset( &path_buf );
-          strbuf_putsn( &path_buf, config_dirs, dir_len );
+          strbuf_putsn( &path_buf, cfg_dirs, dir_len );
           strbuf_paths( &path_buf, PACKAGE );
           strbuf_paths( &path_buf, "config.toml" );
-          config_file = config_open( path_buf.str, CONFIG_OPT_IGNORE_ENOENT );
-          if ( config_file != NULL )
+          cfg_file = cfg_open( path_buf.str, CFG_OPT_IGNORE_ENOENT );
+          if ( cfg_file != NULL )
             break;
         }
         if ( next_sep == NULL )
           break;
-        config_dirs = next_sep + 1;
+        cfg_dirs = next_sep + 1;
       } // for
   } // switch
 
-  if ( config_file != NULL )
+  if ( cfg_file != NULL )
     *rv_path_buf = path_buf;
   else
     strbuf_cleanup( &path_buf );
-  return config_file;
+  return cfg_file;
 }
 
 /**
- * Attempts to find the config_key having \a key_name.
+ * Attempts to find the cfg_key having \a key_name.
  *
  * @param key_name The name of the configuration key to find.
- * @return Returns a pointer to the corresponding config_key or NULL if \a
- * key_name does not correspond to a config_key.
+ * @return Returns a pointer to the corresponding cfg_key or NULL if \a
+ * key_name does not correspond to a cfg_key.
  */
 NODISCARD
-static config_key const* config_key_find( char const *key_name ) {
+static cfg_key const* cfg_key_find( char const *key_name ) {
   assert( key_name != NULL );
 
   // For such a small set, linear search is good enough.
-  FOREACH_ARRAY_ELEMENT( config_key, key, CONFIG_KEYS ) {
+  FOREACH_ARRAY_ELEMENT( cfg_key, key, CFG_KEYS ) {
     if ( strcmp( key_name, key->name ) == 0 )
       return key;
   } // for
@@ -1154,64 +1149,64 @@ static config_key const* config_key_find( char const *key_name ) {
 }
 
 /**
- * Tries to open a configuration file given by \a config_path.
+ * Tries to open a configuration file given by \a cfg_path.
  *
- * @param config_path The configuration file path.  May be NULL.
+ * @param cfg_path The configuration file path.  May be NULL.
  * @param opts The configuration options, if any.
  * @return Returns a `FILE*` to the open file upon success or NULL upon either
- * error or if \a config_path is NULL.
+ * error or if \a cfg_path is NULL.
  */
 NODISCARD
-static FILE* config_open( char const *config_path, config_opts opts ) {
-  if ( config_path == NULL )
+static FILE* cfg_open( char const *cfg_path, cfg_opts opts ) {
+  if ( cfg_path == NULL )
     return NULL;
 
-  FILE *const config_file = fopen( config_path, "r" );
-  bool const  ok = config_file != NULL;
+  FILE *const cfg_file = fopen( cfg_path, "r" );
+  bool const  ok = cfg_file != NULL;
   static bool printed_configuration_header;
 
-  if ( IS_VERBOSE( CONFIG_FILES ) ) {
+  if ( IS_VERBOSE( CFG_FILES ) ) {
     // LCOV_EXCL_START: configuration paths are absolute
     if ( verbose_new_section( &printed_configuration_header ) )
       verbose_printf( "configuration files:\n" );
-    verbose_printf( "  \"%s\": %s\n", config_path, ok ? "OK" : STRERROR() );
+    verbose_printf( "  \"%s\": %s\n", cfg_path, ok ? "OK" : STRERROR() );
     // LCOV_EXCL_STOP
   }
 
   if ( !ok ) {
     switch ( errno ) {
       case ENOENT:
-        if ( (opts & CONFIG_OPT_IGNORE_ENOENT) != 0 )
+        if ( (opts & CFG_OPT_IGNORE_ENOENT) != 0 )
           break;
         FALLTHROUGH;
       default:
-        if ( (opts & CONFIG_OPT_ERROR_IS_FATAL) != 0 ) {
-          print_file_error( config_path, 0, 0, "%s\n", STRERROR() );
+        if ( (opts & CFG_OPT_ERROR_IS_FATAL) != 0 ) {
+          print_file_error( cfg_path, 0, 0, "%s\n", STRERROR() );
           exit( EX_NOINPUT );
         }
-        print_file_warning( config_path, 0, 0, "%s\n", STRERROR() );
+        print_file_warning( cfg_path, 0, 0, "%s\n", STRERROR() );
         ++warning_count;
         break;
     } // switch
   }
 
-  return config_file;
+  return cfg_file;
 }
 
 /**
  * Parses a configuration file.
  *
  * @param source The source file being tidied.
- * @param config_path The configurarion file path.
- * @param config_file The `FILE*` corresponding to \a config_path.
+ * @param cfg_path The configurarion file path.
+ * @param cfg_file The `FILE*` corresponding to \a cfg_path.
  */
-static void config_parse( tidy_source *source, char const *config_path,
-                          FILE *config_file ) {
-  assert( config_path != NULL );
-  assert( config_file != NULL );
+static void cfg_parse( tidy_source *source, char const *cfg_path,
+                       FILE *cfg_file ) {
+  assert( cfg_path != NULL );
+  assert( cfg_file != NULL );
 
   toml_file toml;
-  toml_file_init( &toml, config_file );
+  toml_file_init( &toml, cfg_file );
 
   toml_table table;
   toml_table_init( &table );
@@ -1219,7 +1214,7 @@ static void config_parse( tidy_source *source, char const *config_path,
   while ( toml_table_next( &toml, &table ) ) {
     if ( table.key.name == NULL ) {
       print_file_error(
-        config_path, toml.loc.line, 1,
+        cfg_path, toml.loc.line, 1,
         "required table header missing\n"
       );
       ++error_count;
@@ -1227,14 +1222,14 @@ static void config_parse( tidy_source *source, char const *config_path,
     }
     if ( toml_table_empty( &table ) ) {
       print_file_warning(
-        config_path, table.key.loc.line, table.key.loc.col,
+        cfg_path, table.key.loc.line, table.key.loc.col,
         "\"%s\": empty table\n", table.key.name
       );
       ++warning_count;
       continue;
     }
 
-    config_table_kind ok_table_kinds =
+    cfg_table_kind ok_table_kinds =
       strcmp( table.key.name, TABLE_INCLUDE_TIDY_NAME ) == 0 ?
         TABLE_INCLUDE_TIDY : TABLE_NONE;
 
@@ -1242,10 +1237,10 @@ static void config_parse( tidy_source *source, char const *config_path,
     toml_iterator_init( &it, &table );
     for ( toml_key_value const *kv;
           (kv = toml_iterator_next( &it )) != NULL; ) {
-      config_key const *const found_key = config_key_find( kv->key.name );
+      cfg_key const *const found_key = cfg_key_find( kv->key.name );
       if ( found_key == NULL ) {
         print_file_error(
-          config_path, kv->key.loc.line, kv->key.loc.col,
+          cfg_path, kv->key.loc.line, kv->key.loc.col,
           "\"%s\": unknown key\n", kv->key.name
         );
         ++error_count;
@@ -1260,7 +1255,7 @@ static void config_parse( tidy_source *source, char const *config_path,
       else if ( (found_key->ok_table_kinds & ok_table_kinds) == 0 ) {
         assert( ok_table_kinds < ARRAY_SIZE( TABLE_KINDS ) );
         print_file_error(
-          config_path, kv->key.loc.line, kv->key.loc.col,
+          cfg_path, kv->key.loc.line, kv->key.loc.col,
           "\"%s\": key not allowed in %s table%s; allowed only in %s table%s\n",
           found_key->name,
           TABLE_KINDS[ ok_table_kinds ],
@@ -1272,14 +1267,14 @@ static void config_parse( tidy_source *source, char const *config_path,
         continue;
       }
 
-      config_parse_fn_args const config = {
+      cfg_parse_fn_args const cfg = {
         .source = source,
-        .config_path = config_path,
+        .cfg_path = cfg_path,
         .table = &table,
         .key = &kv->key,
         .value = &kv->value
       };
-      (*found_key->parse_fn)( &config );
+      (*found_key->parse_fn)( &cfg );
     } // for
   } // while
 
@@ -1287,7 +1282,7 @@ static void config_parse( tidy_source *source, char const *config_path,
 
   if ( toml.error ) {
     print_file_error(
-      config_path, toml.loc.line, toml.loc.col,
+      cfg_path, toml.loc.line, toml.loc.col,
       "%s\n", toml_error_msg( &toml )
     );
     ++error_count;
@@ -1341,16 +1336,16 @@ static char const* home_dir( void ) {
  * Sets the \ref tidy_include::handling "handling" field of the include file(s)
  * having \a rel_path to \a handling.
  *
- * @param config_path The configuration file path.
+ * @param cfg_path The configuration file path.
  * @param key_name The current key name.
  * @param rel_path The relative path of the include file to use.
  * @param loc The location of \a rel_path.
  * @param handling The handling to set.
  */
-static void include_handle( char const *config_path, char const *key_name,
+static void include_handle( char const *cfg_path, char const *key_name,
                             char const *rel_path, toml_loc const *loc,
                             tidy_handling handling ) {
-  assert( config_path != NULL );
+  assert( cfg_path != NULL );
   assert( key_name != NULL );
   assert( rel_path != NULL );
   assert( loc != NULL );
@@ -1368,7 +1363,7 @@ static void include_handle( char const *config_path, char const *key_name,
       }
       else if ( include->handling != handling ) {
         print_file_error(
-          config_path, loc->line, loc->col,
+          cfg_path, loc->line, loc->col,
           "%s \"%s\": previously %s\n",
           key_name,
           rel_path,
@@ -1417,24 +1412,24 @@ static bool is_standard_include( char const *rel_path,
 /**
  * Prints an error message saying that \a value is invalid.
  *
- * @param config The config_parse_fn_args to use.
- * @param value The toml_value to use.  If NULL, then \a config's \ref
- * config_parse_fn_args::value "value" is used instead.
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param value The toml_value to use.  If NULL, then \a cfg's \ref
+ * cfg_parse_fn_args::value "value" is used instead.
  * @param expected The expected type.  If not equal to \a value's type, then
  * <tt>&quot;; expected </tt><i>type</i><tt>&quot;</tt> is printed followed by
  * a newline; otherwise no newline is printed.
  *
  * @note \ref error_count is incremented.
  */
-static void print_invalid_value( config_parse_fn_args const *config,
+static void print_invalid_value( cfg_parse_fn_args const *cfg,
                                  toml_value const *value, toml_type expected ) {
-  assert( config != NULL );
+  assert( cfg != NULL );
   if ( value == NULL )
-    value = config->value;
+    value = cfg->value;
 
-  print_file_error( config->config_path, value->loc.line, value->loc.col, "" );
+  print_file_error( cfg->cfg_path, value->loc.line, value->loc.col, "" );
   toml_value_print( value, stderr );
-  EPRINTF( ": invalid value for \"%s\"", config->key->name );
+  EPRINTF( ": invalid value for \"%s\"", cfg->key->name );
   if ( value->type != expected )
     EPRINTF( "; expected %s\n", toml_type_name( expected ) );
 
@@ -1581,7 +1576,7 @@ static void toml_value_print( toml_value const *value, FILE *fout ) {
 
 ////////// extern functions ///////////////////////////////////////////////////
 
-void config_init( tidy_source *source ) {
+void cfg_init( tidy_source *source ) {
   assert( source != NULL );
   ASSERT_RUN_ONCE();
 
@@ -1594,17 +1589,17 @@ void config_init( tidy_source *source ) {
     &symbol_includes_map, RB_DINT,
     POINTER_CAST( rb_cmp_fn_t, &symbol_includes_cmp )
   );
-  ATEXIT( &config_cleanup );
+  ATEXIT( &cfg_cleanup );
 
   bool found_at_least_1 = false;
   strbuf_t path_buf = STRBUF_INIT();
   do {
-    FILE *const config_file =
-      config_file_find( source->path, opt_config_path, &path_buf );
-    if ( config_file == NULL )
+    FILE *const cfg_file =
+      cfg_file_find( source->path, opt_config_path, &path_buf );
+    if ( cfg_file == NULL )
       break;
-    config_parse( source, path_buf.str, config_file );
-    fclose( config_file );
+    cfg_parse( source, path_buf.str, cfg_file );
+    fclose( cfg_file );
     found_at_least_1 = true;
     strbuf_reset( &path_buf );
     warning_count = 0;
@@ -1616,12 +1611,11 @@ void config_init( tidy_source *source ) {
     exit( EX_CONFIG );
   }
 
-  if ( IS_VERBOSE( CONFIG_SYMBOLS ) )
+  if ( IS_VERBOSE( CFG_SYMBOLS ) )
     symbol_includes_dump();             // LCOV_EXCL_LINE
 }
 
-bool config_is_standard_include( char const *rel_path,
-                                 enum CXLanguageKind lang ) {
+bool cfg_is_standard_include( char const *rel_path, enum CXLanguageKind lang ) {
   assert( rel_path != NULL );
   assert( path_is_relative( rel_path ) );
 
@@ -1630,7 +1624,7 @@ bool config_is_standard_include( char const *rel_path,
           is_standard_include( rel_path, &std_c_includes );
 }
 
-CXFile config_symbol_get_include( char const *sym_name ) {
+CXFile cfg_symbol_get_include( char const *sym_name ) {
   assert( sym_name != NULL );
 
   symbol_includes find_si = { .from_sym_name = sym_name };
@@ -1657,7 +1651,7 @@ CXFile config_symbol_get_include( char const *sym_name ) {
   return best_include != NULL ? best_include->file : NULL;
 }
 
-bool config_symbol_is_ignored( char const *sym_name ) {
+bool cfg_symbol_is_ignored( char const *sym_name ) {
   return ht_table_find( &ignore_symbol_set, sym_name ) != NULL;
 }
 

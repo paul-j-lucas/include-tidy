@@ -284,7 +284,7 @@ static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
     strdup_or_exit( found_tdef->alias_name ) :
     tidy_Cursor_getScopedSpelling( name_csr );
 
-  if ( config_symbol_is_ignored( sym_name ) )
+  if ( cfg_symbol_is_ignored( sym_name ) )
     goto done;
 
   tidy_symbol new_sym = {
@@ -297,7 +297,7 @@ static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
   tidy_symbol *const sym = HT_DINT( hti.entry );
   ++sym->ref_count;
 
-  CXFile include_file = config_symbol_get_include( sym->name );
+  CXFile include_file = cfg_symbol_get_include( sym->name );
   if ( include_file == NULL )
     include_file = sym_file;
   tidy_include const *const to_include =

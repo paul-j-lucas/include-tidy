@@ -57,7 +57,7 @@
  *
  * @note This function must be called at most once.
  */
-void config_init( tidy_source *source );
+void cfg_init( tidy_source *source );
 
 /**
  * Gets whether \a rel_path refers to a standard C, C++, POSIX, BSD, or Linux
@@ -70,8 +70,7 @@ void config_init( tidy_source *source );
  * file.
  */
 NODISCARD
-bool config_is_standard_include( char const *rel_path,
-                                 enum CXLanguageKind lang );
+bool cfg_is_standard_include( char const *rel_path, enum CXLanguageKind lang );
 
 /**
  * Gets the header file that \a sym_name maps to, if any.
@@ -80,7 +79,7 @@ bool config_is_standard_include( char const *rel_path,
  * @return Returns said header file or NULL if none.
  */
 NODISCARD
-CXFile config_symbol_get_include( char const *sym_name );
+CXFile cfg_symbol_get_include( char const *sym_name );
 
 /**
  * Gets whether \a sym_name should be ignored.
@@ -89,7 +88,7 @@ CXFile config_symbol_get_include( char const *sym_name );
  * @return Returns `true` only if \a sym_name should be ignored.
  */
 NODISCARD
-bool config_symbol_is_ignored( char const *sym_name );
+bool cfg_symbol_is_ignored( char const *sym_name );
 
 ///////////////////////////////////////////////////////////////////////////////
 

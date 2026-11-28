@@ -116,7 +116,7 @@ int main( int argc, char const *argv[] ) {
   colors_init();
   source_init( &source, argc, argv );
   includes_init( &source );
-  config_init( &source );
+  cfg_init( &source );
 
   if ( !source.is_ignored ) {
     source_check_for_errors( &source );

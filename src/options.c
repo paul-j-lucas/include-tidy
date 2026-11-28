@@ -278,7 +278,7 @@ bool opt_verbose_parse( char const *verbose_format ) {
         // LCOV_EXCL_STOP
       case 'c':
         // LCOV_EXCL_START: config. files are printed as absolute paths.
-        verbose |= TIDY_VERBOSE_CONFIG_FILES;
+        verbose |= TIDY_VERBOSE_CFG_FILES;
         break;
         // LCOV_EXCL_STOP
       case 'C':
@@ -318,7 +318,7 @@ bool opt_verbose_parse( char const *verbose_format ) {
         // LCOV_EXCL_START: even though a symbol specifies a fixed set of
         // headers it's declared it, an actual dump is the subset of those
         // headers that are actually used.
-        verbose |= TIDY_VERBOSE_CONFIG_SYMBOLS;
+        verbose |= TIDY_VERBOSE_CFG_SYMBOLS;
         break;
         // LCOV_EXCL_STOP
       case 'z':
