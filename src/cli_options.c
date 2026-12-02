@@ -27,6 +27,7 @@
 #include "pjl_config.h"                 /* must go first */
 #include "cli_options.h"
 #include "array.h"
+#include "cli_util.h"
 #include "file_ext.h"
 #include "include-tidy.h"
 #include "ipath.h"
@@ -147,16 +148,6 @@ static char const *const OPTIONS_HELP[] = {
 static bool is_opt_set[ 128 ];          ///< Table of options that were set.
 
 ////////// local functions ////////////////////////////////////////////////////
-
-NODISCARD
-static char const*  get_long_opt_value( int, char const *const[], char const*,
-                                        int* ),
-                 *  get_opt_format( int ),
-                 *  get_short_opt_value( int, char const *const[], int, int* );
-
-NODISCARD
-static struct option const
-                 *  get_option_short( int );
 
 static void         insert_argv( int*, char const**[], size_t, size_t,
                                  char const *const[] );
@@ -388,155 +379,6 @@ static char const* get_compiler_path( int argc, char const *const argv[] ) {
 }
 
 /**
- * Checks whether the \a argv[\a *pargi] is a long option \a long_opt having an
- * argument: if so, returns that argument.
- *
- * @param argc The command-line argument count from `main()`.
- * @param argv The command-line argument values from `main()`.
- * @param long_opt The long option (without the `--`).
- * @param pargi A pointer to the current argument index variable.
- * @return Returns the value of the argument or NULL if \a argv[\a *pargi] is
- * not \a long_opt.
- *
- * @sa get_short_opt_value()
- */
-NODISCARD
-static char const* get_long_opt_value( int argc, char const *const argv[],
-                                       char const *long_opt, int *pargi ) {
-  assert(     argc > 0 );
-  assert(     argv != NULL );
-  assert( long_opt != NULL );
-  assert(    pargi != NULL );
-  assert(   *pargi > 0 );
-
-  char const *const arg = argv[ *pargi ];
-
-  if ( STRNCMPLIT( arg, "--" ) != 0 )
-    return NULL;
-  size_t const long_opt_len = strlen( long_opt );
-  if ( strncmp( arg + STRLITLEN( "--" ), long_opt, long_opt_len ) != 0 )
-    return NULL;
-  if ( arg[ STRLITLEN( "--" ) + long_opt_len ] == '=' ) {
-    char const *const value = arg + STRLITLEN( "--" ) + long_opt_len + 1;
-    if ( value[0] != '\0' )
-      return value;
-  }
-  else if ( ++*pargi < argc ) {
-    char const *const value = argv[ *pargi ];
-    if ( value != NULL && value[0] != '\0' && value[0] != '-' )
-      return value;
-  }
-
-  fatal_error( EX_USAGE, "\"--%s\" requires an argument\n", long_opt );
-}
-
-/**
- * Formats an option as `--%%s/-%%c` where `%%s` is the long option and `%%c`
- * is the short option.
- *
- * @param short_opt The short option (along with its corresponding long option)
- * to format.
- * @return Returns the formatted string.
- *
- * @warning The pointer returned is to one of a small number of static buffers,
- * so you can't do something like call this more than twice in the same
- * `printf()` statement.
- */
-NODISCARD
-static char const* get_opt_format( int short_opt ) {
-  static strbuf_t sbufs[2];
-  static unsigned buf_index;
-
-  strbuf_t *const sbuf = &sbufs[ buf_index++ % ARRAY_SIZE( sbufs ) ];
-  strbuf_reset( sbuf );
-
-  struct option const *const option = get_option_short( short_opt );
-  char const *const long_opt = option != NULL ? option->name : "";
-  return strbuf_printf(
-    sbuf, "%s%s%s-%c",
-    long_opt[0] != '\0' ? "--" : "",
-    long_opt,
-    long_opt[0] != '\0' ? "/" : "",
-    short_opt
-  );
-}
-
-/**
- * Gets the `option` corresponding to \a long_opt.
- *
- * @param long_opt The long option to get the option for.
- * @return Returns the corresponding `option` or NULL if not found.
- *
- * @sa get_option_short()
- */
-NODISCARD
-static struct option const* get_option_long( char const *long_opt ) {
-  assert( long_opt != NULL );
-  char const *const equal = strchr( long_opt, '=' );
-  size_t const n = equal != NULL ?
-    STATIC_CAST( size_t, equal - long_opt ) : strlen( long_opt );
-
-  FOREACH_CLI_OPTION( option ) {
-    if ( strncmp( option->name, long_opt, n ) == 0 )
-      return option;
-  } // for
-  return NULL;
-}
-
-/**
- * Gets the `option` corresponding to \a short_opt.
- *
- * @param short_opt The short option to get the option for.
- * @return Returns the corresponding `option` or NULL if not found.
- *
- * @sa get_option_long()
- */
-NODISCARD
-static struct option const* get_option_short( int short_opt ) {
-  assert( short_opt > 0 && short_opt < 128 );
-  FOREACH_CLI_OPTION( option ) {
-    if ( option->val == short_opt )
-      return option;
-  } // for
-  return NULL;
-}
-
-/**
- * Checks whether the \a argv[\a *pargi] is a short option \a short_opt having
- * an argument: if so, returns that argument.
- *
- * @param argc The command-line argument count from `main()`.
- * @param argv The command-line argument values from `main()`.
- * @param short_opt The short option character.
- * @param pargi A pointer to the current argument index variable.
- * @return Returns the value of the argument or NULL if \a argv[\a *pargi] is
- * not \a short_opt.
- *
- * @sa get_long_opt_value()
- */
-NODISCARD
-static char const* get_short_opt_value( int argc, char const *const argv[],
-                                        int short_opt, int *pargi ) {
-  assert(   argc > 0 );
-  assert(   argv != NULL );
-  assert(  pargi != NULL );
-  assert( *pargi > 0 );
-  assert( short_opt > 0 && short_opt < 128 );
-
-  if ( argv[ *pargi ][0] != '-' || argv[ *pargi ][1] != short_opt )
-    return NULL;
-  if ( argv[ *pargi ][2] != '\0' )    // -x<arg>, not -x <arg>
-    return argv[ *pargi ] + 2;
-  if ( ++*pargi < argc ) {
-    char const *const value = argv[ *pargi ];
-    if ( value != NULL && value[0] != '\0' && value[0] != '-' )
-      return value;
-  }
-
-  fatal_error( EX_USAGE, "\"-%c\" requires an argument\n", short_opt );
-}
-
-/**
  * Gets the language of the compiler's `-x` or `--language` option, if given.
  *
  * @param argc The command-line argument count from `main()`.
@@ -683,52 +525,6 @@ static bool is_Xtidy_opt( int argc, char const *const argv[], int *pargi ) {
 
 error:
   fatal_error( EX_USAGE, "-Xtidy requires subsequent option\n" );
-}
-
-/**
- * Makes the `optstring` (short option) equivalent of \a opts for the third
- * argument of `getopt_long()`.
- *
- * @param extra_opts Extra options to add.  May be NULL.
- * @return Returns the `optstring` for the third argument of `getopt_long()`.
- *
- * @note The caller is responsible for freeing the returned string.
- */
-NODISCARD
-static char* make_short_opts( char const *extra_opts ) {
-  extra_opts = empty_if_null( extra_opts );
-  size_t const extra_opts_len = strlen( extra_opts );
-
-  // pre-flight to calculate string length
-  size_t len = 1 /* for leading ':' */ + extra_opts_len;
-  FOREACH_CLI_OPTION( option ) {
-    assert( option->has_arg >= 0 && option->has_arg <= 2 );
-    len += 1 + STATIC_CAST( unsigned, option->has_arg );
-  } // for
-
-  char *const short_opts = MALLOC( char, len + 1/*\0*/ );
-  char *s = short_opts;
-
-  *s++ = ':';                           // return missing argument as ':'
-  FOREACH_CLI_OPTION( option ) {
-    assert( option->val > 0 && option->val < 128 );
-    *s++ = STATIC_CAST( char, option->val );
-    switch ( option->has_arg ) {
-      case optional_argument:
-        // LCOV_EXCL_START: tidy doesn't currently have any optional arguments.
-        *s++ = ':';
-        FALLTHROUGH;
-        // LCOV_EXCL_STOP
-      case required_argument:
-        *s++ = ':';
-    } // switch
-  } // for
-
-  strcpy( s, extra_opts );
-  s += extra_opts_len;
-  *s = '\0';
-
-  return short_opts;
 }
 
 /**
