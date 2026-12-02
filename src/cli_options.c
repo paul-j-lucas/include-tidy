@@ -122,7 +122,7 @@ static struct option const OPTIONS[] = {
  *
  * @note It is indexed by short option characters.
  *
- * @sa option_help()
+ * @sa cli_option_help()
  * @sa OPTIONS
  */
 static char const *const OPTIONS_HELP[] = {
@@ -743,6 +743,14 @@ short_opt_requires_argument:
 
 ////////// extern functions ///////////////////////////////////////////////////
 
+char const* cli_option_help( int short_opt ) {
+  assert( short_opt > 0 );
+  assert( STATIC_CAST( size_t, short_opt ) < ARRAY_SIZE( OPTIONS_HELP ) );
+  char const *const help = OPTIONS_HELP[ short_opt ];
+  assert( help != NULL );
+  return help;
+}
+
 struct option const* cli_option_next( struct option const *option ) {
   return option == NULL ? OPTIONS : (++option)->name == NULL ? NULL : option;
 }
@@ -1015,14 +1023,6 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
     .path = source_path,
     .lang = source_lang
   };
-}
-
-char const* option_help( int short_opt ) {
-  assert( short_opt > 0 );
-  assert( STATIC_CAST( size_t, short_opt ) < ARRAY_SIZE( OPTIONS_HELP ) );
-  char const *const help = OPTIONS_HELP[ short_opt ];
-  assert( help != NULL );
-  return help;
 }
 
 bool option_is_set( int short_opt ) {
