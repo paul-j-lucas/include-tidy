@@ -1,3 +1,14 @@
+2026-12-03  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * man/man1/include-tidy.1, cli_options.c, config_file.c, options.c,
+     options.h, symbol.c: s/Configuration symbols/Configuration settings/;
+     added fflush(stdout).
+
+2026-12-01  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * src/Makefile.am, cli_options.c, cli_util.c, cli_util.h: Split code into
+     cli_util.c.
+
 2026-11-26  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * clang_util.c, clang_util.h: symbol-tidy clean-up.
