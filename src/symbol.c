@@ -846,8 +846,12 @@ static enum CXChildVisitResult symbols_init_visitor( CXCursor cursor,
   if ( !tidy_Cursor_isInFile( cursor, svd->source->file ) )
     goto skip;
 
-  if ( IS_VERBOSE( CURSORS ) )
-    verbose_print_cursor( cursor, svd->source->lang ); // LCOV_EXCL_LINE
+  if ( IS_VERBOSE( CURSORS ) ) {
+    // LCOV_EXCL_START
+    verbose_print_cursor( cursor, svd->source->lang );
+    fflush( stdout );
+    // LCOV_EXCL_STOP
+  }
 
   if ( svd->source->lang == CXLanguage_CPlusPlus ) {
     //

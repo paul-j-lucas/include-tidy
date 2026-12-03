@@ -1170,6 +1170,7 @@ static FILE* cfg_open( char const *cfg_path, cfg_opts opts ) {
     if ( verbose_new_section( &printed_configuration_header ) )
       verbose_printf( "configuration files:\n" );
     verbose_printf( "  \"%s\": %s\n", cfg_path, ok ? "OK" : STRERROR() );
+    fflush( stdout );
     // LCOV_EXCL_STOP
   }
 
@@ -1611,8 +1612,10 @@ void cfg_init( tidy_source *source ) {
     exit( EX_CONFIG );
   }
 
-  if ( IS_VERBOSE( CFG_SYMBOLS ) )
+  if ( IS_VERBOSE( CFG_SETTINGS ) ) {
     symbol_includes_dump();             // LCOV_EXCL_LINE
+    fflush( stdout );
+  }
 }
 
 bool cfg_is_standard_include( char const *rel_path, enum CXLanguageKind lang ) {

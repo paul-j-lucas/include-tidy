@@ -1019,6 +1019,8 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
   // source_path, so just NULL it out.
   (*pargv)[ --*pargc ] = NULL;
 
+  fflush( stdout );
+
   return (tidy_source){
     .path = source_path,
     .lang = source_lang
