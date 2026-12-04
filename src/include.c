@@ -348,7 +348,8 @@ static int include_cmp_for_print( void const *i_pp, void const *j_pp ) {
  * @param rel_path The relative path of the tidy_include to find.
  * @param allow_insert If `true` and no tidy_include is found having \a
  * rel_path, a new tidy_include is created.
- * @return Returns `true` only if a new tidy_include was created.
+ * @return Returns the tidy_include corresponding to \a rel_path if found or
+ * NULL if not found.
  */
 NODISCARD
 static tidy_include* include_find_by_rel_path_impl( tidy_source const *source,
