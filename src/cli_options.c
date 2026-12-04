@@ -143,10 +143,6 @@ static char const *const OPTIONS_HELP[] = {
   [ COPT(VERSION) ] = "Print version and exit",
 };
 
-////////// local variables ////////////////////////////////////////////////////
-
-static bool is_opt_set[ 128 ];          ///< Table of options that were set.
-
 ////////// local functions ////////////////////////////////////////////////////
 
 static void         insert_argv( int*, char const**[], size_t, size_t,
@@ -318,33 +314,11 @@ error:
 }
 
 /**
- * If \a short_opt was given, checks that _only_ it was given and, if not,
- * prints an error message and exits; if \a short_opt was not given, does
- * nothing.
- *
- * @param short_opt The option to check for.
- */
-static void check_opt_exclusive( int short_opt ) {
-  if ( !option_is_set( short_opt ) )
-    return;
-  for ( int curr_opt = '0'; curr_opt < 128; ++curr_opt ) {
-    if ( curr_opt == short_opt )
-      continue;
-    if ( option_is_set( curr_opt ) ) {
-      fatal_error( EX_USAGE,
-        "%s can be given only by itself\n",
-        get_opt_format( short_opt )
-      );
-    }
-  } // for
-}
-
-/**
  * Checks option combinations for semantic errors.
  */
 static void check_options( void ) {
-  check_opt_exclusive( COPT(HELP) );
-  check_opt_exclusive( COPT(VERSION) );
+  options_check_exclusive( COPT(HELP) );
+  options_check_exclusive( COPT(VERSION) );
 }
 
 /**
@@ -360,7 +334,7 @@ static char const* get_compiler_path( int argc, char const *const argv[] ) {
   assert( argv != NULL );
 
   struct option const *const compiler_option =
-    get_option_short( COPT(COMPILER) );
+    option_get_short( COPT(COMPILER) );
   assert( compiler_option != NULL );
   char const *const compiler_long_opt = compiler_option->name;
 
@@ -368,9 +342,9 @@ static char const* get_compiler_path( int argc, char const *const argv[] ) {
     if ( !is_Xtidy_opt( argc, argv, &i ) )
       continue;
     char const *compiler_path =
-      get_short_opt_value( argc, argv, COPT(COMPILER), &i );
+      argv_get_short_value( argc, argv, COPT(COMPILER), &i );
     if ( compiler_path == NULL )
-      compiler_path = get_long_opt_value( argc, argv, compiler_long_opt, &i );
+      compiler_path = argv_get_long_value( argc, argv, compiler_long_opt, &i );
     if ( compiler_path != NULL )
       return strcmp( compiler_path, "none" ) == 0 ? NULL : compiler_path;
   } // for
@@ -404,9 +378,9 @@ static enum CXLanguageKind get_source_language( int argc,
   };
 
   for ( int i = 1; i < argc; ++i ) {
-    char const *lang = get_short_opt_value( argc, argv, 'x', &i );
+    char const *lang = argv_get_short_value( argc, argv, 'x', &i );
     if ( lang == NULL )
-      lang = get_long_opt_value( argc, argv, "language", &i );
+      lang = argv_get_long_value( argc, argv, "language", &i );
     if ( lang == NULL )
       continue;
 
@@ -608,7 +582,7 @@ static void move_tidy_args( int *pargc, char const *argv[],
       tidy_argv[ tidy_argc++ ] = argv[i];
       if ( isalnum( argv[i][1] ) ) {            // short opt
         for ( opt = &argv[i][1]; *opt != '\0'; ++opt ) {
-          struct option const *const option = get_option_short( *opt );
+          struct option const *const option = option_get_short( *opt );
           if ( option == NULL )
             fatal_error( EX_USAGE, "'%c': %s\n", *opt, INVALID_XTIDY_OPTION );
           if ( option->has_arg == required_argument ) {
@@ -624,7 +598,7 @@ static void move_tidy_args( int *pargc, char const *argv[],
       else {                                    // must be long opt
         assert( argv[i][1] == '-' );
         opt = &argv[i][2];
-        struct option const *const option = get_option_long( opt );
+        struct option const *const option = option_get_long( opt );
         if ( option == NULL )
           fatal_error( EX_USAGE, "\"%s\": %s\n", opt, INVALID_XTIDY_OPTION );
         if ( option->has_arg == required_argument ) {
@@ -820,7 +794,7 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
         if ( !opt_align_column_parse( optarg ) ) {
           fatal_error( EX_USAGE,
             "\"%s\": invalid value for %s; must be 0-%d\n",
-            optarg, get_opt_format( short_opt ), OPT_ALIGN_COLUMN_MAX
+            optarg, option_get_format( short_opt ), OPT_ALIGN_COLUMN_MAX
           );
         }
         break;
@@ -831,7 +805,7 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
         if ( !opt_color_parse( optarg ) ) {
           fatal_error( EX_USAGE,
             "\"%s\": invalid value for %s\n",
-            optarg, get_opt_format( short_opt )
+            optarg, option_get_format( short_opt )
           );
         }
         break;
@@ -840,7 +814,7 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
           fatal_error( EX_USAGE,
             "\"%s\": invalid value for %s;"
             " must be one of \"//\", \"/*\", or \"none\"\n",
-            optarg, get_opt_format( short_opt )
+            optarg, option_get_format( short_opt )
           );
         }
         opt_all_includes = true;
@@ -849,7 +823,7 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
         if ( !opt_comment_symbols_parse( optarg ) ) {
           fatal_error( EX_USAGE,
             "\"%s\": invalid value for %s\n",
-            optarg, get_opt_format( short_opt )
+            optarg, option_get_format( short_opt )
           );
         }
         opt_all_includes = true;
@@ -870,7 +844,7 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
           fatal_error( EX_USAGE,
             "\"%s\": invalid value for %s;"
             " must be one of \"violations\", \"always\", or \"never\"\n",
-            optarg, get_opt_format( short_opt )
+            optarg, option_get_format( short_opt )
           );
         }
         break;
@@ -884,7 +858,7 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
         if ( !opt_line_length_parse( optarg ) ) {
           fatal_error( EX_USAGE,
             "\"%s\": invalid value for %s; must be 1-%d\n",
-            optarg, get_opt_format( short_opt ), OPT_LINE_LENGTH_MAX
+            optarg, option_get_format( short_opt ), OPT_LINE_LENGTH_MAX
           );
         }
         break;
@@ -895,7 +869,7 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
         if ( !opt_verbose_parse( optarg ) ) {
           fatal_error( EX_USAGE,
             "\"%s\": invalid value for %s; must be [" OPT_VERBOSE_ALL "]+\n",
-            optarg, get_opt_format( short_opt )
+            optarg, option_get_format( short_opt )
           );
         }
         break;
@@ -909,7 +883,7 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
         // in case.
         fatal_error( EX_USAGE,
           "\"%s\" requires an argument\n",
-          get_opt_format( short_opt == ':' ? optopt : short_opt )
+          option_get_format( short_opt == ':' ? optopt : short_opt )
         );
         // LCOV_EXCL_STOP
 
@@ -1025,19 +999,6 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
     .path = source_path,
     .lang = source_lang
   };
-}
-
-bool option_is_set( int short_opt ) {
-  assert( short_opt > 0 );
-  assert( STATIC_CAST( size_t, short_opt ) < ARRAY_SIZE( is_opt_set ) );
-  return is_opt_set[ short_opt ];
-}
-
-void option_mark_set( int short_opt ) {
-  assert( short_opt > 0 );
-  assert( STATIC_CAST( size_t, short_opt ) < ARRAY_SIZE( is_opt_set ) );
-  assert( isalnum( short_opt ) );
-  is_opt_set[ short_opt ] = true;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

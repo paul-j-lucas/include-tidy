@@ -1,5 +1,5 @@
 /*
-**      include-tidy -- $include tidier
+**      include-tidy -- #include tidier
 **      src/cli_util.h
 **
 **      Copyright (C) 2026  Paul J. Lucas
@@ -32,6 +32,7 @@
 /// @cond DOXYGEN_IGNORE
 
 // standard
+#include <stdbool.h>
 #include <getopt.h>
 
 /// @endcond
@@ -55,11 +56,40 @@
  * @return Returns the value of the argument or NULL if \a argv[\a *pargi] is
  * not \a long_opt.
  *
- * @sa get_short_opt_value()
+ * @sa argv_get_short_value()
  */
 NODISCARD
-char const* get_long_opt_value( int argc, char const *const argv[],
+char const* argv_get_long_value( int argc, char const *const argv[],
                                 char const *long_opt, int *pargi );
+
+/**
+ * Checks whether the \a argv[\a *pargi] is a short option \a short_opt having
+ * an argument: if so, returns that argument.
+ *
+ * @param argc The command-line argument count from `main()`.
+ * @param argv The command-line argument values from `main()`.
+ * @param short_opt The short option character.
+ * @param pargi A pointer to the current argument index variable.
+ * @return Returns the value of the argument or NULL if \a argv[\a *pargi] is
+ * not \a short_opt.
+ *
+ * @sa argv_get_long_value()
+ */
+NODISCARD
+char const* argv_get_short_value( int argc, char const *const argv[],
+                                  int short_opt, int *pargi );
+
+/**
+ * Makes the `optstring` (short option) equivalent of \a opts for the third
+ * argument of `getopt_long()`.
+ *
+ * @param extra_opts Extra options to add.  May be NULL.
+ * @return Returns the `optstring` for the third argument of `getopt_long()`.
+ *
+ * @note The caller is responsible for freeing the returned string.
+ */
+NODISCARD
+char* make_short_opts( char const *extra_opts );
 
 /**
  * Formats an option as `--%%s/-%%c` where `%%s` is the long option and `%%c`
@@ -74,7 +104,7 @@ char const* get_long_opt_value( int argc, char const *const argv[],
  * `printf()` statement.
  */
 NODISCARD
-char const* get_opt_format( int short_opt );
+char const* option_get_format( int short_opt );
 
 /**
  * Gets the `option` corresponding to \a long_opt.
@@ -82,10 +112,10 @@ char const* get_opt_format( int short_opt );
  * @param long_opt The long option to get the option for.
  * @return Returns the corresponding `option` or NULL if not found.
  *
- * @sa get_option_short()
+ * @sa option_get_short()
  */
 NODISCARD
-struct option const* get_option_long( char const *long_opt );
+struct option const* option_get_long( char const *long_opt );
 
 /**
  * Gets the `option` corresponding to \a short_opt.
@@ -93,39 +123,39 @@ struct option const* get_option_long( char const *long_opt );
  * @param short_opt The short option to get the option for.
  * @return Returns the corresponding `option` or NULL if not found.
  *
- * @sa get_option_long()
+ * @sa option_get_long()
  */
 NODISCARD
-struct option const* get_option_short( int short_opt );
+struct option const* option_get_short( int short_opt );
 
 /**
- * Checks whether the \a argv[\a *pargi] is a short option \a short_opt having
- * an argument: if so, returns that argument.
+ * Gets whether the option has been set.
  *
- * @param argc The command-line argument count from `main()`.
- * @param argv The command-line argument values from `main()`.
  * @param short_opt The short option character.
- * @param pargi A pointer to the current argument index variable.
- * @return Returns the value of the argument or NULL if \a argv[\a *pargi] is
- * not \a short_opt.
+ * @return Returns `true` only if the option has been set.
  *
- * @sa get_long_opt_value()
+ * @sa option_mark_set()
  */
 NODISCARD
-char const* get_short_opt_value( int argc, char const *const argv[],
-                                 int short_opt, int *pargi );
+bool option_is_set( int short_opt );
 
 /**
- * Makes the `optstring` (short option) equivalent of \a opts for the third
- * argument of `getopt_long()`.
+ * Marks an option as having been set.
  *
- * @param extra_opts Extra options to add.  May be NULL.
- * @return Returns the `optstring` for the third argument of `getopt_long()`.
+ * @param short_opt The short option character.  It must be alphanumeric.
  *
- * @note The caller is responsible for freeing the returned string.
+ * @sa option_is_set()
  */
-NODISCARD
-char* make_short_opts( char const *extra_opts );
+void option_mark_set( int short_opt );
+
+/**
+ * If \a short_opt was given, checks that _only_ it was given and, if not,
+ * prints an error message and exits; if \a short_opt was not given, does
+ * nothing.
+ *
+ * @param short_opt The option to check for.
+ */
+void options_check_exclusive( int short_opt );
 
 ///////////////////////////////////////////////////////////////////////////////
 

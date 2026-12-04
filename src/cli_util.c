@@ -35,7 +35,9 @@
 
 // standard
 #include <assert.h>
+#include <ctype.h>
 #include <getopt.h>
+#include <stdbool.h>
 #include <stdlib.h>                     /* for exit() */
 #include <string.h>                     /* for str...() */
 #include <sysexits.h>
@@ -47,10 +49,14 @@
  * @{
  */
 
+////////// local variables ////////////////////////////////////////////////////
+
+static bool is_opt_set[ 128 ];          ///< Table of options that were set.
+
 ////////// extern functions ///////////////////////////////////////////////////
 
-char const* get_long_opt_value( int argc, char const *const argv[],
-                                char const *long_opt, int *pargi ) {
+char const* argv_get_long_value( int argc, char const *const argv[],
+                                 char const *long_opt, int *pargi ) {
   assert(     argc > 0 );
   assert(     argv != NULL );
   assert( long_opt != NULL );
@@ -78,48 +84,8 @@ char const* get_long_opt_value( int argc, char const *const argv[],
   fatal_error( EX_USAGE, "\"--%s\" requires an argument\n", long_opt );
 }
 
-char const* get_opt_format( int short_opt ) {
-  static strbuf_t sbufs[2];
-  static unsigned buf_index;
-
-  strbuf_t *const sbuf = &sbufs[ buf_index++ % ARRAY_SIZE( sbufs ) ];
-  strbuf_reset( sbuf );
-
-  struct option const *const option = get_option_short( short_opt );
-  char const *const long_opt = option != NULL ? option->name : "";
-  return strbuf_printf(
-    sbuf, "%s%s%s-%c",
-    long_opt[0] != '\0' ? "--" : "",
-    long_opt,
-    long_opt[0] != '\0' ? "/" : "",
-    short_opt
-  );
-}
-
-struct option const* get_option_long( char const *long_opt ) {
-  assert( long_opt != NULL );
-  char const *const equal = strchr( long_opt, '=' );
-  size_t const n = equal != NULL ?
-    STATIC_CAST( size_t, equal - long_opt ) : strlen( long_opt );
-
-  FOREACH_CLI_OPTION( option ) {
-    if ( strncmp( option->name, long_opt, n ) == 0 )
-      return option;
-  } // for
-  return NULL;
-}
-
-struct option const* get_option_short( int short_opt ) {
-  assert( short_opt > 0 && short_opt < 128 );
-  FOREACH_CLI_OPTION( option ) {
-    if ( option->val == short_opt )
-      return option;
-  } // for
-  return NULL;
-}
-
-char const* get_short_opt_value( int argc, char const *const argv[],
-                                 int short_opt, int *pargi ) {
+char const* argv_get_short_value( int argc, char const *const argv[],
+                                  int short_opt, int *pargi ) {
   assert(   argc > 0 );
   assert(   argv != NULL );
   assert(  pargi != NULL );
@@ -173,6 +139,74 @@ char* make_short_opts( char const *extra_opts ) {
   *s = '\0';
 
   return short_opts;
+}
+
+char const* option_get_format( int short_opt ) {
+  static strbuf_t sbufs[2];
+  static unsigned buf_index;
+
+  strbuf_t *const sbuf = &sbufs[ buf_index++ % ARRAY_SIZE( sbufs ) ];
+  strbuf_reset( sbuf );
+
+  struct option const *const option = option_get_short( short_opt );
+  char const *const long_opt = option != NULL ? option->name : "";
+  return strbuf_printf(
+    sbuf, "%s%s%s-%c",
+    long_opt[0] != '\0' ? "--" : "",
+    long_opt,
+    long_opt[0] != '\0' ? "/" : "",
+    short_opt
+  );
+}
+
+struct option const* option_get_long( char const *long_opt ) {
+  assert( long_opt != NULL );
+  char const *const equal = strchr( long_opt, '=' );
+  size_t const n = equal != NULL ?
+    STATIC_CAST( size_t, equal - long_opt ) : strlen( long_opt );
+
+  FOREACH_CLI_OPTION( option ) {
+    if ( strncmp( option->name, long_opt, n ) == 0 )
+      return option;
+  } // for
+  return NULL;
+}
+
+struct option const* option_get_short( int short_opt ) {
+  assert( short_opt > 0 && short_opt < 128 );
+  FOREACH_CLI_OPTION( option ) {
+    if ( option->val == short_opt )
+      return option;
+  } // for
+  return NULL;
+}
+
+bool option_is_set( int short_opt ) {
+  assert( short_opt > 0 );
+  assert( STATIC_CAST( size_t, short_opt ) < ARRAY_SIZE( is_opt_set ) );
+  return is_opt_set[ short_opt ];
+}
+
+void option_mark_set( int short_opt ) {
+  assert( short_opt > 0 );
+  assert( STATIC_CAST( size_t, short_opt ) < ARRAY_SIZE( is_opt_set ) );
+  assert( isalnum( short_opt ) );
+  is_opt_set[ short_opt ] = true;
+}
+
+void options_check_exclusive( int short_opt ) {
+  if ( !option_is_set( short_opt ) )
+    return;
+  for ( int curr_opt = '0'; curr_opt < 128; ++curr_opt ) {
+    if ( curr_opt == short_opt )
+      continue;
+    if ( option_is_set( curr_opt ) ) {
+      fatal_error( EX_USAGE,
+        "%s can be given only by itself\n",
+        option_get_format( short_opt )
+      );
+    }
+  } // for
 }
 
 ///////////////////////////////////////////////////////////////////////////////
