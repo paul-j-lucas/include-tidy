@@ -344,7 +344,7 @@ static int include_cmp_for_print( void const *i_pp, void const *j_pp ) {
 /**
  * Attempts to find a tidy_include by \a rel_path.
  *
- * @param source The source file being tidied.
+ * @param tu The translation unit of the source file being tidied.
  * @param rel_path The relative path of the tidy_include to find.
  * @param allow_insert If `true` and no tidy_include is found having \a
  * rel_path, a new tidy_include is created.
@@ -352,10 +352,9 @@ static int include_cmp_for_print( void const *i_pp, void const *j_pp ) {
  * NULL if not found.
  */
 NODISCARD
-static tidy_include* include_find_by_rel_path_impl( tidy_source const *source,
+static tidy_include* include_find_by_rel_path_impl( CXTranslationUnit tu,
                                                     char const *rel_path,
                                                     bool allow_insert ) {
-  assert( source != NULL );
   assert( rel_path != NULL );
   assert( path_is_relative( rel_path ) );
 
@@ -363,7 +362,7 @@ static tidy_include* include_find_by_rel_path_impl( tidy_source const *source,
   tidy_include *include = NULL;
 
   if ( ipath_find( rel_path, &abs_path_buf ) ) {
-    CXFile const include_file = clang_getFile( source->tu, abs_path_buf.str );
+    CXFile const include_file = clang_getFile( tu, abs_path_buf.str );
     if ( include_file != NULL ) {
       if ( allow_insert ) {
         if ( include_insert( include_file, NULL, &include ) ) {
@@ -1159,14 +1158,14 @@ tidy_include* include_find_by_File( CXFile file ) {
 tidy_include* include_find_by_rel_path( tidy_source const *source,
                                         char const *rel_path ) {
   return include_find_by_rel_path_impl(
-    source, rel_path, /*allow_insert=*/false
+    source->tu, rel_path, /*allow_insert=*/false
   );
 }
 
 tidy_include* include_find_or_add_by_rel_path( tidy_source const *source,
                                                char const *rel_path ) {
   return include_find_by_rel_path_impl(
-    source, rel_path, /*allow_insert=*/true
+    source->tu, rel_path, /*allow_insert=*/true
   );
 }
 
