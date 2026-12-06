@@ -1,5 +1,27 @@
+2026-12-06  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * man/man1/include-tidy.1, src/Makefile.am, array.c, array.h, array_test.c,
+     clang_util.h, cli_options.c, cli_options.h, config_file.c, config_file.h,
+     cxx.c, fnv1a.c, fnv1a.h, include-tidy.c, include-tidy.toml, include.c,
+     include.h, ipath.c, ipath.h, lang.c, lang.h, path_util.c, path_util.h,
+     proxies.c, proxies.h, source.c, source.h, str_util.c, str_util.h,
+     symbol-tidy.toml, symbol.c, typedef.c, util.h, verbose.c, verbose.h,
+     bad-semantics-1.toml, config.toml, cli-compiler-no-include-end.out,
+     cli-compiler-no-include-start.out, cli-help.out, cli-options-error.out,
+     cli-usage.out, config-bad-semantics-1.out, config-handling-error.out,
+     config-ignore-symbols.out, config-proxy-cycle.out, include-enoent.out,
+     unknown_extension.out, cli-compiler-no-include-end.test,
+     cli-compiler-no-include-start.test, config-proxy-cycle.test: Can now
+     handle multiple files on the command line or from a text file or standard
+     input.
+
+2026-12-04  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * include.c: include_find_by_rel_path_impl now takes a CXTranslationUnit.
+
 2026-12-03  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * cli_options.c, cli_util.c, cli_util.h: Port of symbol-tidy files.
    * man/man1/include-tidy.1, cli_options.c, config_file.c, options.c,
      options.h, symbol.c: s/Configuration symbols/Configuration settings/;
      added fflush(stdout).
