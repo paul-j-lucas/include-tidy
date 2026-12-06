@@ -56,16 +56,6 @@ TESTS+=	tests/config.test \
 	tests/config-ignore-symbols.test \
 	tests/config-keep.test
 
-# Other tests.
-TESTS+=	tests/home.test \
-	tests/ipaths.test \
-	tests/merge_ref_count.test \
-	tests/no-config.test \
-	tests/symlink.test \
-	tests/xdg_config_home.test \
-	tests/xdg_config_dirs-1.test \
-	tests/xdg_config_dirs-2.test
-
 # Error tests.
 TESTS+=	tests/duplicate.test \
 	tests/enoent.test \
@@ -115,6 +105,16 @@ TESTS+=	tests/cxx.test \
 	tests/timespec_t.test \
 	tests/token_hpp.test \
 	tests/using_set.test
+
+# Miscellaneous tests.
+TESTS+=	tests/home.test \
+	tests/ipaths.test \
+	tests/merge_ref_count.test \
+	tests/no-config.test \
+	tests/symlink.test \
+	tests/xdg_config_home.test \
+	tests/xdg_config_dirs-1.test \
+	tests/xdg_config_dirs-2.test
 
 ###############################################################################
 
