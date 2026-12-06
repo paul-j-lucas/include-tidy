@@ -27,14 +27,11 @@
 #include "pjl_config.h"
 #include "proxies.h"
 #include "config_file.h"
-#include "hash_table.h"
 #include "include.h"
-#include "options.h"
 #include "path_util.h"
 #include "source.h"
 #include "strbuf.h"
 #include "util.h"
-#include "verbose.h"
 
 /// @cond DOXYGEN_IGNORE
 
@@ -43,7 +40,6 @@
 
 // standard
 #include <assert.h>
-#include <stdbool.h>
 #include <stdlib.h>                     /* for atexit(3) */
 #include <string.h>
 
@@ -173,7 +169,7 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
       // This handles a case similar to the above except check to see if the
       // standard C++ wrapper has been included at all.
       //
-      proxy = include_find_by_rel_path( source, cxx_path_buf.str );
+      proxy = include_find_by_rel_path( source->tu, cxx_path_buf.str );
     }
   }
   strbuf_cleanup( &cxx_path_buf );
@@ -189,83 +185,15 @@ skip:
   return CXChildVisit_Continue;
 }
 
-/**
- * Dumps include proxies.
- *
- * @param want_explicit If `true`, dump explicit proxies only; if `false`, dump
- * implicit proxies only.
- */
-static void include_proxies_dump( bool want_explicit ) {
-  ht_iterator_t it;
-  ht_iterator_init( &it, &tidy_include_set );
-  bool printed_proxies_header = false;
-
-  for ( tidy_include const *include;
-        (include = ht_iterator_next( &it )) != NULL; ) {
-    if ( include->proxy == NULL )
-      continue;
-    if ( include->is_proxy_explicit != want_explicit )
-      continue;                         // LCOV_EXCL_LINE
-    if ( verbose_new_section( &printed_proxies_header ) ) {
-      verbose_printf(
-        "%s proxies:\n",
-        want_explicit ? "explicit" : "implicit"
-      );
-    }
-    char const *const delims = include_get_delims( include );
-    char const *const proxy_delims = include_get_delims( include->proxy );
-
-    char const *include_path, *proxy_path;
-    if ( opt_test != TIDY_TEST_NONE ) {
-      include_path = include->rel_path;
-      proxy_path = include->proxy->rel_path;
-    }
-    else {
-      // LCOV_EXCL_START: coverage is run when opt_test != TIDY_TEST_NONE.
-      include_path = include->abs_path;
-      proxy_path = include->proxy->abs_path;
-      // LCOV_EXCL_STOP
-    }
-
-    verbose_printf(
-      "  %c%s%c -> %c%s%c\n",
-      delims[0], include_path, delims[1],
-      proxy_delims[0], proxy_path, proxy_delims[1]
-    );
-  } // for
-}
-
 ////////// extern functions ///////////////////////////////////////////////////
 
 void implicit_proxies_init( tidy_source const *source ) {
   assert( source != NULL );
-  ASSERT_RUN_ONCE();
 
   CXCursor const cursor = clang_getTranslationUnitCursor( source->tu );
   clang_visitChildren(
-    cursor, &implicit_proxies_visitor, CONST_CAST( CXClientData, source )
+    cursor, &implicit_proxies_visitor, CONST_CAST( tidy_source*, source )
   );
-
-  if ( IS_VERBOSE( PROXIES_EXPLICIT ) )
-    include_proxies_dump( /*want_explicit=*/true );
-  // LCOV_EXCL_START: implicit proxies are platform-specific.
-  if ( IS_VERBOSE( PROXIES_IMPLICIT ) )
-    include_proxies_dump( /*want_explicit=*/false );
-  // LCOV_EXCL_STOP
-}
-
-bool include_proxy_would_cycle( tidy_include const *from_include,
-                                tidy_include const *to_include ) {
-  assert( from_include != NULL );
-  assert( to_include != NULL );
-
-  for ( tidy_include const *include = to_include; include != NULL;
-        include = include->proxy ) {
-    if ( include == from_include )
-      return true;
-  } // for
-
-  return false;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

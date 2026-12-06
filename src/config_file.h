@@ -29,7 +29,7 @@
 
 // local
 #include "pjl_config.h"
-#include "source.h"
+#include "include.h"
 
 /// @cond DOXYGEN_IGNORE
 
@@ -51,13 +51,46 @@
 ////////// extern functions ///////////////////////////////////////////////////
 
 /**
- * Reads an **include-tidy** configuration file, if any.
+ * Gets the relative path of the proxy header for the header having \a
+ * rel_path.
  *
- * @param source The source file being tidied.
+ * @par Example
+ * @parblock
+ * Given:
+ *
+ *      [pjl_config.h]
+ *      proxy = [
+ *        "attribute.h",
+ *        "config.h"
+ *      ]
+ *
+ * the proxy header for `attribute.h` and `config.h` is `pjl_config.h` meaning
+ * that all symbols declared in either of those headers are considered declared
+ * in `pjl_config.h` instead.  Therefore, if a source file includes
+ * `pjl_config.h`, it does not need to include any header for which it is a
+ * proxy.
+ * @endparblock
+ *
+ * @param rel_path The relative path of the header to get the proxy for.
+ * @return Returns the relative path of the proxy header for \a rel_path or
+ * NULL if none.
+ */
+NODISCARD
+char const* cfg_header_get_proxy( char const *rel_path );
+
+/**
+ * Set various attributes of \a include based on configuration settings.
+ *
+ * @param include The tidy_include to set the attributes of.
+ */
+void cfg_include_set_attr( tidy_include *include );
+
+/**
+ * Reads an **include-tidy** configuration file, if any.
  *
  * @note This function must be called at most once.
  */
-void cfg_init( tidy_source *source );
+void cfg_init( void );
 
 /**
  * Gets whether \a rel_path refers to a standard C, C++, POSIX, BSD, or Linux
@@ -73,13 +106,25 @@ NODISCARD
 bool cfg_is_standard_include( char const *rel_path, enum CXLanguageKind lang );
 
 /**
+ * Gets whether \a path should be ignored.
+ *
+ * @param path The path to check.
+ * @param passoc_rel_path A pointer to receive \a path's associated header's
+ * path, if any.
+ * @return Returns `true` only if \a path should be ignored.
+ */
+NODISCARD
+bool cfg_path_is_ignored( char const *path, char const **passoc_rel_path );
+
+/**
  * Gets the header file that \a sym_name maps to, if any.
  *
+ * @param tu The translation unit of the source file being tidied.
  * @param sym_name The symbol name.
  * @return Returns said header file or NULL if none.
  */
 NODISCARD
-CXFile cfg_symbol_get_include( char const *sym_name );
+CXFile cfg_symbol_get_include( CXTranslationUnit tu, char const *sym_name );
 
 /**
  * Gets whether \a sym_name should be ignored.

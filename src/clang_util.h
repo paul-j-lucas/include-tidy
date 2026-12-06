@@ -496,7 +496,7 @@ CXCursor tidy_getCursorByName( char const *name, CXCursor scope_csr );
  *      #include <stdalign.h>           // alignas
  *      #include <stddef.h>             // max_align_t
  *
- *      struct rb_node {
+ *      struct ht_entry {
  *        // ...
  *        alignas( max_align_t ) char data[];
  *      };

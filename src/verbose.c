@@ -28,7 +28,6 @@
 #include "verbose.h"
 #include "array.h"
 #include "clang_util.h"
-#include "options.h"
 #include "str_util.h"
 #include "util.h"
 
@@ -290,16 +289,6 @@ bool verbose_new_section( bool *printed_header ) {
   return verbose_new_impl( VERBOSE_SECTION, printed_header );
 }
 
-// LCOV_EXCL_START: -I, -isystem, etc., options contain absolute paths.
-void verbose_print_argv( char const *label, int argc,
-                         char const *const argv[] ) {
-  verbose_new_section( /*printed_header=*/NULL );
-  verbose_printf( "%s argv:\n", label );
-  for ( int i = 0; i < argc; ++i )
-    verbose_printf( "  %2d = \"%s\"\n", i, argv[i] );
-}
-// LCOV_EXCL_STOP
-
 // LCOV_EXCL_START: function cursors have platform-specific signatures.
 void verbose_print_cursor_impl( char const *label, CXCursor cursor,
                                 enum CXLanguageKind lang ) {
@@ -393,9 +382,6 @@ int verbose_printf( char const *format, ... ) {
 }
 
 void verbose_print_statistics( void (*print_fn)( verbose_stat_ctx* ) ) {
-  if ( !IS_VERBOSE( STATISTICS ) )
-    return;
-
   // LCOV_EXCL_START
   static bool printed_header;
   if ( verbose_new_section( &printed_header ) )

@@ -28,11 +28,7 @@
 
 // local
 #include "pjl_config.h"
-#include "include.h"
 #include "source.h"
-
-// standard
-#include <stdbool.h>
 
 /**
  * @defgroup tidy-proxies-group Include Proxies
@@ -50,18 +46,6 @@
  * @sa includes_init()
  */
 void implicit_proxies_init( tidy_source const *source );
-
-/**
- * Checks whether adding a proxy from \a from_include to \a to_include would
- * cause a cycle.
- *
- * @param from_include The tidy_include to start from.
- * @param to_include The tidy_include to end at.
- * @return Returns `true` only if adding a proxy would cause a cycle.
- */
-NODISCARD
-bool include_proxy_would_cycle( tidy_include const *from_include,
-                                tidy_include const *to_include );
 
 ///////////////////////////////////////////////////////////////////////////////
 

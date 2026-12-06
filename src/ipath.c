@@ -59,6 +59,48 @@ static array_t ipaths = ARRAY_INIT( sizeof(tidy_ipath) );
 
 /////////// local functions ///////////////////////////////////////////////////
 
+static void ipath_cleanup( tidy_ipath* );
+
+/////////// local functions ///////////////////////////////////////////////////
+
+/**
+ * Either adds or sets the first include path to \a path.
+ *
+ * @param path The include path to add or set.
+ * @param first If `true`, sets the first path; if `false`, appends the path.
+ */
+static void ipath_add_impl( char const *path, bool first ) {
+  assert( path != NULL );
+
+  char path_buf[ PATH_MAX ];
+  if ( realpath( path, path_buf ) == NULL )
+    return;
+
+  struct stat st;
+  if ( stat( path_buf, &st ) != 0 || !S_ISDIR( st.st_mode ) )
+    return;
+
+  for ( size_t i = 0; i < ipaths.len; ++i ) {
+    tidy_ipath const *const ipath = array_at_nc( &ipaths, i );
+    if ( strcmp( path_buf, ipath->abs_path ) == 0 )
+      return;
+  } // for
+
+  tidy_ipath *ipath;
+  if ( first ) {
+    ipath = array_front( &ipaths );
+    ipath_cleanup( ipath );
+  }
+  else {
+    ipath = array_push_back( &ipaths );
+  }
+
+  *ipath = (tidy_ipath){
+    .abs_path = strdup_or_exit( path_buf ),
+    .abs_path_len = strlen( path_buf )
+  };
+}
+
 /**
  * Cleans-up a tidy_ipath.
  *
@@ -81,26 +123,7 @@ static void ipaths_cleanup( void ) {
 ////////// extern functions ///////////////////////////////////////////////////
 
 void ipath_add( char const *path ) {
-  assert( path != NULL );
-
-  char path_buf[ PATH_MAX ];
-  if ( realpath( path, path_buf ) == NULL )
-    return;
-
-  struct stat st;
-  if ( stat( path_buf, &st ) != 0 || !S_ISDIR( st.st_mode ) )
-    return;
-
-  for ( size_t i = 0; i < ipaths.len; ++i ) {
-    tidy_ipath const *const ipath = array_at_nc( &ipaths, i );
-    if ( strcmp( path_buf, ipath->abs_path ) == 0 )
-      return;
-  } // for
-
-  *(tidy_ipath*)array_push_back( &ipaths ) = (tidy_ipath){
-    .abs_path = strdup_or_exit( path_buf ),
-    .abs_path_len = strlen( path_buf )
-  };
+  ipath_add_impl( path, /*first=*/false );
 }
 
 bool ipath_find( char const *rel_path, strbuf_t *rv_abs_path_buf ) {
@@ -157,6 +180,11 @@ char* ipath_relativize( char const *abs_path ) {
   shortest_include_path = path_no_dot_slash( shortest_include_path );
   assert( path_is_relative( shortest_include_path ) );
   return strdup_or_exit( shortest_include_path );
+}
+
+void ipath_set_first( char const *path ) {
+  assert( ipaths.len > 0 );
+  ipath_add_impl( path, /*first=*/true );
 }
 
 void ipaths_init( void ) {

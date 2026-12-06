@@ -28,7 +28,7 @@
 
 // local
 #include "pjl_config.h"                 /* must go first */
-#include "source.h"
+#include "array.h"
 #include "util.h"
 
 /// @cond DOXYGEN_IGNORE
@@ -46,6 +46,7 @@
 #define OPT_DIRECTORY             d
 #define OPT_DEBUG                 D
 #define OPT_ERROR                 e
+#define OPT_FILES                 f
 #define OPT_HELP                  h
 #define OPT_INCLUDE               I
 #define OPT_COLOR                 k
@@ -109,12 +110,13 @@ struct option const* cli_option_next( struct option const *option );
 /**
  * Initializes **include-tidy** options from the command-line.
  *
- * @param pargc A pointer to the argument count from \c main().
- * @param pargv A pointer to the argument values from \c main().
+ * @param argc The command-line argument count from `main()`.
+ * @param argv The command-line argument values from `main()`.
+ * @param rv_sources An array to receive the tidy_source files to be tidied.
  *
  * @note This function must be called exactly once.
  */
-tidy_source cli_options_init( int *pargc, char const **pargv[] );
+void cli_options_init( int argc, char const *argv[], array_t *rv_sources );
 
 /**
  * Gets whether the option has been set.

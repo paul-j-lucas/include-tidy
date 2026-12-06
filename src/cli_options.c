@@ -28,9 +28,9 @@
 #include "cli_options.h"
 #include "array.h"
 #include "cli_util.h"
-#include "file_ext.h"
 #include "include-tidy.h"
 #include "ipath.h"
+#include "lang.h"
 #include "options.h"
 #include "path_util.h"
 #include "print.h"
@@ -109,6 +109,7 @@ static struct option const OPTIONS[] = {
   { "debug",            no_argument,        NULL, COPT(DEBUG)             },
   { "directory",        required_argument,  NULL, COPT(DIRECTORY)         },
   { "error",            required_argument,  NULL, COPT(ERROR)             },
+  { "files",            required_argument,  NULL, COPT(FILES)             },
   { "help",             no_argument,        NULL, COPT(HELP)              },
   { "line-length",      required_argument,  NULL, COPT(LINE_LENGTH)       },
   { "no-config-layers", no_argument,        NULL, COPT(NO_CONFIG_LAYERS)  },
@@ -136,6 +137,7 @@ static char const *const OPTIONS_HELP[] = {
   [ COPT(DEBUG) ] = "Print " PACKAGE " debug output",
   [ COPT(DIRECTORY) ] = "Change directory before tidying",
   [ COPT(ERROR) ] = "When to exit with a non-zero status",
+  [ COPT(FILES) ] = "Read file paths from path or '-' for stdin",
   [ COPT(HELP) ] = "Print this help and exit",
   [ COPT(LINE_LENGTH) ] = "Line length; default=" STRINGIFY(OPT_LINE_LENGTH_DEFAULT),
   [ COPT(NO_CONFIG_LAYERS) ] = "Don't do configuration file layering",
@@ -143,38 +145,64 @@ static char const *const OPTIONS_HELP[] = {
   [ COPT(VERSION) ] = "Print version and exit",
 };
 
+////////// local variables ////////////////////////////////////////////////////
+
+/**
+ * @anchor ptu_argv_global
+ * Each array is a list of command-line arguments that will eventually be
+ * passed to `clang_parseTranslationUnit2` where:
+ *
+ *  + `[0]` is for C source files.
+ *  + `[1]` is for C++ source files.
+ *
+ * @remarks Each lannguage needs its own list of arguments since the set of
+ * include paths among them may be different.
+ *
+ * @note Unlike an `argv[0]` from `main()` that is conventionally the program's
+ * name, each array's zeroth element is its first argument.
+ *
+ * @sa sources_init_argv()
+ */
+static array_t ptu_argv[2] = {
+  ARRAY_INIT( sizeof(char*) ),
+  ARRAY_INIT( sizeof(char*) ),
+};
+
 ////////// local functions ////////////////////////////////////////////////////
 
-static void         insert_argv( int*, char const**[], size_t, size_t,
-                                 char const *const[] );
-
 NODISCARD
-static bool         is_Xtidy_opt( int, char const *const[], int* );
+static unsigned argv_get_include_index( array_t* );
+
+/////////// inline functions //////////////////////////////////////////////////
+
+/**
+ * Gets whether \a s is likely an option's argument.
+ *
+ * @param s The string to check.  May be NULL.
+ * @return Returns `true` only if \a is likely an option's argument.
+ */
+NODISCARD
+static inline bool is_opt_arg( char const *s ) {
+  return s != NULL && s[0] != '\0' && (s[0] != '-' || s[1] == '\0');
+}
 
 /////////// local functions ///////////////////////////////////////////////////
 
 /**
  * Calls the C or C++ compiler, either **clang**(1) or **gcc**(1), and parses
  * its verbose output to get the list of include search paths that are inserted
- * into \a *pargv.
+ * into \a argv.
  *
- * @param pargc A pointer to the argument count from `main()`.  The count is
- * incremented by the number of include search paths inserted.
- * @param pargv A pointer to the argument values from `main()`.  An argument of
- * the form <tt>-isystem</tt><i>path</i> is inserted for each search path.
+ * @param argv A pointer to command-line argument values. An argument of the
+ * form <tt>-isystem</tt><i>path</i> is inserted for each search path.
  * @param compiler_path The path of the C or C++ compiler to use.
- * @param lang The language to use.
+ * @param lang The language to get the search paths for.
  */
-static void argv_add_include_paths( int *pargc, char const **pargv[],
-                                    char const *compiler_path,
+static void argv_add_include_paths( array_t *argv, char const *compiler_path,
                                     enum CXLanguageKind lang ) {
-  assert(  pargc != NULL );
-  assert( *pargc > 0 );
-  assert(  pargv != NULL );
-  assert( *pargv != NULL );
-  assert(  compiler_path != NULL );
-  assert(  lang != CXLanguage_Invalid );
-  ASSERT_RUN_ONCE();
+  assert( argv != NULL );
+  assert( compiler_path != NULL );
+  assert( lang != CXLanguage_Invalid );
 
   static char const COMMAND[] =
     "%s"          // compiler path
@@ -196,10 +224,10 @@ static void argv_add_include_paths( int *pargc, char const **pargv[],
   if ( fcompiler == NULL )
     goto error;                         // LCOV_EXCL_LINE
 
-  bool    found_search_start = false;
-  bool    found_search_end = false;
-  char   *line_buf = NULL;
-  size_t  line_cap = 0;
+  bool      found_search_start = false;
+  bool      found_search_end = false;
+  char     *line_buf = NULL;
+  size_t    line_cap = 0;
 
   while ( getline( &line_buf, &line_cap, fcompiler ) != -1 ) {
     if ( strcmp( line_buf, COMPILER_SEARCH_START "\n" ) == 0 ) {
@@ -210,17 +238,9 @@ static void argv_add_include_paths( int *pargc, char const **pargv[],
   if ( !found_search_start )
     goto done;
 
-  // Find the index to insert the new -isystem option before the last argv that
-  // is not an option (the filename).
-  size_t isystem_argi = STATIC_CAST( size_t, *pargc );
-  for ( int i = *pargc - 1/*NULL*/; i > 0; --i ) {
-    if ( (*pargv)[i][0] != '-' ) {
-      isystem_argi = STATIC_CAST( size_t, i );
-      break;
-    }
-  } // for
-
+  size_t  isystem_argi = argv_get_include_index( argv );
   ssize_t line_len;
+
   while ( (line_len = getline( &line_buf, &line_cap, fcompiler )) != -1 ) {
     if ( strcmp( line_buf, COMPILER_SEARCH_END "\n" ) == 0 ) {
       found_search_end = true;
@@ -244,11 +264,8 @@ static void argv_add_include_paths( int *pargc, char const **pargv[],
 
     char *new_arg = NULL;
     asprintf_or_exit( &new_arg, "-isystem%s", include_path );
-    insert_argv( pargc, pargv, isystem_argi++, 1,
-                 CONST_CAST( char const**, &new_arg ) );
+    *(char**)array_insert( argv, isystem_argi++, 1 ) = new_arg;
   } // while
-
-  (*pargv)[ *pargc ] = NULL;
 
 done:
   free( line_buf );
@@ -314,6 +331,86 @@ error:
 }
 
 /**
+ * Gets the index within \a argv to insert include-path options.
+ *
+ * @param argv An array of command-line options.
+ * @return Returns said index.
+ */
+NODISCARD
+static unsigned argv_get_include_index( array_t *argv ) {
+  assert( argv != NULL );
+
+  size_t const argc = argv->len;
+  unsigned first_arg_after = 0;
+  char const *long_opt = NULL;
+
+  for ( size_t i = 0; i < argc; ++i ) {
+    char const *argv_i = *(char const**)array_at_nc( argv, i );
+
+    if ( STRNCMPLIT( argv_i, "-I" ) == 0 ) {
+      if ( argv_i[2] == '\0' ) {       // -I <dir>
+        if ( ++i >= argc )
+          goto short_opt_requires_argument;
+        argv_i = *(char**)array_at_nc( argv, i );
+        if ( !is_opt_arg( argv_i ) )
+          goto short_opt_requires_argument;
+      }
+      first_arg_after = STATIC_CAST( unsigned, i ) + 1;
+      continue;
+    }
+
+    static char const *const LONG_INCLUDE_OPTIONS[] = {
+      "--include-directory-after",
+      "--include-directory",
+      "-isystem-after",
+      "-cxx-isystem",
+      "-idirafter",
+      "-isystem",
+      "-iquote",
+    };
+
+    FOREACH_ARRAY_ELEMENT( char const*, popt, LONG_INCLUDE_OPTIONS ) {
+      long_opt = *popt;
+      size_t const opt_len = strlen( long_opt );
+      if ( strncmp( argv_i, long_opt, opt_len ) == 0 ) {
+        char const *const argv_rest = argv_i + opt_len;
+        char const *opt_arg = NULL;
+
+        switch ( argv_rest[0] ) {
+          case '\0':                    // --<long_opt> <dir>
+            if ( ++i >= argc )
+              goto long_opt_requires_argument;
+            opt_arg = *(char**)array_at_nc( argv, i );
+            break;
+          case '=':                     // --<long_opt>=<dir>
+            opt_arg = argv_rest + 1;
+            break;
+          default:                      // --<long_opt><dir>
+            opt_arg = argv_rest;
+            break;
+        } // switch
+
+        if ( !is_opt_arg( opt_arg ) )
+          goto long_opt_requires_argument;
+        first_arg_after = STATIC_CAST( unsigned, i ) + 1;
+      }
+    } // for
+  } // for
+
+  return first_arg_after;
+
+long_opt_requires_argument:
+  assert( long_opt != NULL );
+  fatal_error( EX_USAGE,
+    "\"%s%s\" requires an argument\n",
+    long_opt[0] == '-' ? "" : "--", long_opt
+  );
+
+short_opt_requires_argument:
+  fatal_error( EX_USAGE, "\"-I\" requires an argument\n" );
+}
+
+/**
  * Checks option combinations for semantic errors.
  */
 static void check_options( void ) {
@@ -322,150 +419,98 @@ static void check_options( void ) {
 }
 
 /**
- * Gets the path to the C/C++ compiler, if given.
+ * Gets whether \a opt is a compiler option that takes its argument as a
+ * separate command-line argument and whose argument is likely to be a file
+ * that could be mistaken for a source file, e.g., `-include foo.h`.
  *
- * @param argc The command-line argument count from `main()`.
- * @param argv The command-line argument values from `main()`.
- * @return Returns the path to the compiler or NULL if it's `"none"`.
+ * @remarks This is _not_ a list of all compiler options that take a separate
+ * argument.  It's only those whose argument could look like a source file.
+ * For example, `-I` isn't included since the argument of `-I` is a directory
+ * that doesn't (normally) have a source file extension.
+ *
+ * @note If a compiler option that belongs here is missing, the worst that
+ * happens is that its argument is treated as an additional source file.
+ *
+ * @param opt The command-line argument to check.
+ * @return Returns `true` only if \a opt is such an option.
+ *
+ * @sa is_source_arg()
  */
 NODISCARD
-static char const* get_compiler_path( int argc, char const *const argv[] ) {
-  assert( argc > 0 );
-  assert( argv != NULL );
+static bool is_compiler_opt_file_arg( char const *opt ) {
+  assert( opt != NULL );
 
-  struct option const *const compiler_option =
-    option_get_short( COPT(COMPILER) );
-  assert( compiler_option != NULL );
-  char const *const compiler_long_opt = compiler_option->name;
-
-  for ( int i = 1; i < argc; ++i ) {
-    if ( !is_Xtidy_opt( argc, argv, &i ) )
-      continue;
-    char const *compiler_path =
-      argv_get_short_value( argc, argv, COPT(COMPILER), &i );
-    if ( compiler_path == NULL )
-      compiler_path = argv_get_long_value( argc, argv, compiler_long_opt, &i );
-    if ( compiler_path != NULL )
-      return strcmp( compiler_path, "none" ) == 0 ? NULL : compiler_path;
-  } // for
-
-  return OPT_COMPILER_DEFAULT;
-}
-
-/**
- * Gets the language of the compiler's `-x` or `--language` option, if given.
- *
- * @param argc The command-line argument count from `main()`.
- * @param argv The command-line argument values from `main()`.
- * @return Returns the language or `CXLanguage_Invalid` if not given.
- */
-NODISCARD
-static enum CXLanguageKind get_source_language( int argc,
-                                                char const *const argv[] ) {
-  assert( argc > 0 );
-  assert( argv != NULL );
-
-  struct lang_map {
-    char const         *lang_name;
-    enum CXLanguageKind lang_kind;
-  };
-  typedef struct lang_map lang_map;
-
-  static lang_map LANG_MAP[] = {
-    { "c",    CXLanguage_C          },
-    { "c++",  CXLanguage_CPlusPlus  },
-    { "none", CXLanguage_Invalid    }
+  static char const *const FILE_ARG_OPTIONS[] = {
+    "-imacros",
+    "-include",
+    "-include-pch",
+    "-MF",
+    "-MJ",
+    "-MQ",
+    "-MT",
+    "-o",
+    "--output",
+    "-Xassembler",
+    "-Xclang",
+    "-Xlinker",
+    "-Xpreprocessor",
   };
 
-  for ( int i = 1; i < argc; ++i ) {
-    char const *lang = argv_get_short_value( argc, argv, 'x', &i );
-    if ( lang == NULL )
-      lang = argv_get_long_value( argc, argv, "language", &i );
-    if ( lang == NULL )
-      continue;
-
-    FOREACH_ARRAY_ELEMENT( lang_map, map, LANG_MAP ) {
-      if ( strcmp( lang, map->lang_name ) == 0 )
-        return map->lang_kind;
-    } // for
-
-    fatal_error( EX_USAGE,
-      "\"%s\": invalid value for -x; must be either \"c\" or \"c++\"\n", lang
-    );
+  FOREACH_ARRAY_ELEMENT( char const*, popt, FILE_ARG_OPTIONS ) {
+    if ( strcmp( opt, *popt ) == 0 )
+      return true;
   } // for
 
-  return CXLanguage_Invalid;
+  return false;
 }
 
 /**
- * Gets the likely source path from \a argv.
+ * Gets whether \a arg is likely a source file as opposed to an option or an
+ * option's argument.
  *
- * @param argc The argument count from `main()`.
- * @param argv The argument values from `main()`.
- * @return Returns the source path or NULL if none.
+ * @remarks
+ * @parblock
+ * An argument is a source file only if _all_ of the following are true:
+ *
+ *  + It doesn't start with `-` (that includes `-` alone for standard input).
+ *
+ *  + The preceding argument isn't an option that takes a file as its argument
+ *    (see is_compiler_opt_file_arg()).
+ *
+ *  + Either \a x_lang is not `CXLanguage_Invalid` (because a `-x`/`--language`
+ *    option is in effect, in which case the extension, if any, doesn't matter)
+ *    or \a arg has a recognized source file extension.
+ *
+ * @endparblock
+ *
+ * @note With a `-x`/`--language` option in effect, the argument of any option
+ * that takes a separate argument that isn't in is_compiler_opt_file_arg()
+ * (e.g., the `dir` in `-I dir`) would be mistaken for a source file.
+ *
+ * @param arg The command-line argument to check.
+ * @param prev_arg The argument that preceded \a arg, if any.
+ * @param x_lang The language set by the most recent `-x`/`--language` option,
+ * if any.
+ * @return Returns `true` only if \a arg is likely a source file.
+ *
+ * @sa is_compiler_opt_file_arg()
  */
 NODISCARD
-static char const* get_source_path( int argc, char const *argv[] ) {
-  assert( argc > 0 );
-  assert( argv != NULL );
+static bool is_source_arg( char const *arg, char const *prev_arg,
+                           enum CXLanguageKind x_lang ) {
+  assert( arg != NULL );
 
-  // The source path tends to be last (or near it), so iterate backwards.
-  for ( int i = argc - 1; i >= 1; --i ) {
-    char const *const argv_i = argv[i];
-    if ( argv_i[0] != '\0' && argv_i[0] != '-' )
-      return argv_i;
-  } // for
-
-  return NULL;
-}
-
-/**
- * Inserts \a args into \a *pargv at \a argi.
- *
- * @param pargc A pointer to the argument count from `main()`.  It is
- * incremented by 1.
- * @param pargv A pointer to the argument values from `main()`.
- * @param argi The index to insert \a args into \a *pargv at.
- * @param args_len The length of \a args.
- * @param args The arguments to insert.
- *
- * @warning This must only be used on the `argc` and `argv` values that come
- * from `main()`.
- */
-static void insert_argv( int *pargc, char const **pargv[], size_t argi,
-                         size_t args_len, char const *const args[] ) {
-  assert(  pargc != NULL );
-  assert( *pargc > 0 );
-  assert(  pargv != NULL );
-  assert( *pargv != NULL );
-  assert(  argi <= STATIC_CAST( size_t, *pargc ) );
-
-  if ( unlikely( args_len == 0 ) )
-    return;                             // LCOV_EXCL_LINE
-
-  size_t const old_argc = STATIC_CAST( size_t, *pargc );
-  size_t const new_argc = old_argc + args_len;
-
-  static bool is_argv_on_heap = false;
-  if ( false_set( &is_argv_on_heap ) ) {
-    // We can't realloc the argv passed to main(), so in order to insert an
-    // argument, we first have to duplicate it into the heap.
-    char const **const heap_argv = MALLOC( char*, new_argc + 1/*NULL*/ );
-    memcpy( heap_argv, *pargv, old_argc * sizeof(char*) );
-    *pargv = heap_argv;
-  }
-  else {
-    REALLOC( *pargv, new_argc + 1/*NULL*/ );
-  }
-
-  if ( argi < old_argc ) {
-    memmove( &(*pargv)[argi + args_len], &(*pargv)[argi],
-             (old_argc - argi) * sizeof(char*) );
-  }
-  memcpy( &(*pargv)[argi], args, args_len * sizeof(char*) );
-
-  *pargc = STATIC_CAST( int, new_argc );
-  (*pargv)[ new_argc ] = NULL;
+  if ( arg[0] == '-' || arg[0] == '\0' )
+    return false;
+  if ( prev_arg != NULL && is_compiler_opt_file_arg( prev_arg ) )
+    return false;
+  if ( x_lang != CXLanguage_Invalid )
+    return true;
+  char const *const ext = path_ext( arg );
+  if ( ext == NULL )
+    return false;
+  enum CXLanguageKind ext_lang = lang_parse_ext( ext );
+  return ext_lang != CXLanguage_Invalid;
 }
 
 /**
@@ -520,6 +565,8 @@ error:
  *    and <tt>--include-directory-after</tt>.
  *  + <tt>--help</tt>, <tt>-h</tt>, <tt>--version</tt>, or <tt>-v</tt> are
  *    moved to \a *ptidy_argv.
+ *  + <tt>-x</tt> _lang_ or <tt>--language=</tt>_lang_ are checked and used to
+ *    determine the return value, but are left in \a argv.
  *
  * All other options and arguments are left as-is in \a argv.  Examples:
  *
@@ -559,9 +606,12 @@ error:
  * tidy** specific options.  The caller is responsible for free'ing the array
  * of pointers to strings, but _not_ the strings themselves since they point at
  * strings from \a argv.
+ * @return Returns The language set by the last `-x`/`--language` option, if
+ * any, or `CXLanguage_Invalid`.
  */
-static void move_tidy_args( int *pargc, char const *argv[],
-                            int *ptidy_argc, char const **ptidy_argv[] ) {
+static enum CXLanguageKind move_tidy_args( int *pargc, char const *argv[],
+                                           int *ptidy_argc,
+                                           char const **ptidy_argv[] ) {
   assert(  pargc != NULL );
   assert( *pargc > 0 );
   assert(   argv != NULL );
@@ -571,6 +621,8 @@ static void move_tidy_args( int *pargc, char const *argv[],
   int const argc = *pargc;
   int new_argc = 1, tidy_argc = 1;
   char const *opt = NULL;
+  enum CXLanguageKind rv_file_lang = CXLanguage_Invalid;
+  enum CXLanguageKind x_lang = CXLanguage_Invalid;
 
   char const **const tidy_argv =
     MALLOC( char*, STATIC_CAST( size_t, argc ) + 1/*NULL*/ );
@@ -585,10 +637,12 @@ static void move_tidy_args( int *pargc, char const *argv[],
           struct option const *const option = option_get_short( *opt );
           if ( option == NULL )
             fatal_error( EX_USAGE, "'%c': %s\n", *opt, INVALID_XTIDY_OPTION );
+          if ( option->val == COPT(FILES) )
+            rv_file_lang = x_lang;
           if ( option->has_arg == required_argument ) {
             if ( opt[1] != '\0' )               // -<opt><arg>
               break;
-            if ( ++i >= argc || argv[i][0] == '-' )
+            if ( ++i >= argc || !is_opt_arg( argv[i] ) )
               goto short_opt_requires_argument;
             tidy_argv[ tidy_argc++ ] = argv[i]; // -<opt> <arg>
             break;
@@ -601,6 +655,8 @@ static void move_tidy_args( int *pargc, char const *argv[],
         struct option const *const option = option_get_long( opt );
         if ( option == NULL )
           fatal_error( EX_USAGE, "\"%s\": %s\n", opt, INVALID_XTIDY_OPTION );
+        if ( option->val == COPT(FILES) )
+          rv_file_lang = x_lang;
         if ( option->has_arg == required_argument ) {
           char *const equal = strchr( opt, '=' );
           if ( equal != NULL ) {                // --<long_opt>=<value>
@@ -610,7 +666,7 @@ static void move_tidy_args( int *pargc, char const *argv[],
             }
           }
           else {                                // --<long_opt> <value>
-            if ( ++i >= argc || argv[i][0] == '-' )
+            if ( ++i >= argc || !is_opt_arg( argv[i] ) )
               goto long_opt_requires_argument;
             tidy_argv[ tidy_argc++ ] = argv[i];
           }
@@ -619,11 +675,29 @@ static void move_tidy_args( int *pargc, char const *argv[],
       continue;
     }
 
+    int i_copy = i;
+    char const *lang_value = argv_get_short_value( argc, argv, 'x', &i_copy );
+    if ( lang_value == NULL )
+      lang_value = argv_get_long_value( argc, argv, "language", &i_copy );
+    if ( lang_value != NULL ) {
+      if ( !lang_parse_name( lang_value, &x_lang ) ) {
+        fatal_error( EX_USAGE,
+          "\"%s\": invalid value for -x/--language;"
+          " must be one of \"c\", \"c++\", or \"none\"\n",
+          lang_value
+        );
+      }
+      //
+      // Don't "continue" here: leave -x/--language and its value in argv so
+      // sources_from_argv() can apply it to the source files that follow it.
+      //
+    }
+
     if ( STRNCMPLIT( argv[i], "-I" ) == 0 ) {
       argv[ new_argc++ ] = argv[i];
       tidy_argv[ tidy_argc++ ] = argv[i];
       if ( argv[i][2] == '\0' ) {               // -I <dir>
-        if ( ++i >= argc || argv[i][0] == '-' ) {
+        if ( ++i >= argc || !is_opt_arg( argv[i] ) ) {
           opt = "I";
           goto short_opt_requires_argument;
         }
@@ -701,7 +775,7 @@ next_argv:;
   *pargc = new_argc;
   *ptidy_argc = tidy_argc;
   *ptidy_argv = tidy_argv;
-  return;
+  return rv_file_lang;
 
 long_opt_requires_argument:
   assert( opt != NULL );
@@ -713,6 +787,211 @@ short_opt_requires_argument:
   assert(  opt != NULL );
   assert( isalnum( *opt ) );
   fatal_error( EX_USAGE, "\"-%c\" requires an argument\n", *opt );
+}
+
+/**
+ * Adds a tidy_source for \a source_path, deducing its language from \a x_lang
+ * or, if that is `CXLanguage_Invalid`, from its extension.
+ *
+ * @param source_path The path of the source file to be tidied.
+ * @param x_lang The language specified by the most recent `-x`/`--language`
+ * option, if any.
+ * @param rv_sources An array to receive the new tidy_source.
+ */
+static void source_add( char const *source_path, enum CXLanguageKind x_lang,
+                        array_t *rv_sources ) {
+  if ( x_lang == CXLanguage_Invalid ) {
+    char const *const ext = path_ext( source_path );
+    if ( ext == NULL ) {
+      fatal_error( EX_USAGE,
+        "\"%s\": can't deduce language without extension"
+        "; use -x/--language\n", source_path
+      );
+    }
+    x_lang = lang_parse_ext( ext );
+    if ( x_lang == CXLanguage_Invalid ) {
+      fatal_error( EX_USAGE,
+        "\"%s\": can't deduce language from extension"
+        "; use -x/--language\n", source_path
+      );
+    }
+  }
+
+  tidy_source source = {
+    .path = strdup_or_exit( path_no_dot_slash( source_path ) ),
+    .lang = x_lang
+  };
+  *(tidy_source*)array_push_back( rv_sources ) = source;
+}
+
+/**
+ * Creates a tidy_source object for each source file given in \a argv and adds
+ * them to \a rv_sources.
+ *
+ * @remarks
+ * @parblock
+ * Source files, `-x`/`--language` options and their values, and `--` are
+ * removed from \a argv (in place) leaving only the options for libclang.
+ * Source files may appear anywhere in \a argv.
+ *
+ * An argument is a source file if it doesn't start with `-`, has a recognized
+ * source file extension (or a `-x`/`--language` option is in effect), and
+ * isn't the argument of an option like `-include` or `-o`.  Every argument
+ * after `--` is a source file regardless.
+ *
+ * A `-x`/`--language` option applies to every source file that follows it.
+ * @endparblock
+ *
+ * @param argc The command-line argument count from `main()`.
+ * @param argv The command-line argument values from `main()`.
+ * @param rv_sources An array to receive the tidy_source files to be tidied.
+ * @return Returns \a argc without all the source files, language options, and
+ * `--`.
+ *
+ * @sa is_source_arg()
+ * @sa move_tidy_args()
+ * @sa source_add()
+ * @sa sources_from_file()
+ */
+static int sources_from_argv( int argc, char const *argv[],
+                              array_t *rv_sources ) {
+  assert( argc > 0 );
+  assert( argv != NULL );
+  assert( rv_sources != NULL );
+
+  int new_argc = 1;
+  char const *prev_arg = NULL;          // previous libclang argument, if any
+  enum CXLanguageKind x_lang = CXLanguage_Invalid;
+
+  for ( int i = 1; i < argc; ++i ) {
+    if ( strcmp( argv[i], "--" ) == 0 ) {
+      //
+      // Everything after "--" is a source file, no matter what it looks like.
+      //
+      for ( ++i; i < argc; ++i )
+        source_add( argv[i], x_lang, rv_sources );
+      break;
+    }
+
+    char const *lang_value = argv_get_short_value( argc, argv, 'x', &i );
+    if ( lang_value == NULL )
+      lang_value = argv_get_long_value( argc, argv, "language", &i );
+    if ( lang_value != NULL ) {
+      MAYBE_UNUSED bool const is_lang_valid =
+        lang_parse_name( lang_value, &x_lang );
+      // Value of -x/--language was checked in move_tidy_args().
+      assert( is_lang_valid );
+      prev_arg = NULL;
+      continue;
+    }
+
+    if ( is_source_arg( argv[i], prev_arg, x_lang ) ) {
+      source_add( argv[i], x_lang, rv_sources );
+      prev_arg = NULL;
+      continue;
+    }
+
+    prev_arg = argv[i];
+    argv[ new_argc++ ] = argv[i];
+  } // for
+
+  argv[ new_argc ] = NULL;
+  return new_argc;
+}
+
+/**
+ * Creates a tidy_source object for each source file path read from \a
+ * file_path (or standard input if `-`) and adds it them to \a rv_sources.
+ * Blank lines are skipped.
+ *
+ * @param file_path The path of the text file containing paths of source files
+ * to be tidied, one per line.
+ * @param x_lang The language specified by the most recent `-x`/`--language`
+ * option, if any.
+ * @param rv_sources An array to receive the tidy_source files to be tidied.
+ *
+ * @sa source_add()
+ * @sa sources_from_argv()
+ */
+static void sources_from_file( char const *file_path,
+                               enum CXLanguageKind x_lang,
+                               array_t *rv_sources ) {
+  assert( file_path != NULL );
+  assert( rv_sources != NULL );
+
+  bool const is_stdin = strcmp( file_path, "-" ) == 0;
+  FILE *const fin = is_stdin ? stdin : fopen( file_path, "r" );
+  if ( fin == NULL )
+    fatal_error( EX_NOINPUT, "\"%s\": %s\n", file_path, STRERROR() );
+
+  char   *line = NULL;
+  size_t  line_cap = 0;
+  ssize_t line_len;
+
+  while ( (line_len = getline( &line, &line_cap, fin )) != -1 ) {
+    char const *const path =
+      path_no_dot_slash( strn_trim( line, STATIC_CAST( size_t, line_len ) ) );
+    if ( path[0] != '\0' )
+      source_add( path, x_lang, rv_sources );
+  } // while
+
+  free( line );
+  bool const had_error = ferror( fin ) != 0;
+  if ( !is_stdin )
+    fclose( fin );
+  if ( had_error ) {
+    fatal_error( EX_IOERR,
+      "\"%s\": %s\n", is_stdin ? "<stdin>" : file_path, STRERROR()
+    );
+  }
+}
+
+/**
+ * Initializes every tidy_source's \ref tidy_source::ptu_argv.
+ *
+ * @param sources The sources to initialize.
+ * @param argc The command-line argument count from `main()`.
+ * @param argv The command-line argument values from `main()`.
+ * @param compiler_path C/C++ compiler path, if any.
+ */
+static void sources_init_argv( array_t *sources, int argc,
+                               char const *const argv[],
+                               char const *compiler_path ) {
+  assert( sources != NULL );
+  assert( argv != NULL );
+
+  static char const *const LIBCLANG_ARGS[] = {
+    "-D" TIDY_COMPILER_ID,
+    "-Qunused-arguments",
+    "-Wno-unknown-warning-option",
+  };
+
+  bool did_lang[] = { false, false };   // Do each ptu_argv[i] at most once.
+
+  for ( size_t i = 0; i < sources->len; ++i ) {
+    tidy_source *const source = array_at_nc( sources, i );
+    bool const is_cxx = source->lang == CXLanguage_CPlusPlus;
+    source->ptu_argv = &ptu_argv[ is_cxx ];
+    if ( did_lang[ is_cxx ] )
+      continue;
+
+    array_t *const pargv = &ptu_argv[ is_cxx ];
+    FOREACH_ARRAY_ELEMENT( char const*, parg, LIBCLANG_ARGS )
+      *(char const**)array_push_back( pargv ) = *parg;
+
+    for ( int j = 1; j < argc; ++j )
+      *(char const**)array_push_back( pargv ) = argv[j];
+
+    did_lang[ is_cxx ] = true;
+  } // for
+
+  if ( compiler_path == NULL )
+    return;                             // LCOV_EXCL_LINE
+
+  if ( did_lang[0] )
+    argv_add_include_paths( &ptu_argv[0], compiler_path, CXLanguage_C );
+  if ( did_lang[1] )
+    argv_add_include_paths( &ptu_argv[1], compiler_path, CXLanguage_CPlusPlus );
 }
 
 ////////// extern functions ///////////////////////////////////////////////////
@@ -729,49 +1008,18 @@ struct option const* cli_option_next( struct option const *option ) {
   return option == NULL ? OPTIONS : (++option)->name == NULL ? NULL : option;
 }
 
-tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
-  assert(  pargc != NULL );
-  assert( *pargc > 0 );
-  assert(  pargv != NULL );
-  assert( *pargv != NULL );
+void cli_options_init( int argc, char const *argv[], array_t *rv_sources ) {
+  assert( argc > 0 );
+  assert( argv != NULL );
+  assert( rv_sources != NULL );
   ASSERT_RUN_ONCE();
 
   ipaths_init();
 
-  // Ordinarily, a program would parse all options first, increment argv past
-  // them, then look at (the new) argv[1] for the file.
-  //
-  // The order that we have to parse command-line arguments is necessitated to
-  // be unconventional because:
-  //
-  // + The source file (typically the last argument) may be needed before
-  //   parsing options because its language (based on its filename extension)
-  //   affects the list of system include files and the corresponding
-  //   `-isystem` options needed by the compiler.
-  //
-  // + We also need to pre-scan all options looking for the compiler's
-  //   -x<language> option because that has priority over whatever language is
-  //   indicated by the source file's extension.
-  //
-  // + We have to call the compiler to get the list of system include paths it
-  //   uses and insert `-isystem` options for them since libclang doesn't start
-  //   out with any include paths.
-
-  char const *const source_path = get_source_path( *pargc, *pargv );
-  char const *const compiler_path = get_compiler_path( *pargc, *pargv );
-  char const *const source_ext =
-    source_path != NULL ? path_ext( source_path ) : NULL;
-  enum CXLanguageKind source_lang = get_source_language( *pargc, *pargv );
-  if ( source_lang == CXLanguage_Invalid && source_ext != NULL ) {
-    tidy_file_ext const *const file_ext = file_ext_find( source_ext );
-    if ( file_ext != NULL )
-      source_lang = file_ext->lang;
-  }
-  if ( compiler_path != NULL && source_lang != CXLanguage_Invalid )
-    argv_add_include_paths( pargc, pargv, compiler_path, source_lang );
-
   strbuf_t      err_buf = STRBUF_INIT();
+  char const   *opt_compiler_path = OPT_COMPILER_DEFAULT;
   char const   *opt_directory = NULL;
+  char const   *opt_files_path = NULL;
   bool          opt_help = false;
   unsigned      opt_version = 0;
   char   *const short_opts = make_short_opts( SOPT(INCLUDE) ":" );
@@ -779,7 +1027,8 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
   char const  **tidy_argv;
   array_t       tmp_include_paths = ARRAY_INIT( sizeof(char*) );
 
-  move_tidy_args( pargc, *pargv, &tidy_argc, &tidy_argv );
+  enum CXLanguageKind x_lang =
+    move_tidy_args( &argc, argv, &tidy_argc, &tidy_argv );
 
   opterr = 0;                           // suppress default error message
   for (;;) {
@@ -829,13 +1078,16 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
         opt_all_includes = true;
         break;
       case COPT(COMPILER):              // already handled
+        opt_compiler_path = strcmp( optarg, "none" ) == 0 ? NULL : optarg;
         break;
       case COPT(CONFIG):
         opt_config_path = optarg;
         break;
       case COPT(DEBUG):
+        // LCOV_EXCL_START
         opt_debug = true;
         break;
+        // LCOV_EXCL_STOP
       case COPT(DIRECTORY):
         opt_directory = optarg;
         break;
@@ -848,11 +1100,14 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
           );
         }
         break;
+      case COPT(FILES):
+        opt_files_path = optarg;
+        break;
       case COPT(HELP):
         opt_help = true;
         break;
       case COPT(INCLUDE):
-        *(char**)array_push_back( &tmp_include_paths ) = optarg;
+        *(char const**)array_push_back( &tmp_include_paths ) = optarg;
         break;
       case COPT(LINE_LENGTH):
         if ( !opt_line_length_parse( optarg ) ) {
@@ -914,31 +1169,52 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
   free( short_opts );
   check_options();
 
-  if ( IS_VERBOSE( SRC_FILE_ALWAYS ) ) {
-    verbose_new_line();
-    verbose_printf( "source file = \"%s\"\n", source_path );
+  if ( opt_directory != NULL ) {
+    //
+    // We must chdir() before reading from opt_files_path (if given) or using
+    // opt_compiler_path (if given).
+    //
+    if ( IS_VERBOSE( DIRECTORY ) ) {
+      verbose_new_line();
+      verbose_printf( "directory = \"%s\"\n", opt_directory );
+    }
+    if ( chdir( opt_directory ) != 0 )
+      fatal_error( EX_IOERR, "\"%s\": %s\n", opt_directory, STRERROR() );
   }
 
-  // Keep a copy of *pargc as it is now for --help and --version below before
-  // adding options for libclang via clang_parseTranslationUnit2() in source.c.
-  // Do this now so --verbose=a prints all command-line arguments including
-  // these.
-  int const argc = *pargc;
-  static char const *const LIBCLANG_ARGS[] = {
-    "-D" TIDY_COMPILER_ID,
-    "-Qunused-arguments",
-    "-Wno-unknown-warning-option",
-  };
-  insert_argv( pargc, pargv, 1, ARRAY_SIZE( LIBCLANG_ARGS ), LIBCLANG_ARGS );
+  int const new_argc = sources_from_argv( argc, argv, rv_sources );
+  if ( opt_files_path != NULL )
+    sources_from_file( opt_files_path, x_lang, rv_sources );
+  sources_init_argv( rv_sources, new_argc, argv, opt_compiler_path );
+
+  FOREACH_ARRAY_ELEMENT( array_t, pargv, ptu_argv ) {
+    for ( size_t i = 0; i < pargv->len; ++i ) {
+      char const *const argi = *(char const**)array_at_nc( pargv, i );
+      if ( STRNCMPLIT( argi, "-isystem" ) == 0 ) {
+        char const *const path = argi + STRLITLEN( "-isystem" );
+        *(char const**)array_push_back( &tmp_include_paths ) = path;
+      }
+    } // for
+  } // for
 
   if ( IS_VERBOSE( ARGS ) ) {
     // LCOV_EXCL_START: -I, -isystem, etc., options contain absolute paths.
-    verbose_print_argv( "libclang", *pargc, *pargv );
-    verbose_print_argv( "tidy", tidy_argc, tidy_argv );
+    array_t const *const argv_array = &ptu_argv[ ptu_argv[1].len > 0 ];
+    char const *const *const clang_argv = argv_array->elements;
+
+    verbose_new_section( /*printed_header=*/NULL );
+    verbose_printf( "libclang argv:\n" );
+    verbose_printf( "  %2d = \"%s\"\n", 0, PACKAGE );
+    for ( size_t i = 0; i < argv_array->len; ++i )
+      verbose_printf( "  %2zu = \"%s\"\n", i+1, clang_argv[i] );
+
+    verbose_new_section( /*printed_header=*/NULL );
+    verbose_printf( "tidy argv:\n" );
+    for ( int i = 0; i < tidy_argc; ++i )
+      verbose_printf( "  %2d = \"%s\"\n", i, tidy_argv[i] );
     // LCOV_EXCL_STOP
   }
 
-  tidy_argc -= optind - 1;
   free( tidy_argv );
 
   if ( opt_help )
@@ -951,54 +1227,19 @@ tidy_source cli_options_init( int *pargc, char const **pargv[] ) {
     exit( EX_OK );
     // LCOV_EXCL_STOP
   }
-  if ( tidy_argc != 1 || source_path == NULL )
-    print_usage( EX_USAGE );
-
-  if ( source_lang == CXLanguage_Invalid ) {
-    if ( source_path != NULL )
-      strbuf_printf( &err_buf, "\"%s\": ", source_path );
-    if ( source_ext == NULL )
-      strbuf_puts( &err_buf, "missing" );
-    else
-      strbuf_printf( &err_buf, "\"%s\": unknown", source_ext );
-    strbuf_puts( &err_buf, " extension; must be one of " );
-    bool comma = false;
-    FOREACH_FILE_EXT( file_ext )
-      strbuf_sepsn_puts( &err_buf, ", ", 2, &comma, file_ext->ext );
-    strbuf_puts( &err_buf, "; or use -xc[++]" );
-    fatal_error( EX_USAGE, "%s\n", err_buf.str );
-  }
-
-  if ( opt_directory != NULL ) {
-    if ( IS_VERBOSE( DIRECTORY ) ) {
-      verbose_new_line();
-      verbose_printf( "directory = \"%s\"\n", opt_directory );
-    }
-    if ( chdir( opt_directory ) != 0 )
-      fatal_error( EX_IOERR, "\"%s\": %s\n", opt_directory, STRERROR() );
-  }
+  if ( rv_sources->len == 0 )
+    fatal_error( EX_USAGE, "no source files given\n" );
 
   // tmp_include_paths is needed because we have to defer calling ipath_add()
   // until after chdir() (if called).
-  char *const dirname = path_dirname( source_path );
-  ipath_add( dirname );
-  free( dirname );
+  ipath_add( "." );
   for ( size_t i = 0; i < tmp_include_paths.len; ++i ) {
     char const *const *const ppath = array_at_nc( &tmp_include_paths, i );
     ipath_add( *ppath );
   } // for
   array_cleanup( &tmp_include_paths, /*free_fn=*/NULL );
 
-  // argv[argc-1] is the source file, but we've already copied it into
-  // source_path, so just NULL it out.
-  (*pargv)[ --*pargc ] = NULL;
-
   fflush( stdout );
-
-  return (tidy_source){
-    .path = source_path,
-    .lang = source_lang
-  };
 }
 
 ///////////////////////////////////////////////////////////////////////////////

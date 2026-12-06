@@ -10,6 +10,7 @@ comment-style = 0
 comment-symbols = 0
 error = 0
 first = true
+ignore-paths = 0
 line-length = false
 unknown = 0
 
@@ -23,7 +24,6 @@ keep-includes = 0
 [minimal.h]
 first = 0
 keep = 0
-ignore-as-argument = 0
 ignore-symbols = 0
 proxy = 0
 symbols = 0

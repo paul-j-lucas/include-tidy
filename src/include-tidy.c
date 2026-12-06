@@ -26,10 +26,12 @@
 // local
 #include "pjl_config.h"
 #include "include-tidy.h"
+#include "array.h"
 #include "cli_options.h"
 #include "color.h"
 #include "config_file.h"
 #include "include.h"
+#include "ipath.h"
 #include "options.h"
 #include "path_util.h"
 #include "proxies.h"
@@ -37,8 +39,11 @@
 #include "str_util.h"
 #include "symbol.h"
 #include "util.h"
+#include "verbose.h"
 
 // system
+#include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <sysexits.h>
 
@@ -84,13 +89,13 @@ static void test_init( char const *env_var ) {
 /**
  * Gets the status **include-tidy** should exit with.
  *
- * @param source The source file being tidied.
+ * @param violations_count The number of violations.
  * @return Returns said exit status.
  */
 NODISCARD
-static int tidy_status( tidy_source const *source ) {
+static int tidy_status( unsigned violations_count ) {
   if ( opt_error != TIDY_ERROR_NEVER ) {
-    if ( source->includes_missing > 0 || source->includes_unnecessary > 0 )
+    if ( violations_count > 0 )
       return TIDY_EX_VIOLATIONS;
     if ( opt_error == TIDY_ERROR_ALWAYS )
       return TIDY_EX_NO_VIOLATIONS_ERROR;
@@ -112,22 +117,58 @@ int main( int argc, char const *argv[] ) {
 
   // Initialization MUST happen in this order.
   test_init( "INCLUDE_TIDY_TEST" );
-  tidy_source source = cli_options_init( &argc, &argv );
+  array_t sources = ARRAY_INIT( sizeof( tidy_source ) );
+  cli_options_init( argc, argv, &sources );
   colors_init();
-  source_init( &source, argc, argv );
-  includes_init( &source );
-  cfg_init( &source );
+  cfg_init();
+  sources_init();
+  includes_init();
 
-  if ( !source.is_ignored ) {
-    source_check_for_errors( &source );
-    implicit_proxies_init( &source );
-    symbols_init( &source );
-    includes_print( &source );
-  }
+  unsigned includes_missing = 0;
+  unsigned includes_unneeded = 0;
 
-  int const status = tidy_status( &source );
-  source_cleanup( &source );
-  return status;
+  for ( size_t i = 0; i < sources.len; ++i ) {
+    tidy_source *const source = array_at_nc( &sources, i );
+
+    char const *assoc_rel_path = NULL;
+    if ( cfg_path_is_ignored( source->path, &assoc_rel_path ) )
+      continue;
+    if ( !source_path_add( source->path ) )
+      continue;
+
+    source->assoc_rel_path = assoc_rel_path;
+
+    if ( IS_VERBOSE( SRC_FILE_ALWAYS ) ) {
+      verbose_new_line();
+      verbose_printf( "source file = \"%s\"\n", source->path );
+      fflush( stdout );
+    }
+
+    char *const source_dir = path_dirname( source->path );
+    ipath_set_first( source_dir );
+    free( source_dir );
+
+    source_parse( source );
+    source_includes( source );
+    implicit_proxies_init( source );
+    symbols_init( source );
+
+    if ( IS_VERBOSE( PROXIES_EXPLICIT ) )
+      include_proxies_dump( /*want_explicit=*/true );
+    // LCOV_EXCL_START: implicit proxies are platform-specific.
+    if ( IS_VERBOSE( PROXIES_IMPLICIT ) )
+      include_proxies_dump( /*want_explicit=*/false );
+    // LCOV_EXCL_STOP
+
+    includes_print( source );
+
+    includes_missing += source->includes_missing;
+    includes_unneeded += source->includes_unneeded;
+
+    source_cleanup( source );
+  } // for
+
+  return tidy_status( includes_missing + includes_unneeded );
 }
 
 ///////////////////////////////////////////////////////////////////////////////

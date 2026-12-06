@@ -26,8 +26,11 @@
 // local
 #include "pjl_config.h"
 #include "source.h"
+#include "fnv1a.h"
+#include "hash_table.h"
 #include "include-tidy.h"
 #include "print.h"
+#include "str_util.h"
 #include "util.h"
 
 // libclang
@@ -38,6 +41,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>                     /* for exit(3) */
+#include <string.h>
 #include <sysexits.h>
 #include <unistd.h>                     /* for access(2) */
 
@@ -48,21 +52,20 @@
 
 ////////// local variables ////////////////////////////////////////////////////
 
-static CXIndex  tidy_index;             ///< Current libclang index.
+static hash_table_t source_path_set;    ///< Source files being tidied.
+static CXIndex      tidy_index;         ///< Libclang index.
 
 ////////// local functions ////////////////////////////////////////////////////
 
 /**
- * Cleans-up libclang.
+ * Checks the source's translation unit for diagnostics and prints them, if
+ * any.
+ *
+ * @note If there are errors, this function does not return.
+ *
+ * @param source The source file being tidied.
  */
-static void libclang_cleanup( void ) {
-  if ( tidy_index != NULL )
-    clang_disposeIndex( tidy_index );
-}
-
-////////// extern functions ///////////////////////////////////////////////////
-
-void source_check_for_errors( tidy_source const *source ) {
+static void source_check_diagnostics( tidy_source const *source ) {
   assert( source != NULL );
   assert( source->tu != NULL );
 
@@ -90,7 +93,7 @@ void source_check_for_errors( tidy_source const *source ) {
         CXString const    diag_path_cxs = clang_getFileName( diag_file );
         char const *const diag_path_cs = clang_getCString( diag_path_cxs );
 
-        if ( diag_path_cs != NULL && diag_path_cs[0] != '\0' ) {
+        if ( !null_or_empty( diag_path_cs ) ) {
           print_file_error(
             diag_path_cs, diag_line, diag_col, "%s\n", diag_msg_cs
           );
@@ -118,35 +121,39 @@ void source_check_for_errors( tidy_source const *source ) {
   }
 }
 
+/**
+ * Cleans-up sources.
+ */
+static void sources_cleanup( void ) {
+  ht_table_cleanup( &source_path_set, /*free_fn=*/NULL );
+  if ( tidy_index != NULL )
+    clang_disposeIndex( tidy_index );
+}
+
+////////// extern functions ///////////////////////////////////////////////////
+
 void source_cleanup( tidy_source *source ) {
   if ( source != NULL ) {
-    FREE( source->assoc_header_rel_path );
-    // source->path points to an argv so it doesn't need freeing
+    //
+    // source->assoc_rel_path points to a source_path::assoc_rel_path -- don't
+    // free!
+    //
+    // source->path points to an argv -- don'e free!
+    //
     if ( source->tu != NULL )
       clang_disposeTranslationUnit( source->tu );
   }
 };
 
-void source_init( tidy_source *source, int argc, char const *const argv[] ) {
+void source_parse( tidy_source *source ) {
   assert( source != NULL );
-  assert( argc > 0 );
-  assert( argv != NULL );
-
-  RUN_ONCE ATEXIT( &libclang_cleanup );
-
-  tidy_index = clang_createIndex(
-    /*excludeDeclarationsFromPCH=*/false,
-    //
-    // We only want errors printed and not warnings, so set this to false and
-    // print errors ourselves.
-    //
-    /*displayDiagnostics=*/false
-  );
+  assert( source->path != NULL );
 
   enum CXErrorCode const error_code = clang_parseTranslationUnit2(
     tidy_index,
     source->path,
-    argv + 1, argc - 1,                 // skip argv[0] (program name)
+    source->ptu_argv->elements,
+    STATIC_CAST( int, source->ptu_argv->len ),
     /*unsaved_files=*/NULL,
     /*num_unsaved_files=*/0,
     CXTranslationUnit_DetailedPreprocessingRecord,
@@ -158,13 +165,16 @@ void source_init( tidy_source *source, int argc, char const *const argv[] ) {
     case CXError_ASTReadError:
       print_file_error( source->path, 0, 0, "libclang AST error\n" );
       exit( EX_UNAVAILABLE );
+
     case CXError_Crashed:
       print_file_error( source->path, 0, 0, "libclang crashed\n" );
       exit( EX_UNAVAILABLE );
+
     case CXError_InvalidArguments:
       print_error( "invalid arguments given to libclang\n" );
       exit( EX_SOFTWARE );
     // LCOV_EXCL_STOP
+
     case CXError_Failure:
       //
       // Libclang isn't specific about the cause of a failure, so see if the
@@ -181,20 +191,46 @@ void source_init( tidy_source *source, int argc, char const *const argv[] ) {
       print_file_error( source->path, 0, 0, "libclang failed\n" );
       exit( EX_DATAERR );
       // LCOV_EXCL_STOP
+
     case CXError_Success:
       //
-      // All a CXError_Success means is that libclang's parser didn't crash; it
-      // doesn't mean the code is valid, so we have to check for errors later
-      // via trans_unit_check_for_errors().
+      // All CXError_Success means is that libclang's parser didn't crash; it
+      // doesn't mean the code is valid, so we have to check for diagnostics.
       //
-      // We don't just check now because we have yet to parse the config file
-      // to see if ignore-as-argument is true: if so, we must ignore the file
-      // completely and not print any errors for it.
-      //
+      source_check_diagnostics( source );
       break;
   } // switch
 
   source->file = clang_getFile( source->tu, source->path );
+}
+
+bool source_path_add( char const *path ) {
+  assert( path != NULL );
+  ht_insert_rv_t const hti = ht_table_insert(
+    &source_path_set, CONST_CAST( char*, path ), strlen( path ) + 1/*'\0'*/
+  );
+  return hti.inserted;
+}
+
+void sources_init( void ) {
+  ASSERT_RUN_ONCE();
+
+  ht_table_init(
+    &source_path_set, HT_DINT, 2.0, 256,
+    POINTER_CAST( ht_cmp_fn_t, &strcmp ),
+    POINTER_CAST( ht_hash_fn_t, &fnv1a_str )
+  );
+
+  tidy_index = clang_createIndex(
+    /*excludeDeclarationsFromPCH=*/false,
+    //
+    // We only want errors printed and not warnings, so set this to false and
+    // print errors ourselves.
+    //
+    /*displayDiagnostics=*/false
+  );
+
+  ATEXIT( &sources_cleanup );
 }
 
 ///////////////////////////////////////////////////////////////////////////////

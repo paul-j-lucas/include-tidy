@@ -98,6 +98,13 @@ NODISCARD
 char* ipath_relativize( char const *abs_path );
 
 /**
+ * Sets the first include path to \a include_path.
+ *
+ * @param include_path The include path to set.
+ */
+void ipath_set_first( char const *include_path );
+
+/**
  * Initializes the global list of include (`-I`) paths.
  */
 void ipaths_init( void );

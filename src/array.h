@@ -193,10 +193,26 @@ struct array {
  * @warning \a free_fn must _not_ modify \a array.
  * @note If \a free_fn is NULL, this is an O(1) operation; otherwise O(N).
  *
+ * @sa array_clear()
  * @sa array_init()
  * @sa #ARRAY_INIT()
  */
 void array_cleanup( array_t *restrict array, array_free_fn_t free_fn );
+
+/**
+ * Clears \a array by setting its \ref array::len "length" to zero, but keeps
+ * the memory allocated for its elements for re-use.
+ *
+ * @param array The array to clear.  If NULL, does nothing.
+ * @param free_fn A pointer to a function used to free each element or NULL if
+ * unnecessary.
+ *
+ * @warning \a free_fn must _not_ modify \a array.
+ * @note If \a free_fn is NULL, this is an O(1) operation; otherwise O(N).
+ *
+ * @sa array_cleanup()
+ */
+void array_clear( array_t *restrict array, array_free_fn_t free_fn );
 
 /**
  * Pushes the elements of \a src_array onto the back of \a dst_array.
@@ -545,6 +561,22 @@ inline void* array_pop_back( array_t *array ) {
 }
 
 /**
+ * Inserts space for new elements at \a index.
+ *
+ * @param array The \ref array to insert into.
+ * @param index The index to insert at.  If &ge; \ref array::len "len",
+ * equivalent to array_push_back().
+ * @param n The number of elements to insert.
+ * @return Returns a pointer to the first new element.
+ *
+ * @note This is an O(N) operation.
+ *
+ * @sa array_push_back()
+ */
+NODISCARD
+void* array_insert( array_t *restrict array, size_t index, size_t n );
+
+/**
  * Appends space for a new element onto the back of \a array.
  *
  * @param array The \ref array to push onto.
@@ -552,6 +584,7 @@ inline void* array_pop_back( array_t *array ) {
  *
  * @note This is an O(1) amortized operation and O(N) worst-case.
  *
+ * @sa array_insert()
  * @sa array_push_array_back()
  */
 NODISCARD

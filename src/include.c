@@ -30,11 +30,11 @@
 #include "clang_util.h"
 #include "color.h"
 #include "config_file.h"
-#include "file_ext.h"
 #include "fnv1a.h"
 #include "hash_table.h"
 #include "include-tidy.h"
 #include "ipath.h"
+#include "lang.h"
 #include "options.h"
 #include "path_util.h"
 #include "print.h"
@@ -95,6 +95,7 @@ typedef unsigned short ii_matrix_t;     ///< Element type for ii_matrix.
 typedef struct  includes_init_data        includes_init_data;
 typedef struct  maybe_print_include_args  maybe_print_include_args;
 typedef enum    print_group               print_group;
+typedef struct  statistics                statistics;
 
 ////////// structs ////////////////////////////////////////////////////////////
 
@@ -102,7 +103,8 @@ typedef enum    print_group               print_group;
  * Additional data passed to includes_init_visitor().
  */
 struct includes_init_data {
-  bool  printed_includes_header;        ///< Printed "includes:" header?
+  CXTranslationUnit tu;                       ///< Translation unit.
+  bool              printed_includes_header;  ///< Printed "includes:" header?
 };
 
 /**
@@ -116,6 +118,20 @@ struct maybe_print_include_args {
   print_group         want_group;           ///< Print only this include group.
 };
 
+/**
+ * Include statistics.
+ */
+struct statistics {
+  double  include_set_max_lf;     ///< \ref include_set maximum load factor.
+  size_t  include_set_max_size;   ///< \ref include_set maximum size.
+
+  /// \ref tidy_include::symbol_set maximum load factor.
+  double  include_sym_set_max_lf;
+
+  /// \ref tidy_include::symbol_set maximum size.
+  size_t  include_sym_set_max_size;
+};
+
 ////////// local functions ////////////////////////////////////////////////////
 
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
@@ -124,15 +140,15 @@ static void         ii_matrix_visitor( CXFile, CXSourceLocation*, unsigned,
 #endif /* NEED_II_MATRIX */
 
 NODISCARD
-static bool   include_insert( CXFile included_file, CXFile includer_file,
-                               tidy_include **pinclude ),
+static bool   include_insert( CXTranslationUnit, CXFile, CXFile,
+                              tidy_include** ),
               is_associated_header( tidy_include const*, char const* );
 
 NODISCARD
 static char*  path_no_ext_if( char const*, char );
 
 
-static void   print_statistics( verbose_stat_ctx* );
+static void   stats_print( verbose_stat_ctx* );
 
 NODISCARD
 static int    symbol_cmp_by_name( tidy_symbol const*, tidy_symbol const* ),
@@ -143,15 +159,6 @@ static int    symbol_cmp_by_name( tidy_symbol const*, tidy_symbol const* ),
 
 NODISCARD
 static char*  tidy_File_getRelativePath( CXFile );
-
-////////// extern variables ///////////////////////////////////////////////////
-
-/// @cond DOXYGEN_IGNORE
-/// Otherwise Doxygen generates two entries.
-
-hash_table_t tidy_include_set;
-
-/// @endcond
 
 ////////// local variables ////////////////////////////////////////////////////
 
@@ -181,6 +188,9 @@ hash_table_t tidy_include_set;
 static ii_matrix_t **ii_matrix;
 #endif /* NEED_II_MATRIX */
 
+static hash_table_t include_set;        ///< The set of includes files.
+static statistics   stats;              ///< Statistics.
+
 ////////// local functions ////////////////////////////////////////////////////
 
 /**
@@ -198,13 +208,13 @@ static tidy_include* get_associated_header( tidy_source const *source ) {
 
   if ( source_path_no_ext != NULL ) {
     ht_iterator_t it;
-    ht_iterator_init( &it, &tidy_include_set );
+    ht_iterator_init( &it, &include_set );
     for ( tidy_include *include;
           (include = ht_iterator_next( &it )) != NULL; ) {
       if ( !include->is_local )
         continue;
-      if ( source->assoc_header_rel_path != NULL ) {
-        if ( strcmp( include->rel_path, source->assoc_header_rel_path ) == 0 ) {
+      if ( source->assoc_rel_path != NULL ) {
+        if ( strcmp( include->rel_path, source->assoc_rel_path ) == 0 ) {
           assoc_include = include;
           break;
         }
@@ -316,6 +326,23 @@ static void include_cleanup( tidy_include *include ) {
 }
 
 /**
+ * Compares two \ref tidy_include objects by their file unique ID.
+ *
+ * @param i_include The first tidy_include.
+ * @param j_include The second tidy_include.
+ * @return Returns a number less than 0, 0, or greater than 0 if the file ID of
+ * \a i_include is less than, equal to, or greater than the file ID of \a
+ * j_include, respectively.
+ */
+NODISCARD
+static int include_cmp_by_fuid( tidy_include const *i_include,
+                                tidy_include const *j_include ) {
+  assert( i_include != NULL );
+  assert( j_include != NULL );
+  return tidy_FileUniqueID_cmp( &i_include->fuid, &j_include->fuid );
+}
+
+/**
  * Compares two \ref tidy_include objects by their relative paths for printing.
  *
  * @param i_pp A pointer to the the first tidy_include pointer.
@@ -365,7 +392,7 @@ static tidy_include* include_find_by_rel_path_impl( CXTranslationUnit tu,
     CXFile const include_file = clang_getFile( tu, abs_path_buf.str );
     if ( include_file != NULL ) {
       if ( allow_insert ) {
-        if ( include_insert( include_file, NULL, &include ) ) {
+        if ( include_insert( tu, include_file, NULL, &include ) ) {
           //
           // The fact that a tidy_include having rel_path was inserted means
           // the user didn't #include it to declare a particular symbol ---
@@ -382,7 +409,7 @@ static tidy_include* include_find_by_rel_path_impl( CXTranslationUnit tu,
           .fuid = tidy_getFileUniqueID( include_file )
         };
         ht_entry_t const *const found_ht =
-          ht_table_find( &tidy_include_set, &find_include );
+          ht_table_find( &include_set, &find_include );
         include = found_ht != NULL ? HT_DINT( found_ht ) : NULL;
       }
     }
@@ -393,23 +420,58 @@ static tidy_include* include_find_by_rel_path_impl( CXTranslationUnit tu,
 }
 
 /**
+ * Helper function for include_get_proxy() that gets the proxy for \a include.
+ *
+ * @param include The include file to get the proxy for.
+ * @return Returns the proxy for \a include or NULL if it has no proxy.
+ */
+static tidy_include* include_get_proxy_impl( tidy_include *include ) {
+  assert( include != NULL );
+
+  if ( !include->is_proxy_valid ) {
+    char const *const proxy_rel_path =
+      cfg_header_get_proxy( include->rel_path );
+    if ( proxy_rel_path != NULL ) {
+      include->proxy = include_find_by_rel_path( include->tu, proxy_rel_path );
+      if ( include->proxy != NULL )
+        include->is_proxy_explicit = true;
+    }
+    include->is_proxy_valid = true;
+  }
+
+  return include->proxy;
+}
+
+/**
+ * Calculates the hash of \a include.
+ *
+ * @param include The tidy_include to calculate the hash of.
+ * @return Returns said hash.
+ */
+NODISCARD
+static fnv1a_t include_hash( tidy_include const *include ) {
+  return tidy_FileUniqueID_hash( &include->fuid );
+}
+
+/**
  * Either inserts a new tidy_include for \a included_file or returns the
  * existing one.
  *
+ * @param tu The current translation unit.
  * @param included_file The include's file.
  * @param includer_file The include file including \a include_file, if any.
  * @param pinclude A pointer to receive the new or existing tidy_include.
  * @return Returns `true` only if a new tidy_include was inserted.
  */
-static bool include_insert( CXFile included_file, CXFile includer_file,
-                            tidy_include **pinclude ) {
+static bool include_insert( CXTranslationUnit tu, CXFile included_file,
+                            CXFile includer_file, tidy_include **pinclude ) {
   assert( pinclude != NULL );
 
   tidy_include new_include = {
     .fuid = tidy_getFileUniqueID( included_file )
   };
   ht_insert_rv_t const hti =
-    ht_table_insert( &tidy_include_set, &new_include, sizeof new_include );
+    ht_table_insert( &include_set, &new_include, sizeof new_include );
   tidy_include *const include = HT_DINT( hti.entry );
 
   if ( hti.inserted ) {
@@ -417,6 +479,7 @@ static bool include_insert( CXFile included_file, CXFile includer_file,
     include->abs_path = tidy_dupCString( abs_path_cxs );
     include->file     = included_file;
     include->fuid     = tidy_getFileUniqueID( included_file );
+    include->tu       = tu;
     include->is_local = path_is_local( include->abs_path );
 
     //
@@ -441,11 +504,11 @@ static bool include_insert( CXFile included_file, CXFile includer_file,
 
     include->basename = path_basename( include->rel_path );
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
-    include->instance_id = tidy_include_set.size;
+    include->instance_id = include_set.size;
 #endif /* NEED_II_MATRIX */
     array_init( &include->lines, sizeof(unsigned) );
     ht_table_init(
-      // Use RB_DPTR to make nodes point to existing tidy_symbol objects in
+      // Use HT_DPTR to make nodes point to existing tidy_symbol objects in
       // symbol_set in symbol.c.
       &include->symbol_set, HT_DPTR, 2.0, 64,
       POINTER_CAST( ht_cmp_fn_t, &symbol_cmp_by_key ),
@@ -457,6 +520,8 @@ static bool include_insert( CXFile included_file, CXFile includer_file,
       assert( include->includer != NULL );
       include->depth = include->includer->depth + 1;
     }
+
+    cfg_include_set_attr( include );
   }
 
   *pinclude = include;
@@ -467,18 +532,20 @@ static bool include_insert( CXFile included_file, CXFile includer_file,
  * Cleans-up set of included files.
  */
 static void includes_cleanup( void ) {
-  verbose_print_statistics( &print_statistics );
+  if ( IS_VERBOSE( STATISTICS ) )
+    verbose_print_statistics( &stats_print );
+
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
   free( ii_matrix );
 #endif /* NEED_II_MATRIX */
   ht_table_cleanup(
-    &tidy_include_set, POINTER_CAST( ht_free_fn_t, &include_cleanup )
+    &include_set, POINTER_CAST( ht_free_fn_t, &include_cleanup )
   );
 }
 
 /**
  * Visits each `#include` directive in a translation unit to initialize \ref
- * tidy_include_set.
+ * include_set.
  *
  * @param cursor The cursor for the symbol in the AST being visited.
  * @param parent_csr Not used.
@@ -489,11 +556,11 @@ static enum CXChildVisitResult includes_init_visitor( CXCursor cursor,
                                                       CXCursor parent_csr,
                                                       CXClientData data ) {
   (void)parent_csr;
-  assert( data != NULL );
 
   if ( clang_getCursorKind( cursor ) != CXCursor_InclusionDirective )
     goto skip;
 
+  assert( data != NULL );
   includes_init_data *const iid = data;
 
   unsigned          include_line, include_col;
@@ -526,7 +593,7 @@ static enum CXChildVisitResult includes_init_visitor( CXCursor cursor,
 
   tidy_include *included;
   bool const inserted = include_insert(
-    included_file, is_direct ? NULL : includer_file, &included
+    iid->tu, included_file, is_direct ? NULL : includer_file, &included
   );
   if ( !inserted ) {
     if ( is_direct ) {
@@ -917,57 +984,9 @@ static char* path_no_ext_if( char const *path, char if_ext_0 ) {
   char const *const ext = path_ext( path );
   if ( ext == NULL || tolower( ext[0] ) != if_ext_0 )
     return NULL;
-  tidy_file_ext const *const file_ext = file_ext_find( ext );
-  return file_ext != NULL ? path_no_ext( path ) : NULL;
+  enum CXLanguageKind const lang = lang_parse_ext( ext );
+  return lang != CXLanguage_Invalid ? path_no_ext( path ) : NULL;
 }
-
-// LCOV_EXCL_START
-/**
- * Prints statistics if requested.
- *
- * @param vsc The verbose_stat_ctx to use.
- */
-static void print_statistics( verbose_stat_ctx *vsc ) {
-  verbose_statf( vsc, "include set:\n" );
-  verbose_statf( vsc,
-    "is-load-factor = " TIDY_STAT_LF_FMT "\n",
-     ht_table_load_factor( &tidy_include_set )
-  );
-  verbose_statf( vsc, "is-size = %u\n", tidy_include_set.size );
-
-  tidy_include const *max_include = NULL;
-  double max_lf = -1.0;
-
-  // Find the include file having the symbol set with the largest load factor.
-  ht_iterator_t it;
-  ht_iterator_init( &it, &tidy_include_set );
-  for ( tidy_include const *include;
-        (include = ht_iterator_next( &it )) != NULL; ) {
-    double const lf = ht_table_load_factor( &include->symbol_set );
-    if ( lf > max_lf ) {
-      max_include = include;
-      max_lf = lf;
-    }
-  } // for
-
-  if ( max_include == NULL )
-    return;
-
-  char const *const delims = include_get_delims( max_include );
-  char const *const max_include_path = opt_test != TIDY_TEST_NONE ?
-    max_include->rel_path : max_include->abs_path;
-
-  ++vsc->indent;
-  verbose_statf( vsc, "is-max-load-factor:\n" );
-  verbose_statf( vsc,
-    "is-path = %c%s%c\n", delims[0], max_include_path, delims[1]
-  );
-  verbose_statf( vsc, "symbol set:\n" );
-  verbose_statf( vsc, "isp-ss-load-factor = " TIDY_STAT_LF_FMT "\n", max_lf );
-  verbose_statf( vsc, "isp-ss-size = %u\n", max_include->symbol_set.size );
-  --vsc->indent;
-}
-// LCOV_EXCL_STOP
 
 /**
  * Gets whether \a include should be printed.
@@ -996,6 +1015,66 @@ static bool should_print_include( tidy_include const *include ) {
 
   return false;
 }
+
+// LCOV_EXCL_START
+/**
+ * Collect statistics.
+ */
+static void stats_collect( void ) {
+  double lf = ht_table_load_factor( &include_set );
+  if ( lf > stats.include_set_max_lf )
+    stats.include_set_max_lf = lf;
+  if ( include_set.size > stats.include_set_max_lf )
+    stats.include_set_max_size = include_set.size;
+
+  size_t max_size = 0;
+  double max_lf = -1.0;
+
+  // Find the include file having the symbol set with the largest load factor.
+  ht_iterator_t it;
+  ht_iterator_init( &it, &include_set );
+  for ( tidy_include const *include;
+        (include = ht_iterator_next( &it )) != NULL; ) {
+    lf = ht_table_load_factor( &include->symbol_set );
+    if ( lf > max_lf )
+      max_lf = lf;
+    size_t const size = include->symbol_set.size;
+    if ( size > max_size )
+      max_size = size;
+  } // for
+
+  if ( max_lf > stats.include_sym_set_max_lf )
+    stats.include_sym_set_max_lf = max_lf;
+
+  if ( max_size > stats.include_sym_set_max_size )
+    stats.include_sym_set_max_size = max_size;
+}
+// LCOV_EXCL_STOP
+
+// LCOV_EXCL_START
+/**
+ * Prints statistics.
+ *
+ * @param vsc The verbose_stat_ctx to use.
+ */
+static void stats_print( verbose_stat_ctx *vsc ) {
+  verbose_statf( vsc, "include set:\n" );
+  verbose_statf( vsc,
+    "is-max-load-factor = " TIDY_STAT_LF_FMT "\n",
+    stats.include_set_max_lf
+  );
+  verbose_statf( vsc, "is-max-size = %zu\n", stats.include_set_max_size );
+
+  verbose_statf( vsc,
+    "is-ss-max-load-factor = " TIDY_STAT_LF_FMT "\n",
+    stats.include_sym_set_max_lf
+  );
+  verbose_statf( vsc,
+    "is-ss-max-size = %zu\n",
+    stats.include_sym_set_max_size
+  );
+}
+// LCOV_EXCL_STOP
 
 /**
  * Compares two \ref tidy_symbol objects by their name length.
@@ -1139,72 +1218,109 @@ tidy_include const* include_add_symbol( CXFile include_file,
   return include;
 }
 
-int include_cmp_by_fuid( tidy_include const *i_include,
-                         tidy_include const *j_include ) {
-  assert( i_include != NULL );
-  assert( j_include != NULL );
-  return tidy_FileUniqueID_cmp( &i_include->fuid, &j_include->fuid );
-}
-
 tidy_include* include_find_by_File( CXFile file ) {
   assert( file != NULL );
 
   tidy_include find_include = { .fuid = tidy_getFileUniqueID( file ) };
   ht_entry_t const *const found_ht =
-    ht_table_find( &tidy_include_set, &find_include );
+    ht_table_find( &include_set, &find_include );
   return found_ht != NULL ? HT_DINT( found_ht ) : NULL;
 }
 
-tidy_include* include_find_by_rel_path( tidy_source const *source,
+tidy_include* include_find_by_rel_path( CXTranslationUnit tu,
                                         char const *rel_path ) {
-  return include_find_by_rel_path_impl(
-    source->tu, rel_path, /*allow_insert=*/false
-  );
+  return include_find_by_rel_path_impl( tu, rel_path, /*allow_insert=*/false );
 }
 
-tidy_include* include_find_or_add_by_rel_path( tidy_source const *source,
+tidy_include* include_find_or_add_by_rel_path( CXTranslationUnit tu,
                                                char const *rel_path ) {
-  return include_find_by_rel_path_impl(
-    source->tu, rel_path, /*allow_insert=*/true
-  );
+  return include_find_by_rel_path_impl( tu, rel_path, /*allow_insert=*/true );
 }
 
-// See comment for NONCONST_OVERLOAD regarding ().
-tidy_include const* (include_get_proxy)( tidy_include const *include ) {
+tidy_include* include_get_proxy( tidy_include *include ) {
   assert( include != NULL );
-  while ( include->proxy != NULL )
-    include = include->proxy;
-  return include;
+
+  // This code is equivalent to the "main phase" given for Brent's algorithm
+  // here <https://en.wikipedia.org/wiki/Cycle_detection#Brent's_algorithm>.
+  // The other two phases of the code there aren't needed here.
+
+  tidy_include *tortoise = include;
+  tidy_include *hare = include;
+  unsigned power = 1;
+  unsigned steps = 0;                   // "lam" on Wikipedia
+
+  for ( tidy_include *proxy;
+        (proxy = include_get_proxy_impl( hare )) != NULL; ) {
+    hare = proxy;
+    if ( hare == tortoise ) {
+      print_file_warning( hare->rel_path, 0, 0, "proxy cycle detected\n" );
+      return include;
+    }
+    if ( ++steps == power ) {
+      tortoise = hare;
+      power <<= 1;
+      steps = 0;
+    }
+  } // for
+
+  return hare;
 }
 
-fnv1a_t include_hash( tidy_include const *include ) {
-  return tidy_FileUniqueID_hash( &include->fuid );
+void include_proxies_dump( bool want_explicit ) {
+  ht_iterator_t it;
+  ht_iterator_init( &it, &include_set );
+  bool printed_proxies_header = false;
+
+  for ( tidy_include const *include;
+        (include = ht_iterator_next( &it )) != NULL; ) {
+    if ( include->proxy == NULL )
+      continue;
+    if ( include->is_proxy_explicit != want_explicit )
+      continue;                         // LCOV_EXCL_LINE
+    if ( verbose_new_section( &printed_proxies_header ) ) {
+      verbose_printf(
+        "%s proxies:\n",
+        want_explicit ? "explicit" : "implicit"
+      );
+    }
+    char const *const delims = include_get_delims( include );
+    char const *const proxy_delims = include_get_delims( include->proxy );
+
+    char const *include_path, *proxy_path;
+    if ( opt_test != TIDY_TEST_NONE ) {
+      include_path = include->rel_path;
+      proxy_path = include->proxy->rel_path;
+    }
+    else {
+      // LCOV_EXCL_START: coverage is run when opt_test != TIDY_TEST_NONE.
+      include_path = include->abs_path;
+      proxy_path = include->proxy->abs_path;
+      // LCOV_EXCL_STOP
+    }
+
+    verbose_printf(
+      "  %c%s%c -> %c%s%c\n",
+      delims[0], include_path, delims[1],
+      proxy_delims[0], proxy_path, proxy_delims[1]
+    );
+  } // for
 }
 
-void includes_init( tidy_source const *source ) {
-  assert( source != NULL );
-
+void includes_init( void ) {
   ASSERT_RUN_ONCE();
   ht_table_init(
-    &tidy_include_set, HT_DINT, 2.0, 1024,
+    &include_set, HT_DINT, 2.0, 1024,
     POINTER_CAST( ht_cmp_fn_t, &include_cmp_by_fuid ),
     POINTER_CAST( ht_hash_fn_t, &include_hash )
   );
   ATEXIT( &includes_cleanup );
-
-  CXCursor cursor = clang_getTranslationUnitCursor( source->tu );
-  includes_init_data iid = { 0 };
-  clang_visitChildren( cursor, &includes_init_visitor, &iid );
-#ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
-  ii_matrix_init( source, tidy_include_set.size + 1 );
-#endif /* NEED_II_MATRIX */
 }
 
 void includes_print( tidy_source *source ) {
   assert( source != NULL );
 
   array_t include_array = ARRAY_INIT( sizeof(tidy_include*) );
-  array_reserve( &include_array, tidy_include_set.size );
+  array_reserve( &include_array, include_set.size );
 
   tidy_include *const assoc_include = get_associated_header( source );
   if ( assoc_include != NULL ) {
@@ -1213,19 +1329,19 @@ void includes_print( tidy_source *source ) {
   }
 
   ht_iterator_t it;
-  ht_iterator_init( &it, &tidy_include_set );
+  ht_iterator_init( &it, &include_set );
   for ( tidy_include const *include;
         (include = ht_iterator_next( &it )) != NULL; ) {
     if ( should_print_include( include ) ) {
       *(tidy_include const**)array_push_back( &include_array ) = include;
       if ( include->handling != TIDY_HANDLE_KEEP ) {
         if ( !include->is_needed )
-          ++source->includes_unnecessary;
+          ++source->includes_unneeded;
         else if ( include->depth > 0 )
           ++source->includes_missing;
       }
       if ( include->lines.len > 1 ) {
-        source->includes_unnecessary +=
+        source->includes_unneeded +=
           STATIC_CAST( unsigned, include->lines.len ) - 1;
       }
     }
@@ -1264,6 +1380,25 @@ void includes_print( tidy_source *source ) {
   array_cleanup( &include_array, /*free_fn=*/NULL );
 }
 
+void source_includes( tidy_source const *source ) {
+  assert( source != NULL );
+
+  ht_table_clear(
+    &include_set, POINTER_CAST( ht_free_fn_t, &include_cleanup )
+  );
+
+  CXCursor cursor = clang_getTranslationUnitCursor( source->tu );
+  includes_init_data iid = { .tu = source->tu };
+  clang_visitChildren( cursor, &includes_init_visitor, &iid );
+
+#ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
+  ii_matrix_init( source, include_set.size + 1 );
+#endif /* NEED_II_MATRIX */
+
+  if ( IS_VERBOSE( STATISTICS ) )
+    stats_collect();
+}
+
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
 unsigned tidy_File_includes( CXFile ref_file, CXFile def_file ) {
   tidy_include const *const def_include = include_find_by_File( def_file );
@@ -1291,7 +1426,6 @@ unsigned tidy_File_includes( CXFile ref_file, CXFile def_file ) {
 /// @cond DOXYGEN_IGNORE
 
 extern inline char const* include_get_delims( tidy_include const* );
-extern inline tidy_include* nonconst_include_get_proxy( tidy_include* );
 
 /// @endcond
 

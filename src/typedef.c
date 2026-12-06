@@ -30,6 +30,7 @@
 #include "fnv1a.h"
 #include "hash_table.h"
 #include "include-tidy.h"
+#include "options.h"
 #include "util.h"
 #include "verbose.h"
 
@@ -50,11 +51,39 @@
  * @{
  */
 
+////////// typedefs ///////////////////////////////////////////////////////////
+
+typedef struct statistics statistics;
+
+////////// structs ////////////////////////////////////////////////////////////
+
+/**
+ * Typedef statistics.
+ */
+struct statistics {
+  double  typedef_map_max_lf;     ///< \ref typedef_map maximum load factor.
+  size_t  typedef_map_max_size;   ///< \ref typedef_map maximum size.
+};
+
 ////////// local variables ////////////////////////////////////////////////////
 
+static statistics   stats;              ///< Statistics.
 static hash_table_t typedef_map;        ///< Map of typedefs.
 
 ////////// local functions ////////////////////////////////////////////////////
+
+// LCOV_EXCL_START
+/**
+ * Collect statistics.
+ */
+static void stats_collect( void ) {
+  double const lf = ht_table_load_factor( &typedef_map );
+  if ( lf > stats.typedef_map_max_lf )
+    stats.typedef_map_max_lf = lf;
+  if ( typedef_map.size > stats.typedef_map_max_lf )
+    stats.typedef_map_max_size = typedef_map.size;
+}
+// LCOV_EXCL_STOP
 
 // LCOV_EXCL_START
 /**
@@ -62,12 +91,12 @@ static hash_table_t typedef_map;        ///< Map of typedefs.
  *
  * @param vsc The verbose_stat_ctx to use.
  */
-static void print_statistics( verbose_stat_ctx *vsc ) {
+static void stats_print( verbose_stat_ctx *vsc ) {
   verbose_statf( vsc, "typedef map:\n" );
   verbose_statf( vsc,
-    "tm-load-factor = " TIDY_STAT_LF_FMT "\n",
-     ht_table_load_factor( &typedef_map )
-  ); verbose_statf( vsc, "tm-size = %u\n", typedef_map.size );
+    "tm-max-load-factor = " TIDY_STAT_LF_FMT "\n", stats.typedef_map_max_lf
+  );
+  verbose_statf( vsc, "tm-max-ize = %zu\n", stats.typedef_map_max_size );
 }
 // LCOV_EXCL_STOP
 
@@ -85,7 +114,11 @@ static void typedef_cleanup( tidy_typedef *tdef ) {
  * Cleans-up all symbols.
  */
 static void typedefs_cleanup( void ) {
-  verbose_print_statistics( &print_statistics );
+  if ( IS_VERBOSE( STATISTICS ) ) {
+    stats_collect();                    // for final source file
+    verbose_print_statistics( &stats_print );
+  }
+
   ht_table_cleanup(
     &typedef_map, POINTER_CAST( ht_free_fn_t, &typedef_cleanup )
   );
@@ -165,13 +198,21 @@ tidy_typedef const* typedef_find( CXCursor cursor ) {
 }
 
 void typedefs_init( void ) {
-  ASSERT_RUN_ONCE();
-  ht_table_init(
-    &typedef_map, HT_DINT, 2.0, 769,
-    POINTER_CAST( ht_cmp_fn_t, &tidy_typedef_cmp ),
-    POINTER_CAST( ht_hash_fn_t, &tidy_typedef_hash )
+  RUN_ONCE {
+    ht_table_init(
+      &typedef_map, HT_DINT, 2.0, 769,
+      POINTER_CAST( ht_cmp_fn_t, &tidy_typedef_cmp ),
+      POINTER_CAST( ht_hash_fn_t, &tidy_typedef_hash )
+    );
+    ATEXIT( &typedefs_cleanup );
+  }
+
+  if ( IS_VERBOSE( STATISTICS ) )
+    stats_collect();                    // for previous source file, if any
+
+  ht_table_clear(
+    &typedef_map, POINTER_CAST( ht_free_fn_t, &typedef_cleanup )
   );
-  ATEXIT( &typedefs_cleanup );
 }
 
 ///////////////////////////////////////////////////////////////////////////////

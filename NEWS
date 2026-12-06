@@ -5,6 +5,18 @@ See the end of the file for license conditions.
 
 -------------------------------------------------------------------------------
 
+* Changes in Include-tidy 4.0
+
+** Multi-file
+Multiple files can now be given on the command-line.  They are checked for
+violations in order.  Consequently, checking all the source files for a program
+is faster since the start-up cost is paid only once.
+
+** New `--files`/`-f` option
+Source file paths can now also be read from a plain text file or standard
+input.
+
+
 * Changes in Include-tidy 3.1.1
 
 ** Fixed anonymous `struct`/`union` crash

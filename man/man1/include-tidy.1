@@ -35,7 +35,7 @@
 .if !'\\$1'0' .sp
 ..
 .\" ---------------------------------------------------------------------------
-.TH \f3include-tidy\fP 1 "December 3, 2026" "PJL TOOLS"
+.TH \f3include-tidy\fP 1 "December 6, 2026" "PJL TOOLS"
 .SH NAME
 include-tidy \(em \f(CW#include\fP tidier
 .SH SYNOPSIS
@@ -147,11 +147,7 @@ TIDY_FLAGS  = -Xtidy --compiler=$(CC) -Xtidy -Vf -Xtidy -enever
 TIDY_CFLAGS = $(CFLAGS) $(AM_CFLAGS) $(CPPFLAGS) $(AM_CPPFLAGS)
 
 itidy:
-        @for file in *.h *.c; do \\
-          [ ! -f "$$file" ] || \\
-            include-tidy $(TIDY_FLAGS) $(TIDY_CFLAGS) "$$file" || \\
-            exit $$?; \\
-        done
+        @include-tidy $(TIDY_FLAGS) $(TIDY_CFLAGS) *.[ch]
 .cE
 then simply
 .B make itidy
@@ -169,7 +165,7 @@ and
 .B AM_CXXFLAGS
 for
 .BR AM_CFLAGS ,
-\f(CW.cpp\fP for \f(CW.c\fP.
+\f(CW*.[ch]*\fP for \f(CW.[ch]\fP.
 The
 .BR AM_
 variables are needed
@@ -835,6 +831,34 @@ Same as the
 .B \-\-error
 command-line option.
 .TP
+.BI ignore-paths " \f1=\fP f" "\f1 | \fP[" f " \f1[,\fP " f "\f1]*\fP ]"
+The path
+(that is specified as a single path)
+or one or more paths
+(that are specified as a bracket-enclosed,
+comma-separated
+array of paths)
+are ignored,
+i.e.,
+not checked for violations.
+.IP
+This allows there to be files
+you don't control
+(third-party or generated)
+present and not check them for violations
+yet still use \f(CW*.[ch]\fP with a shell.
+(See
+.B Use with Make
+above.)
+For example,
+the Autotools generated \f(CWconfig.h\fP
+should be ignored:
+.RS 5
+.cS
+ignore-paths = "config.h"
+.cE 0
+.RE
+.TP
 .BI line-length " \f1=\fP n"
 Same as the
 .B \-\-line-length
@@ -899,33 +923,6 @@ i.e., before any other local include files.
 This is useful when
 .B all-includes
 is \f(CWtrue\fP.
-.TP
-.BI ignore-as-argument " \f1=\fP b"
-If true,
-the include file given for the table name
-is not checked for violations
-when given as
-.IR source-file .
-.IP
-This allows there to be include files
-you don't control
-(third-party or generated)
-present and not check them for violations
-yet still use \f(CW*.h\fP with a shell
-.B for
-loop.
-(See
-.B Use with Make
-above.)
-For example,
-the Autotools generated \f(CWconfig.h\fP
-should be ignored:
-.RS 5
-.cS
-[config.h]
-ignore-as-argument = true
-.cE 0
-.RE
 .TP
 .BI ignore-symbols " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
 When referenced by the file given for the table name,
@@ -1229,37 +1226,41 @@ for
 .B include-tidy
 itself.)
 .TP 6
-.B is-size
-The total number of files included.
+.B csrc-load-factor
+The load factor for the configuration source hash table.
 .TP
-.B is-path
-The path of the include file having the most symbols from it referenced.
+.B csrc-size
+The total number of configuration sources.
 .TP
-.B isp-ss-load-factor
-The load factor for the symbol hash table for
-.BR is-path .
+.B csym-load-factor
+The load factor for the configuration symbol hash table.
 .TP
-.B isp-ss-size
-The total number of relevant symbols referenced from
-.BR is-path .
+.B csym-size
+The total number of configuration symbols.
 .TP
-.B iss-load-factor
-The load factor for the ignore-symbol hash table.
+.B is-max-load-factor
+The maximum load factor for the include hash table.
 .TP
-.B iss-size
-The total number of ignored symbols.
+.B is-max-size
+The maximum number of files included.
 .TP
-.B ss-load-factor
-The load factor for the symbol hash table.
+.B is-ss-max-load-factor
+The maximum load factor for the symbols referenced set from an include file.
 .TP
-.B ss-size
-The total number of relevant symbols.
+.B is-ss-max-size
+The maximum number of symbols referenced from an include file.
 .TP
-.B tm-load-factor
-The load factor for the \f(CWtypedef\fP hash table.
+.B ss-max-load-factor
+The maximum load factor for the symbol hash table.
 .TP
-.B tm-size
-The total number of useful \f(CWtypedef\fPs.
+.B ss-max-size
+The maximum number of relevant symbols.
+.TP
+.B tm-max-load-factor
+The maximum load factor for the \f(CWtypedef\fP hash table.
+.TP
+.B tm-max-size
+The maximum number of useful \f(CWtypedef\fPs.
 .SH EXIT STATUS
 .PD 0
 .IP 0

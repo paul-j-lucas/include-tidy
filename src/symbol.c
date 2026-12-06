@@ -49,6 +49,7 @@
 #include <assert.h>
 #include <stdbool.h>
 #include <stddef.h>                     /* for unreachable(3) */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -61,11 +62,18 @@
 
 ////////// typedefs ///////////////////////////////////////////////////////////
 
-/// @cond DOXYGEN_IGNORE
+typedef struct statistics         statistics;
 typedef struct symbols_visit_data symbols_visit_data;
-/// @endcond
 
 ////////// structs ////////////////////////////////////////////////////////////
+
+/**
+ * Symbol statistics.
+ */
+struct statistics {
+  double  symbol_set_max_lf;      ///< \ref symbol_set maximum load factor.
+  size_t  symbol_set_max_size;    ///< \ref symbol_set maximum size.
+};
 
 /**
  * Additional data passed to symbols_init_visitor().
@@ -259,6 +267,7 @@ static void visit_OverloadedDeclRef( CXCursor, CXCursor, symbols_visit_data* );
 
 ////////// local variables ////////////////////////////////////////////////////
 
+static statistics   stats;              ///< Statistics.
 static hash_table_t symbol_set;         ///< Set of symbols.
 
 ////////// local functions ////////////////////////////////////////////////////
@@ -297,7 +306,7 @@ static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
   tidy_symbol *const sym = HT_DINT( hti.entry );
   ++sym->ref_count;
 
-  CXFile include_file = cfg_symbol_get_include( sym->name );
+  CXFile include_file = cfg_symbol_get_include( svd->source->tu, sym->name );
   if ( include_file == NULL )
     include_file = sym_file;
   tidy_include const *const to_include =
@@ -662,22 +671,6 @@ static void maybe_add_symbol( CXCursor name_csr, CXCursor sym_csr,
   add_symbol( name_csr, sym_csr, sym_file, svd );
 }
 
-// LCOV_EXCL_START
-/**
- * Prints statistics if requested.
- *
- * @param vsc The verbose_stat_ctx to use.
- */
-static void print_statistics( verbose_stat_ctx *vsc ) {
-  verbose_statf( vsc, "symbol set:\n" );
-  verbose_statf( vsc,
-    "ss-load-factor = " TIDY_STAT_LF_FMT "\n",
-    ht_table_load_factor( &symbol_set )
-  );
-  verbose_statf( vsc, "ss-size = %u\n", symbol_set.size );
-}
-// LCOV_EXCL_STOP
-
 /**
  * Gets the cursor for the scope that should be used from \a svd for C++
  * tidy_Cursor_isInheritedFrom() look-ups.
@@ -704,6 +697,34 @@ static CXCursor sid_cxx_scope( symbols_visit_data const *svd,
 
   return else_csr;
 }
+
+// LCOV_EXCL_START
+/**
+ * Collect statistics.
+ */
+static void stats_collect( void ) {
+  double const lf = ht_table_load_factor( &symbol_set );
+  if ( lf > stats.symbol_set_max_lf )
+    stats.symbol_set_max_lf = lf;
+  if ( symbol_set.size > stats.symbol_set_max_lf )
+    stats.symbol_set_max_size = symbol_set.size;
+}
+// LCOV_EXCL_STOP
+
+// LCOV_EXCL_START
+/**
+ * Prints statistics if requested.
+ *
+ * @param vsc The verbose_stat_ctx to use.
+ */
+static void stats_print( verbose_stat_ctx *vsc ) {
+  verbose_statf( vsc, "symbol set:\n" );
+  verbose_statf( vsc,
+    "ss-max-load-factor = " TIDY_STAT_LF_FMT "\n", stats.symbol_set_max_lf
+  );
+  verbose_statf( vsc, "ss-max-size = %zu\n", stats.symbol_set_max_size );
+}
+// LCOV_EXCL_STOP
 
 /**
  * Cleans-up a tidy_symbol.
@@ -807,7 +828,9 @@ static bool symbol_is_excluded( CXCursor sym_csr,
  * Cleans-up all symbols.
  */
 static void symbols_cleanup( void ) {
-  verbose_print_statistics( &print_statistics );
+  if ( IS_VERBOSE( STATISTICS ) )
+    verbose_print_statistics( &stats_print );
+
   ht_table_cleanup(
     &symbol_set, POINTER_CAST( ht_free_fn_t, &symbol_cleanup )
   );
@@ -1010,7 +1033,7 @@ static bool visit_CallExpr( CXCursor call_csr, CXCursor parent_csr,
  * Ideally, we'd call visit_most_kinds() for a FieldDecl.  The problem is that,
  * given a field declaration like:
  *
- *      struct rb_node {
+ *      struct ht_entry {
  *        // ...
  *        alignas( max_align_t ) char data[];
  *      };
@@ -1296,24 +1319,31 @@ ht_hash_val_t symbol_hash( tidy_symbol const *sym ) {
 
 void symbols_init( tidy_source const *source ) {
   assert( source != NULL );
-  ASSERT_RUN_ONCE();
 
-  ht_table_init(
-    &symbol_set, HT_DINT, 2.0, 128,
-    POINTER_CAST( ht_cmp_fn_t, &symbol_cmp_by_key ),
-    POINTER_CAST( ht_hash_fn_t, &symbol_hash )
-  );
-  ATEXIT( &symbols_cleanup );
+  RUN_ONCE {
+    ht_table_init(
+      &symbol_set, HT_DINT, 2.0, 128,
+      POINTER_CAST( ht_cmp_fn_t, &symbol_cmp_by_key ),
+      POINTER_CAST( ht_hash_fn_t, &symbol_hash )
+    );
+    ATEXIT( &symbols_cleanup );
+  }
+
+  ht_table_clear( &symbol_set, POINTER_CAST( ht_free_fn_t, &symbol_cleanup ) );
   typedefs_init();
 
-  CXCursor const cursor = clang_getTranslationUnitCursor( source->tu );
   symbols_visit_data svd = {
     .source = source,
     .cxx_current_fn_cls_csr = clang_getNullCursor(),
     .cxx_deferred_fn_csr = clang_getNullCursor(),
     .cxx_statement_cls_csr = clang_getNullCursor()
   };
+
+  CXCursor const cursor = clang_getTranslationUnitCursor( source->tu );
   clang_visitChildren( cursor, &symbols_init_visitor, &svd );
+
+  if ( IS_VERBOSE( STATISTICS ) )
+    stats_collect();
 }
 
 ///////////////////////////////////////////////////////////////////////////////

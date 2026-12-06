@@ -37,9 +37,6 @@
 #include "options.h"
 #include "path_util.h"
 #include "print.h"
-#include "proxies.h"
-#include "red_black.h"
-#include "source.h"
 #include "str_util.h"
 #include "strbuf.h"
 #include "toml_lite.h"
@@ -56,14 +53,15 @@
 #include <errno.h>
 #include <fnmatch.h>
 #if HAVE_PWD_H
-# include <pwd.h>                       /* for getpwuid() */
+# include <pwd.h>                       /* getpwuid() */
 #endif /* HAVE_PWD_H */
-#include <stdbool.h>                    /* for uint64_t */
+#include <stdbool.h>                    /* uint64_t */
+#include <stddef.h>                     /* unreachable() */
 #include <stdio.h>
-#include <stdlib.h>                     /* for getenv(), ... */
+#include <stdlib.h>                     /* getenv(), ... */
 #include <string.h>
 #include <sysexits.h>
-#include <unistd.h>                     /* for geteuid() */
+#include <unistd.h>                     /* geteuid() */
 
 /// @endcond
 
@@ -71,6 +69,21 @@
  * @addtogroup config-file-group
  * @{
  */
+
+////////// macros /////////////////////////////////////////////////////////////
+
+/**
+ * The maximum number of configuration file layers.
+ *
+ * @sa cfg_file_find()
+ * @sa cfg_read_files()
+ */
+#define CFG_LAYER_MAX             4
+
+/**
+ * The name of the **include-tidy** table.
+ */
+#define TABLE_INCLUDE_TIDY_NAME   "include-tidy"
 
 ////////// enums //////////////////////////////////////////////////////////////
 
@@ -93,6 +106,20 @@ enum cfg_table_kind {
   TABLE_SYMBOL        = 1 << 3          ///< Symbol table.
 };
 
+/**
+ * Attributes for a source file in a configuration file.
+ *
+ * @note Only #ATTR_HEADER_FIRST and #ATTR_HEADER_KEEP can be set
+ * simultaneously.
+ */
+enum source_attr {
+  ATTR_NONE         = 0,                ///< No attribute.
+  ATTR_IGNORE       = 1 << 0,           ///< Ignore this path.
+  ATTR_HEADER_ELIDE = 1 << 1,           ///< Elide even if needed.
+  ATTR_HEADER_FIRST = 1 << 2,           ///< Put this header first.
+  ATTR_HEADER_KEEP  = 1 << 3,           ///< Keep even if unneeded.
+};
+
 /// @cond DOXYGEN_IGNORE
 #define TABLE_HEADER_OR_SOURCE    (TABLE_HEADER | TABLE_SOURCE)
 /// @endcond
@@ -102,8 +129,10 @@ enum cfg_table_kind {
 typedef enum    cfg_opts          cfg_opts;
 typedef struct  cfg_key           cfg_key;
 typedef struct  cfg_parse_fn_args cfg_parse_fn_args;
+typedef struct  cfg_source        cfg_source;
+typedef struct  cfg_symbol        cfg_symbol;
 typedef enum    cfg_table_kind    cfg_table_kind;
-typedef struct  symbol_includes   symbol_includes;
+typedef enum    source_attr       source_attr;
 
 /**
  * Signature for a function that parses the value of a configuration key.
@@ -131,22 +160,94 @@ struct cfg_key {
  */
 struct cfg_parse_fn_args {
   char const       *cfg_path;           ///< Configuration file path.
-  tidy_source      *source;             ///< Source file being tidied.
+  unsigned          layer_id;           ///< Current configuration file layer.
   toml_table const *table;              ///< Current table.
   toml_key const   *key;                ///< Current key.
   toml_value const *value;              ///< Value to parse.
 };
 
 /**
- * Mapping from a symbol name to a set of include CXFiles that declare it.
+ * A configuration file source path.
  *
  * @remarks
  * @parblock
- * A set of include files is needed since some symbols are declared in multiple
- * include files, e.g., `NULL` and `size_t`.
+ * A source path can have \ref attr "attributes" and either:
  *
- * An array of include files is needed to preserve the order in which the
- * include files were listed.
+ *  + An \ref assoc_rel_path "associated header" (but only if \ref rel_path is
+ *    _not_ a header); or:
+ *
+ *  + A \ref proxy_rel_path "proxy" (but only if \a ref rel_path _is_ a
+ *    header).
+ *
+ * @endparblock
+ */
+struct cfg_source {
+  /**
+   * The relative path.
+   *
+   * @note
+   * @parblock
+   * This member _must_ be declared first since both comparison and hash
+   * functions rely on C11 §6.7.2.1¶15:
+   *
+   * > Within a structure object, the ... members ... have addresses that
+   * > increase in the order in which they are declared. A pointer to a
+   * > structure object ... points to its initial member ... and vice versa.
+   * > There may be unnamed padding within a structure object, but not at its
+   * > beginning.
+   *
+   * @endparblock
+   */
+  char const   *rel_path;
+
+  /**
+   * Associated header's path, if any.
+   *
+   * @note Mutually exclusive with \ref proxy_rel_path.
+   */
+  char const   *assoc_rel_path;
+
+  /**
+   * Relative path of the header that is the proxy for \ref rel_path, if any.
+   *
+   * @par Example
+   * @parblock
+   * Given:
+   *
+   *      [pjl_config.h]
+   *      proxy = [
+   *        "attribute.h",
+   *        "config.h"
+   *      ]
+   *
+   * the proxy header for `attribute.h` and `config.h` is `pjl_config.h`
+   * meaning that all symbols declared in either of those headers are
+   * considered declared in `pjl_config.h` instead.  Therefore, if a source
+   * file includes `pjl_config.h`, it does not need to include any header for
+   * which it is a proxy.
+   * @endparblock
+   *
+   * @note Mutually exclusive with \ref assoc_rel_path.
+   */
+  char const   *proxy_rel_path;
+
+  source_attr   attr;                   ///< Attributes, if any.
+  unsigned      last_mod_layer_id;      ///< Layer that modified \ref attr.
+  unsigned      proxy_layer_id;         ///< Layer that set \a proxy_rel_path.
+};
+
+/**
+ * A configuration file symbol.
+ *
+ * @remarks
+ * @parblock
+ * A symbol can either:
+ *
+ *  + Have a set of header files since they are declared in all of them, e.g.,
+ *    `NULL` and `size_t`; or:
+ *
+ *  + Be ignored.
+ *
  * @endparblock
  *
  * @par Example
@@ -163,18 +264,34 @@ struct cfg_parse_fn_args {
  *  ]
  *  ```
  */
-struct symbol_includes {
-  char const *from_sym_name;            ///< Symbol name.
+struct cfg_symbol {
+  /**
+   * Symbol name.
+   *
+   * @note
+   * @parblock
+   * This member _must_ be declared first since both comparison and hash
+   * functions rely on C11 §6.7.2.1¶15:
+   *
+   * > Within a structure object, the ... members ... have addresses that
+   * > increase in the order in which they are declared. A pointer to a
+   * > structure object ... points to its initial member ... and vice versa.
+   * > There may be unnamed padding within a structure object, but not at its
+   * > beginning.
+   *
+   * @endparblock
+   */
+  char const *sym_name;
 
   /**
-   * A set of include file(s) that declare \ref from_sym_name.
+   * An array of header relative paths that declare \ref sym_name.
+   *
+   * @note An array is used since the order is significant.
    */
-  hash_table_t  to_include_set;
+  array_t     header_rel_paths;
 
-  /**
-   * An array of include file(s) that declare \ref from_sym_name.
-   */
-  array_t       to_include_array;
+  bool        is_ignored;               ///< Is this symbol ignored?
+  unsigned    last_mod_layer_id;        ///< Last modified configuration layer.
 };
 
 ////////// local functions ////////////////////////////////////////////////////
@@ -191,6 +308,13 @@ static void         comment_symbols_parse( cfg_parse_fn_args const* );
 NODISCARD
 static FILE*        cfg_open( char const*, cfg_opts );
 
+static void         cfg_source_cleanup( cfg_source* );
+
+static cfg_source*  cfg_source_find_or_add( cfg_parse_fn_args const*,
+                                            char const*, bool* );
+
+static void         cfg_symbol_cleanup( cfg_symbol* );
+static void         cfg_symbol_init( cfg_symbol*, char const*, unsigned );
 static void         elide_includes_parse( cfg_parse_fn_args const* );
 static void         elide_include_parse_string( cfg_parse_fn_args const* );
 static void         error_parse( cfg_parse_fn_args const* );
@@ -199,12 +323,11 @@ static void         first_parse( cfg_parse_fn_args const* );
 NODISCARD
 static char const*  home_dir( void );
 
-static void         ignore_as_argument_parse( cfg_parse_fn_args const* );
+static void         ignore_paths_parse( cfg_parse_fn_args const* );
+static void         ignore_paths_parse_string( cfg_parse_fn_args const* );
 static void         ignore_parse( cfg_parse_fn_args const* );
 static void         ignore_symbols_parse( cfg_parse_fn_args const* );
 static void         ignore_symbols_parse_string( cfg_parse_fn_args const* );
-static void         include_handle( char const*, char const*, char const*,
-                                    toml_loc const*, tidy_handling );
 static void         includes_parse( cfg_parse_fn_args const* );
 static void         includes_parse_string( cfg_parse_fn_args const* );
 static void         keep_includes_parse( cfg_parse_fn_args const* );
@@ -213,16 +336,30 @@ static void         keep_parse( cfg_parse_fn_args const* );
 static void         line_length_parse( cfg_parse_fn_args const* );
 static void         print_invalid_value( cfg_parse_fn_args const*,
                                          toml_value const*, toml_type );
-static void         print_statistics( verbose_stat_ctx* );
 static void         proxy_parse( cfg_parse_fn_args const* );
 static void         proxy_parse_string( cfg_parse_fn_args const* );
+static bool         source_attr_simultaneous( source_attr, source_attr );
+static char const*  source_attr_str( source_attr );
+static void         stats_print( verbose_stat_ctx* );
 static void         std_c_includes_parse( cfg_parse_fn_args const* );
 static void         std_cxx_includes_parse( cfg_parse_fn_args const* );
-static void         symbol_include_add( char const*, tidy_include const* );
-static void         symbol_includes_cleanup( symbol_includes* );
 static void         symbols_parse( cfg_parse_fn_args const* );
 static void         symbols_parse_string( cfg_parse_fn_args const* );
 static void         toml_value_print( toml_value const*, FILE* );
+
+////////// inline constants ///////////////////////////////////////////////////
+
+/**
+ * Gets whether \a source has no attributes, associated header, or proxy.
+ *
+ * @param source The cfg_source to check.
+ * @return Returns `true` only if \a source is empty.
+ */
+NODISCARD
+static inline bool cfg_source_is_empty( cfg_source const *source ) {
+  return  source->attr == ATTR_NONE &&
+          source->assoc_rel_path == NULL && source->proxy_rel_path == NULL;
+}
 
 ////////// local constants ////////////////////////////////////////////////////
 
@@ -242,7 +379,7 @@ static cfg_key const CFG_KEYS[] = {
   { "error",              TABLE_INCLUDE_TIDY,     &error_parse              },
   { "first",              TABLE_HEADER,           &first_parse              },
   { "ignore",             TABLE_SYMBOL,           &ignore_parse             },
-  { "ignore-as-argument", TABLE_HEADER_OR_SOURCE, &ignore_as_argument_parse },
+  { "ignore-paths",       TABLE_INCLUDE_TIDY,     &ignore_paths_parse       },
   { "ignore-symbols",     TABLE_HEADER_OR_SOURCE, &ignore_symbols_parse     },
   { "includes",           TABLE_SYMBOL,           &includes_parse           },
   { "keep",               TABLE_HEADER,           &keep_parse               },
@@ -253,11 +390,6 @@ static cfg_key const CFG_KEYS[] = {
   { "std-cxx-includes",   TABLE_INCLUDE_TIDY,     &std_cxx_includes_parse   },
   { "symbols",            TABLE_HEADER,           &symbols_parse            },
 };
-
-/**
- * The name of the **include-tidy** table.
- */
-static char const TABLE_INCLUDE_TIDY_NAME[] = "include-tidy";
 
 /**
  * Strings for table kinds.
@@ -273,8 +405,9 @@ static char const *const TABLE_KINDS[] = {
 
 ////////// local variables ////////////////////////////////////////////////////
 
+static hash_table_t cfg_source_set;       ///< Set of configuration sources.
+static hash_table_t cfg_symbol_set;       ///< Set of configuration symbols.
 static unsigned     error_count;          ///< Configuration file error count.
-static hash_table_t ignore_symbol_set;    ///< Set of symbols to ignore.
 static unsigned     warning_count;        ///< Configuration file warning count.
 
 /**
@@ -286,16 +419,6 @@ static array_t      std_c_includes = ARRAY_INIT( sizeof(char*) );
  * Standard C++ include files.
  */
 static array_t      std_cxx_includes = ARRAY_INIT( sizeof(char*) );
-
-/**
- * Mapping from symbols to the include file(s) they're declared in.
- *
- * @remarks This is a red-black tree and not a hash table because, when we
- * iterate over it, we want it to be in sorted order.
- *
- * @sa symbol_includes
- */
-static rb_tree_t symbol_includes_map;
 
 ////////// local TOML type parsing functions //////////////////////////////////
 
@@ -425,7 +548,6 @@ void toml_string_or_string_array_parse( cfg_parse_fn_args const *cfg,
           continue;
         }
         cfg_parse_fn_args const a_value_config = {
-          .source = cfg->source,
           .cfg_path = cfg->cfg_path,
           .table = cfg->table,
           .key = cfg->key,
@@ -473,511 +595,25 @@ static bool toml_string_parse( cfg_parse_fn_args const *cfg,
   return true;
 }
 
-////////// local configutation key parsing functions //////////////////////////
-
-/**
- * Parses the value of an `"add-c-includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa add_cxx_includes_parse()
- */
-static void add_c_includes_parse( cfg_parse_fn_args const *cfg ) {
-  array_t add_c_includes;
-  if ( !toml_string_array_parse( cfg, &add_c_includes ) )
-    return;
-  array_push_array_back( &std_c_includes, &add_c_includes );
-  array_cleanup( &add_c_includes, /*free_fn=*/NULL );
-}
-
-/**
- * Parses the value of an `"add-cxx-includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa add_c_includes_parse()
- */
-static void add_cxx_includes_parse( cfg_parse_fn_args const *cfg ) {
-  array_t add_cxx_includes;
-  if ( !toml_string_array_parse( cfg, &add_cxx_includes ) )
-    return;
-  array_push_array_back( &std_cxx_includes, &add_cxx_includes );
-  array_cleanup( &add_cxx_includes, /*free_fn=*/NULL );
-}
-
-/**
- * Parses the value of an `"align-column"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void align_column_parse( cfg_parse_fn_args const *cfg ) {
-  long int_value;
-  if ( !toml_int_parse( cfg, 0, OPT_ALIGN_COLUMN_MAX, &int_value ) )
-    return;
-  if ( !option_is_set( COPT(ALIGN_COLUMN) ) ) {
-    opt_align_column = STATIC_CAST( unsigned, int_value );
-    option_mark_set( COPT(ALIGN_COLUMN) );
-  }
-}
-
-/**
- * Parses the value of an `"all-includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void all_includes_parse( cfg_parse_fn_args const *cfg ) {
-  bool all_includes;
-  if ( !toml_bool_parse( cfg, &all_includes ) )
-    return;
-  if ( !option_is_set( COPT(ALL_INCLUDES) ) ) {
-    opt_all_includes = all_includes;
-    option_mark_set( COPT(ALL_INCLUDES) );
-  }
-}
-
-/**
- * Parses the value of an `"associated-header"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-
-  char const *const ext = path_ext( cfg->table->key.name );
-  if ( ext != NULL && ext[0] != 'c' ) {
-    print_file_error(
-      cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
-      "\"%s\": only non-header files may have an associated header\n",
-      cfg->table->key.name
-    );
-    ++error_count;
-  }
-
-  char const *string_value;
-  if ( !toml_string_parse( cfg, &string_value ) )
-    return;
-  if ( strcmp( cfg->table->key.name, cfg->source->path ) == 0 )
-    cfg->source->assoc_header_rel_path = strdup_or_exit( string_value );
-}
-
-/**
- * Parses the value of an `"color"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void color_parse( cfg_parse_fn_args const *cfg ) {
-  char const *string_value;
-  if ( !toml_string_parse( cfg, &string_value ) )
-    return;
-  if ( option_is_set( COPT(COLOR) ) )
-    return;                             // LCOV_EXCL_LINE
-  if ( !opt_color_parse( string_value ) ) {
-    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
-    EPUTS(
-      "; must be one of "
-      "\"always\", \"auto\", \"isatty\", \"never\", "
-      "\"not_file\", \"not_isreg\", or \"tty\"\n"
-    );
-    return;
-  }
-  option_mark_set( COPT(COLOR) );
-}
-
-/**
- * Parses the value of an `"comment-style"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void comment_style_parse( cfg_parse_fn_args const *cfg ) {
-  char const *string_value;
-  if ( !toml_string_parse( cfg, &string_value ) )
-    return;
-  if ( option_is_set( COPT(COMMENT_STYLE) ) )
-    return;                             // LCOV_EXCL_LINE
-  if ( !opt_comment_style_parse( string_value ) ) {
-    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
-    EPUTS( "; must be one of \"//\", \"/*\", or \"none\"\n" );
-    return;
-  }
-  option_mark_set( COPT(COMMENT_STYLE) );
-}
-
-/**
- * Parses the value of an `"comment-symbols"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void comment_symbols_parse( cfg_parse_fn_args const *cfg ) {
-  char const *string_value;
-  if ( !toml_string_parse( cfg, &string_value ) )
-    return;
-  if ( option_is_set( COPT(COMMENT_SYMBOLS) ) )
-    return;                             // LCOV_EXCL_LINE
-  if ( !opt_comment_symbols_parse( string_value ) ) {
-    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
-    EPUTS(
-      "; must be one of "
-      "\"alpha\", \"length\", \"ref-count\", or \"most-used\"\n"
-    );
-    return;
-  }
-  option_mark_set( COPT(COMMENT_SYMBOLS) );
-}
-
-/**
- * Parses the value of an `"elide-includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa elide_include_parse_string()
- */
-static void elide_includes_parse( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-
-  if ( strcmp( cfg->table->key.name, cfg->source->path ) == 0 )
-    toml_string_or_string_array_parse( cfg, &elide_include_parse_string );
-}
-
-/**
- * Parses a single string value of an `"elide-includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa elide_includes_parse()
- * @sa include_handle()
- */
-static void elide_include_parse_string( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-  assert( cfg->value->type == TOML_STRING );
-
-  include_handle(
-    cfg->cfg_path, cfg->key->name,
-    cfg->value->s, &cfg->value->loc,
-    TIDY_HANDLE_ELIDE
-  );
-}
-
-/**
- * Parses the value of a `"error"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void error_parse( cfg_parse_fn_args const *cfg ) {
-  char const *string_value;
-  if ( !toml_string_parse( cfg, &string_value ) )
-    return;
-  if ( option_is_set( COPT(ERROR) ) )
-    return;                             // LCOV_EXCL_LINE
-  if ( !opt_error_parse( string_value ) ) {
-    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
-    EPUTS( "; must be one of \"always\", \"never\", or \"violations\"\n" );
-  }
-  option_mark_set( COPT(ERROR) );
-}
-
-/**
- * Parses the value of an `"first"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void first_parse( cfg_parse_fn_args const *cfg ) {
-  bool first;
-  if ( !toml_bool_parse( cfg, &first ) || !first )
-    return;
-
-  ht_iterator_t it;
-  size_t const  rel_path_len = strlen( cfg->table->key.name );
-
-  ht_iterator_init( &it, &tidy_include_set );
-  for ( tidy_include *include; (include = ht_iterator_next( &it )) != NULL; ) {
-    if ( path_ends_with( include->abs_path, strlen( include->abs_path ),
-                         cfg->table->key.name, rel_path_len ) ) {
-      include->sort_rank = TIDY_SORT_FIRST;
-    }
-  } // for
-}
-
-/**
- * Parses the value of an `"ignore-as-argument"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void ignore_as_argument_parse( cfg_parse_fn_args const *cfg ) {
-  bool ignore;
-  if ( !toml_bool_parse( cfg, &ignore ) || !ignore )
-    return;
-  if ( strcmp( cfg->table->key.name, cfg->source->path ) == 0 )
-    cfg->source->is_ignored = true;
-};
-
-/**
- * Parses the value of an `"ignore"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void ignore_parse( cfg_parse_fn_args const *cfg ) {
-  bool ignore;
-  if ( !toml_bool_parse( cfg, &ignore ) || !ignore )
-    return;
-  ht_table_insert(
-    &ignore_symbol_set, CONST_CAST( char*, cfg->table->key.name ),
-    strlen( cfg->table->key.name ) + 1/*\0*/
-  );
-}
-
-/**
- * Parses the value of an `"ignore-symbols"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa ignore_symbols_parse_string()
- */
-static void ignore_symbols_parse( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-
-  if ( strcmp( cfg->table->key.name, cfg->source->path ) == 0 )
-    toml_string_or_string_array_parse( cfg, &ignore_symbols_parse_string );
-}
-
-/**
- * Parses a single string value of an `"ignore-symbols"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa ignore_symbols_parse()
- */
-static void ignore_symbols_parse_string( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-  assert( cfg->value->type == TOML_STRING );
-
-  ht_insert_rv_t const hti = ht_table_insert(
-    &ignore_symbol_set, CONST_CAST( char*, cfg->value->s ),
-    strlen( cfg->value->s ) + 1/*\0*/
-  );
-  if ( !hti.inserted ) {
-    print_file_warning(
-      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
-      "\"%s\" already ignored\n",
-      cfg->value->s
-    );
-    ++warning_count;
-  }
-}
-
-/**
- * Parses the value of an `"includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa includes_parse_string()
- */
-static void includes_parse( cfg_parse_fn_args const *cfg ) {
-  toml_string_or_string_array_parse( cfg, &includes_parse_string );
-}
-
-/**
- * Parses a single string value of an `"includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa includes_parse()
- * @sa symbols_parse_string()
- */
-static void includes_parse_string( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-  assert( cfg->value->type == TOML_STRING );
-
-  tidy_include const *const to_include =
-    include_find_or_add_by_rel_path( cfg->source, cfg->value->s );
-  if ( to_include != NULL )
-    symbol_include_add( cfg->table->key.name, to_include );
-}
-
-/**
- * Parses the value of an `"keep-includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa keep_includes_parse_string()
- */
-static void keep_includes_parse( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-
-  if ( strcmp( cfg->table->key.name, cfg->source->path ) == 0 )
-    toml_string_or_string_array_parse( cfg, &keep_includes_parse_string );
-}
-
-/**
- * Parses a single string value of a `"keep-includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa include_handle()
- * @sa keep_includes_parse()
- */
-static void keep_includes_parse_string( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-  assert( cfg->value->type == TOML_STRING );
-
-  include_handle(
-    cfg->cfg_path, cfg->key->name, cfg->value->s, &cfg->value->loc,
-    TIDY_HANDLE_KEEP
-  );
-}
-
-/**
- * Parses the value of a `"keep"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa include_handle()
- */
-static void keep_parse( cfg_parse_fn_args const *cfg ) {
-  bool keep;
-  if ( !toml_bool_parse( cfg, &keep ) || !keep )
-    return;
-  include_handle(
-    cfg->cfg_path, cfg->key->name, cfg->table->key.name, &cfg->table->key.loc,
-    TIDY_HANDLE_KEEP
-  );
-}
-
-/**
- * Parses the value of a `"line-length"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void line_length_parse( cfg_parse_fn_args const *cfg ) {
-  long int_value;
-  if ( !toml_int_parse( cfg, 0, OPT_LINE_LENGTH_MAX, &int_value ) )
-    return;
-  if ( !option_is_set( COPT(LINE_LENGTH) ) ) {
-    opt_line_length = STATIC_CAST( unsigned, int_value );
-    option_mark_set( COPT(LINE_LENGTH) );
-  }
-}
-
-/**
- * Parses the value of a `"proxy"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void proxy_parse( cfg_parse_fn_args const *cfg ) {
-  toml_string_or_string_array_parse( cfg, &proxy_parse_string );
-}
-
-/**
- * Parses a single string value of a `"proxy"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-
-  tidy_include *const to_include =
-    include_find_by_rel_path( cfg->source, cfg->table->key.name );
-  if ( unlikely( to_include == NULL ) )
-    return;                             // LCOV_EXCL_LINE
-
-  ht_iterator_t it;
-  size_t const  rel_path_len = strlen( cfg->value->s );
-
-  ht_iterator_init( &it, &tidy_include_set );
-  for ( tidy_include *from_include;
-        (from_include = ht_iterator_next( &it )) != NULL; ) {
-    if ( !path_ends_with( from_include->abs_path,
-                          strlen( from_include->abs_path ),
-                          cfg->value->s, rel_path_len ) ) {
-      continue;
-    }
-    if ( from_include->proxy != NULL ) {
-      //
-      // At some point, we may need to store all configured proxies then later
-      // choose which of those to use based on the symbols referenced.  For
-      // now, just pick the one that's more directly included.
-      //
-      if ( to_include->depth < from_include->proxy->depth )
-        from_include->proxy = to_include;
-    }
-    else if ( include_proxy_would_cycle( from_include, to_include ) ) {
-      print_file_warning(
-        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
-        "\"%s\" <-> \"%s\" proxy cycle detected\n",
-        from_include->rel_path,
-        to_include->rel_path
-      );
-      ++warning_count;
-    }
-    else {
-      from_include->proxy = to_include;
-      from_include->is_proxy_explicit = true;
-    }
-  } // for
-}
-
-/**
- * Parses the value of an `"std-c-includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void std_c_includes_parse( cfg_parse_fn_args const *cfg ) {
-  if ( std_c_includes.len == 0 )
-    PJL_DISCARD_RV( toml_string_array_parse( cfg, &std_c_includes ) );
-}
-
-/**
- * Parses the value of an `"std-cxx-includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void std_cxx_includes_parse( cfg_parse_fn_args const *cfg ) {
-  if ( std_cxx_includes.len == 0 )
-    PJL_DISCARD_RV( toml_string_array_parse( cfg, &std_cxx_includes ) );
-}
-
-/**
- * Parses the value of a `"symbols"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa symbols_parse_string()
- */
-static void symbols_parse( cfg_parse_fn_args const *cfg ) {
-  toml_string_or_string_array_parse( cfg, &symbols_parse_string );
-}
-
-/**
- * Parses a single string value of a `"symbols"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa includes_parse_string()
- * @sa symbols_parse()
- */
-static void symbols_parse_string( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-  assert( cfg->value->type == TOML_STRING );
-
-  tidy_include const *const to_include =
-    include_find_or_add_by_rel_path( cfg->source, cfg->table->key.name );
-  if ( to_include != NULL )
-    symbol_include_add( cfg->value->s, to_include );
-}
-
 ////////// local functions ////////////////////////////////////////////////////
 
 /**
  * Cleans-up all configuration data.
  */
 static void cfg_cleanup( void ) {
-  verbose_print_statistics( &print_statistics );
+  if ( IS_VERBOSE( STATISTICS ) &&
+       (cfg_source_set.size > 0 || cfg_symbol_set.size > 0) ) {
+    verbose_print_statistics( &stats_print );
+  }
+
+  ht_table_cleanup(
+    &cfg_source_set, POINTER_CAST( ht_free_fn_t, &cfg_source_cleanup )
+  );
+  ht_table_cleanup(
+    &cfg_symbol_set, POINTER_CAST( ht_free_fn_t, &cfg_symbol_cleanup )
+  );
   array_cleanup( &std_c_includes, &free_pptr );
   array_cleanup( &std_cxx_includes, &free_pptr );
-  ht_table_cleanup( &ignore_symbol_set, /*free_fn=*/NULL );
-  rb_tree_cleanup(
-    &symbol_includes_map,
-    POINTER_CAST( rb_free_fn_t, &symbol_includes_cleanup )
-  );
 }
 
 /**
@@ -989,18 +625,15 @@ static void cfg_cleanup( void ) {
  *
  *  1. The path given as the value for either the `--config` or `-c` command-
  *     line option.  (If specified, this path _must_ exist.)
- *  2. <tt>dirname(</tt> \a source_path <tt>)/include-tidy.toml</tt>.
- *  3. `$PWD/include-tidy.toml`, but only if `$PWD` is not the same as the
- *     directory of \a source_path.
- *  4. `$XDG_CONFIG_HOME/include-tidy/config.toml`.  If `XDG_CONFIG_HOME` is
+ *  2. `$PWD/include-tidy.toml`.
+ *  3. `$XDG_CONFIG_HOME/include-tidy/config.toml`.  If `XDG_CONFIG_HOME` is
  *     unset or empty, it defaults to `~/.config`.
- *  5. For each _path_ in a colon separated list of paths in `XDG_CONFIG_DIRS`,
+ *  4. For each _path_ in a colon separated list of paths in `XDG_CONFIG_DIRS`,
  *     the first of <i>path</i><tt>/include-tidy/config.toml</tt> to exist and
  *     be readable.  If `XDG_CONFIG_DIRS` is unset or empty, it defaults to
  *     `/etc/xdg`.
  * @endparblock
  *
- * @param source_path The source path being tidied.
  * @param cfg_path The configuration file path.  May be NULL.
  * @param rv_path_buf A path to receive the path of the configuration file that
  * was found, if any.
@@ -1008,9 +641,7 @@ static void cfg_cleanup( void ) {
  * not.
  */
 NODISCARD
-static FILE* cfg_file_find( char const *source_path, char const *cfg_path,
-                            strbuf_t *rv_path_buf ) {
-  assert( source_path != NULL );
+static FILE* cfg_file_find( char const *cfg_path, strbuf_t *rv_path_buf ) {
   assert( rv_path_buf != NULL );
 
   // This must be incremented in every case below and not just once initally
@@ -1032,12 +663,12 @@ static FILE* cfg_file_find( char const *source_path, char const *cfg_path,
       FALLTHROUGH;
 
     case 2:
-      // Try dirname(source_path)/include-tidy.toml.
+      // Try $PWD/include-tidy.toml.
       ++case_num;
-      static char *source_dirname;
-      source_dirname = path_dirname( source_path );
+      size_t cwd_path_len;
+      char const *const cwd_path = path_cwd( &cwd_path_len );
       strbuf_reset( &path_buf );
-      strbuf_puts( &path_buf, source_dirname );
+      strbuf_putsn( &path_buf, cwd_path, cwd_path_len );
       strbuf_paths( &path_buf, PACKAGE ".toml" );
       cfg_file = cfg_open( path_buf.str, CFG_OPT_IGNORE_ENOENT );
       if ( cfg_file != NULL )
@@ -1045,28 +676,6 @@ static FILE* cfg_file_find( char const *source_path, char const *cfg_path,
       FALLTHROUGH;
 
     case 3:
-      // Try $PWD/include-tidy.toml.
-      ++case_num;
-      size_t cwd_path_len;
-      char const *const cwd_path = path_cwd( &cwd_path_len );
-
-      char *norm_source_dirname = path_normalize( source_dirname );
-      free( source_dirname );
-      bool const path_is_equal = path_equal( cwd_path, norm_source_dirname );
-      free( norm_source_dirname );
-      source_dirname = norm_source_dirname = NULL;
-
-      if ( !path_is_equal ) {
-        strbuf_reset( &path_buf );
-        strbuf_putsn( &path_buf, cwd_path, cwd_path_len );
-        strbuf_paths( &path_buf, PACKAGE ".toml" );
-        cfg_file = cfg_open( path_buf.str, CFG_OPT_IGNORE_ENOENT );
-        if ( cfg_file != NULL )
-          break;
-      }
-      FALLTHROUGH;
-
-    case 4:
       // Try $XDG_CONFIG_HOME/include-tidy/config.toml or
       // $HOME/.config/include-tidy/config.toml.
       ++case_num;
@@ -1091,7 +700,7 @@ static FILE* cfg_file_find( char const *source_path, char const *cfg_path,
       }
       FALLTHROUGH;
 
-    case 5:
+    case 4:
       // Try $XDG_CONFIG_DIRS/include-tidy/config.toml or
       // /etc/xdg/include-tidy/config.toml.
       ++case_num;
@@ -1197,12 +806,12 @@ static FILE* cfg_open( char const *cfg_path, cfg_opts opts ) {
 /**
  * Parses a configuration file.
  *
- * @param source The source file being tidied.
  * @param cfg_path The configurarion file path.
  * @param cfg_file The `FILE*` corresponding to \a cfg_path.
+ * @param layer_id Current configuration file layer.
  */
-static void cfg_parse( tidy_source *source, char const *cfg_path,
-                       FILE *cfg_file ) {
+static void cfg_parse( char const *cfg_path, FILE *cfg_file,
+                       unsigned layer_id ) {
   assert( cfg_path != NULL );
   assert( cfg_file != NULL );
 
@@ -1248,6 +857,19 @@ static void cfg_parse( tidy_source *source, char const *cfg_path,
         continue;
       }
 
+      if ( ok_table_kinds == TABLE_NONE &&
+           found_key->ok_table_kinds == TABLE_INCLUDE_TIDY ) {
+        // This isn't the include-tidy table, yet this (first) key is allowed
+        // only there.
+        print_file_error(
+          cfg_path, kv->key.loc.line, kv->key.loc.col,
+          "\"%s\": key allowed only in %s table\n",
+          found_key->name, TABLE_KINDS[ TABLE_INCLUDE_TIDY ]
+        );
+        ++error_count;
+        continue;
+      }
+
       if ( ok_table_kinds == TABLE_NONE ||
            is_0n_bit_only_in_set( found_key->ok_table_kinds,
                                   ok_table_kinds ) ) {
@@ -1269,8 +891,8 @@ static void cfg_parse( tidy_source *source, char const *cfg_path,
       }
 
       cfg_parse_fn_args const cfg = {
-        .source = source,
         .cfg_path = cfg_path,
+        .layer_id = layer_id,
         .table = &table,
         .key = &kv->key,
         .value = &kv->value
@@ -1307,6 +929,467 @@ static void cfg_parse( tidy_source *source, char const *cfg_path,
 }
 
 /**
+ * Reads configuration files, if any.
+ *
+ * @return Returns whether any configuration file has been read.
+ */
+static bool cfg_read_files( void ) {
+  typedef struct cfg_file cfg_file;
+
+  struct cfg_file {
+    FILE *file;                         ///< Configuration file.
+    char *path;                         ///< Path of file.
+  };
+
+  cfg_file cfg_layer[ CFG_LAYER_MAX ];
+  unsigned cfg_layer_count = 0;
+
+  strbuf_t path_buf = STRBUF_INIT();
+  do {
+    FILE *const file = cfg_file_find( opt_config_path, &path_buf );
+    if ( file == NULL )
+      break;
+    assert( cfg_layer_count < ARRAY_SIZE( cfg_layer ) );
+    cfg_layer[ cfg_layer_count++ ] = (cfg_file){
+      .file = file,
+      .path = strbuf_take( &path_buf )
+    };
+  } while ( opt_config_layers );
+  strbuf_cleanup( &path_buf );
+
+  for ( unsigned layer_id = cfg_layer_count; layer_id-- > 0; ) {
+    cfg_file *const layer = &cfg_layer[ layer_id ];
+    cfg_parse( layer->path, layer->file, layer_id );
+    fclose( layer->file );
+    free( layer->path );
+    warning_count = 0;
+  } // for
+
+  return cfg_layer_count > 0;
+}
+
+/**
+ * Sets the \ref tidy_include::handling "handling" field of the include file(s)
+ * having \a rel_path to \a handling.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param rel_path The relative path of the include file to use.
+ * @param loc The location of \a rel_path.
+ * @param attr The attribute to add or remove.
+ * @param add If `true`, add \a attr; if `false`, remove it.
+ */
+static void cfg_source_attr( cfg_parse_fn_args const *cfg,
+                             char const *rel_path, toml_loc const *loc,
+                             source_attr attr, bool add ) {
+  assert( cfg != NULL );
+  assert( rel_path != NULL );
+  assert( loc != NULL );
+  assert( attr != ATTR_NONE );
+
+  rel_path = path_no_dot_slash( rel_path );
+
+  if ( !add ) {
+    cfg_source const find_source = { .rel_path = rel_path };
+    ht_entry_t *const entry = ht_table_find( &cfg_source_set, &find_source );
+    if ( entry == NULL )
+      return;
+    cfg_source *const found_source = HT_DINT( entry );
+    found_source->attr &= ~attr;
+    if ( cfg_source_is_empty( found_source ) ) {
+      cfg_source_cleanup( found_source );
+      ht_table_delete( &cfg_source_set, entry );
+    }
+    else {
+      found_source->last_mod_layer_id = cfg->layer_id;
+    }
+    return;
+  }
+
+  bool inserted;
+  cfg_source *const source = cfg_source_find_or_add( cfg, rel_path, &inserted );
+  if ( inserted ) {
+    source->attr = attr;
+    return;
+  }
+
+  if ( source->last_mod_layer_id == cfg->layer_id ) {
+    // Conflicts matter only within the same layer.
+
+    if ( !source_attr_simultaneous( source->attr, attr ) ) {
+      print_file_error(
+        cfg->cfg_path, loc->line, loc->col,
+        "\"%s\" for \"%s\" incompatible with previous \"%s\"\n",
+        cfg->key->name, rel_path, source_attr_str( source->attr )
+      );
+      ++error_count;
+      return;
+    }
+
+    if ( (source->attr & attr) == attr ) {
+      print_file_warning(
+        cfg->cfg_path, loc->line, loc->col,
+        "\"%s\": \"%s\" specified more than once\n",
+        cfg->key->name, rel_path
+      );
+      ++warning_count;
+      return;
+    }
+  }
+
+  //
+  // Across layers, the current (higher-priority) layer wins: keep the old
+  // attributes only if they can coexist with the new one.
+  //
+  if ( source_attr_simultaneous( source->attr, attr ) )
+    source->attr |= attr;
+  else
+    source->attr = attr;
+  source->last_mod_layer_id = cfg->layer_id;
+}
+
+/**
+ * Cleans-up a cfg_source.
+ *
+ * @param path The cfg_source to clean-up.
+ */
+static void cfg_source_cleanup( cfg_source *path ) {
+  if ( path != NULL ) {
+    FREE( path->rel_path );
+    FREE( path->assoc_rel_path );
+    FREE( path->proxy_rel_path );
+  }
+}
+
+/**
+ * Dumps \a source.
+ *
+ * @param source The cfg_source to dump.
+ */
+static void cfg_source_dump( cfg_source const *source ) {
+  assert( source != NULL );
+
+  typedef struct source_attr_map source_attr_map;
+  struct source_attr_map {
+    source_attr   attr;
+    char const   *attr_str;
+  };
+
+  static source_attr_map const SOURCE_ATTR_MAP[] = {
+    { ATTR_IGNORE,        "ignore"  },
+    { ATTR_HEADER_ELIDE,  "elide"   },
+    { ATTR_HEADER_FIRST,  "first"   },
+    { ATTR_HEADER_KEEP,   "keep"    },
+  };
+
+  verbose_printf( "  \"%s\"", source->rel_path );
+
+  FOREACH_ARRAY_ELEMENT( source_attr_map, map, SOURCE_ATTR_MAP ) {
+    if ( (source->attr & map->attr) != 0 )
+      printf( " +%s", map->attr_str );
+  } // for
+
+  if ( source->assoc_rel_path != NULL )
+    printf( " assoc = \"%s\"", source->assoc_rel_path );
+  if ( source->proxy_rel_path != NULL )
+    printf( " proxy = \"%s\"", source->proxy_rel_path );
+
+  putchar( '\n' );
+}
+
+/**
+ * Finds the cfg_source for \a rel_path, adding a new, empty one if there isn't
+ * one already.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param rel_path The relative path to find or add.
+ * @param pinserted If not NULL, set to `true` only if a new cfg_source was
+ * added.
+ * @return Returns the cfg_source for \a rel_path.
+ */
+NODISCARD
+static cfg_source* cfg_source_find_or_add( cfg_parse_fn_args const *cfg,
+                                           char const *rel_path,
+                                           bool *pinserted ) {
+  assert( cfg != NULL );
+  assert( rel_path != NULL );
+
+  cfg_source new_source = {
+    .rel_path = path_no_dot_slash( rel_path ),
+    .last_mod_layer_id = cfg->layer_id
+  };
+  ht_insert_rv_t const hti =
+    ht_table_insert( &cfg_source_set, &new_source, sizeof new_source );
+  cfg_source *const source = HT_DINT( hti.entry );
+  if ( hti.inserted )
+    source->rel_path = strdup_or_exit( source->rel_path );
+  if ( pinserted != NULL )
+    *pinserted = hti.inserted;
+  return source;
+}
+
+/**
+ * Dumps all source paths.
+ */
+static void cfg_source_set_dump( void ) {
+  if ( cfg_source_set.size == 0 )
+    return;
+
+  array_t cfg_source_array = ARRAY_INIT( sizeof(cfg_source) );
+  array_reserve( &cfg_source_array, cfg_source_set.size );
+
+  ht_iterator_t it;
+  ht_iterator_init( &it, &cfg_source_set );
+  for ( cfg_source const *source; (source = ht_iterator_next( &it )) != NULL; )
+    *(cfg_source*)array_push_back( &cfg_source_array ) = *source;
+
+  array_qsort( &cfg_source_array, POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp ) );
+
+  verbose_new_section( /*printed_header=*/NULL );
+  verbose_printf( "configuration source paths:\n" );
+  for ( size_t i = 0; i < cfg_source_array.len; ++i ) {
+    cfg_source const *const source = array_at_nc( &cfg_source_array, i );
+    cfg_source_dump( source );
+  } // for
+
+  array_cleanup( &cfg_source_array, /*free_fn=*/NULL );
+}
+
+/**
+ * Cleans-up a cfg_symbol.
+ *
+ * @param csym The cfg_symbol to clean up.  If NULL, does nothing.
+ */
+static void cfg_symbol_cleanup( cfg_symbol *csym ) {
+  if ( csym != NULL ) {
+    FREE( csym->sym_name );
+    array_cleanup( &csym->header_rel_paths, &free_pptr );
+  }
+}
+
+/**
+ * Dumps \a csym.
+ *
+ * @param csym The cfg_symbol to dump.
+ */
+static void cfg_symbol_dump( cfg_symbol const *csym ) {
+  assert( csym != NULL );
+
+  verbose_printf( "  \"%s\" ", csym->sym_name );
+
+  if ( csym->is_ignored ) {
+    puts( "+ignore" );
+  }
+  else {
+    PUTS( "-> [ " );
+    char const *sep = "";
+    for ( size_t i = 0; i < csym->header_rel_paths.len; ++i ) {
+      char const *const header_rel_path =
+        *(char const**)array_at_nc( &csym->header_rel_paths, i );
+      printf( "%s\"%s\"", sep, header_rel_path );
+      sep = ", ";
+    } // for
+    puts( " ]" );
+  }
+}
+
+/**
+ * Finds or creates the cfg_symbol for \a sym_name in preparation for either
+ * ignoring it or adding a header to it, resolving any conflict between the
+ * two.
+ *
+ * @remarks Conflicts matter only within the same layer, where a warning is
+ * printed.  Across layers, the current (higher-priority) layer wins: the
+ * lower-priority setting is discarded.
+ *
+ * @note This function does _not_ update \ref cfg_symbol::last_mod_layer_id
+ * for an existing symbol; the caller must do so once it has made its change.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param sym_name The name of the symbol.
+ * @param loc The location of the setting being applied.
+ * @param is_ignoring If `true`, the caller is about to ignore the symbol; if
+ * `false`, it's about to add a header to it.
+ * @return Returns the cfg_symbol or NULL if the request conflicts with a
+ * previous one in the same layer (a warning is printed).
+ */
+static cfg_symbol* cfg_symbol_find_or_add( cfg_parse_fn_args const *cfg,
+                                           char const *sym_name,
+                                           toml_loc const *loc,
+                                           bool is_ignoring ) {
+  assert( cfg != NULL );
+  assert( sym_name != NULL );
+  assert( loc != NULL );
+
+  cfg_symbol new_csym = { .sym_name = sym_name };
+  ht_insert_rv_t const hti =
+    ht_table_insert( &cfg_symbol_set, &new_csym, sizeof new_csym );
+  cfg_symbol *const csym = HT_DINT( hti.entry );
+  if ( hti.inserted ) {
+    cfg_symbol_init( csym, sym_name, cfg->layer_id );
+    return csym;
+  }
+
+  if ( is_ignoring ? csym->header_rel_paths.len == 0 : !csym->is_ignored )
+    return csym;
+
+  if ( csym->last_mod_layer_id == cfg->layer_id ) {
+    print_file_warning(
+      cfg->cfg_path, loc->line, loc->col,
+      "\"%s\": \"%s\" conflicts with previous \"%s\"\n",
+      sym_name,
+      is_ignoring ? "ignore" : "header",
+      is_ignoring ? "header" : "ignore"
+    );
+    ++warning_count;
+    return NULL;
+  }
+
+  if ( is_ignoring )
+    array_clear( &csym->header_rel_paths, &free_pptr );
+  else
+    csym->is_ignored = false;
+
+  return csym;
+}
+
+/**
+ * Adds \a header_rel_path to the list of headers that \a sym_name is declared
+ * in.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param sym_name The name of the symbol.
+ * @param loc The location of the header in the configuration file.
+ * @param header_rel_path The header file that supposedly declares it.
+ */
+static void cfg_symbol_header_add( cfg_parse_fn_args const *cfg,
+                                   char const *sym_name, toml_loc const *loc,
+                                   char const *header_rel_path ) {
+  assert( cfg != NULL );
+  assert( sym_name != NULL );
+  assert( loc != NULL );
+  assert( header_rel_path != NULL );
+
+  cfg_symbol *const csym =
+    cfg_symbol_find_or_add( cfg, sym_name, loc, /*ignoring=*/false );
+  if ( csym == NULL )
+    return;
+
+  for ( size_t i = 0; i < csym->header_rel_paths.len; ++i ) {
+    char const *const rel_path =
+      *(char const**)array_at_nc( &csym->header_rel_paths, i );
+    if ( strcmp( header_rel_path, rel_path ) == 0 )
+      return;
+  } // for
+
+  *(char**)array_push_back( &csym->header_rel_paths ) =
+    strdup_or_exit( header_rel_path );
+
+  csym->last_mod_layer_id = cfg->layer_id;
+}
+
+/**
+ * Ignore (or not) \a sym_name.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param sym_name The name of the symbol to ignore.
+ * @param sym_loc The location of \a sym_name in the configuration file.
+ * @param ignore If `true`, ignore the symbol; if `false`, don't.
+ */
+static void cfg_symbol_ignore( cfg_parse_fn_args const *cfg,
+                               char const *sym_name, toml_loc const *sym_loc,
+                               bool ignore ) {
+  assert( cfg != NULL );
+  assert( sym_name != NULL );
+  assert( sym_loc != NULL );
+
+  if ( !ignore ) {
+    cfg_symbol const find_csym = { .sym_name = sym_name };
+    ht_entry_t *const entry = ht_table_find( &cfg_symbol_set, &find_csym );
+    if ( entry == NULL )
+      return;
+    cfg_symbol *const found_csym = HT_DINT( entry );
+    if ( found_csym->header_rel_paths.len == 0 ) {
+      cfg_symbol_cleanup( found_csym );
+      ht_table_delete( &cfg_symbol_set, entry );
+    }
+    else {
+      found_csym->is_ignored = false;
+      found_csym->last_mod_layer_id = cfg->layer_id;
+    }
+    return;
+  }
+
+  cfg_symbol *const csym =
+    cfg_symbol_find_or_add( cfg, sym_name, sym_loc, /*ignoring=*/true );
+  if ( csym == NULL )
+    return;
+
+  if ( csym->last_mod_layer_id == cfg->layer_id ) {
+    // Conflicts matter only within the same layer.
+
+    if ( csym->is_ignored ) {
+      print_file_warning(
+        cfg->cfg_path, sym_loc->line, sym_loc->col,
+        "\"%s\": already ignored\n", sym_name
+      );
+      ++warning_count;
+      return;
+    }
+  }
+
+  csym->is_ignored = true;
+  csym->last_mod_layer_id = cfg->layer_id;
+}
+
+/**
+ * Initializes a cfg_symbol.
+ *
+ * @param csym The cfg_symbol to initialize.
+ * @param sym_name The symbol's name.
+ * @param layer_id The current configuration file layer.
+ */
+static void cfg_symbol_init( cfg_symbol *csym, char const *sym_name,
+                             unsigned layer_id ) {
+  assert( csym != NULL );
+  assert( sym_name != NULL );
+
+  csym->sym_name = strdup_or_exit( sym_name );
+  array_init( &csym->header_rel_paths, sizeof( char* ) );
+  csym->last_mod_layer_id = layer_id;
+}
+
+// LCOV_EXCL_START: even though a symbol specifies a fixed set of headers it's
+// declared it, an actual dump is the subset of those headers that are actually
+// used.
+/**
+ * Dumps all symbol includes.
+ */
+static void cfg_symbol_set_dump( void ) {
+  if ( cfg_symbol_set.size == 0 )
+    return;
+
+  array_t cfg_symbol_array = ARRAY_INIT( sizeof(cfg_symbol) );
+  array_reserve( &cfg_symbol_array, cfg_symbol_set.size );
+
+  ht_iterator_t it;
+  ht_iterator_init( &it, &cfg_symbol_set );
+  for ( cfg_symbol const *csym; (csym = ht_iterator_next( &it )) != NULL; )
+    *(cfg_symbol*)array_push_back( &cfg_symbol_array ) = *csym;
+
+  array_qsort( &cfg_symbol_array, POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp ) );
+
+  verbose_new_section( /*printed_header=*/NULL );
+  verbose_printf( "configuration symbols:\n" );
+  for ( size_t i = 0; i < cfg_symbol_array.len; ++i ) {
+    cfg_symbol const *const csym = array_at_nc( &cfg_symbol_array, i );
+    cfg_symbol_dump( csym );
+  } // for
+
+  array_cleanup( &cfg_symbol_array, /*free_fn=*/NULL );
+}
+// LCOV_EXCL_STOP
+
+/**
  * Gets the full path of the user's home directory.
  *
  * @return Returns said directory or NULL if it is not obtainable.
@@ -1331,49 +1414,6 @@ static char const* home_dir( void ) {
   }
 
   return home;
-}
-
-/**
- * Sets the \ref tidy_include::handling "handling" field of the include file(s)
- * having \a rel_path to \a handling.
- *
- * @param cfg_path The configuration file path.
- * @param key_name The current key name.
- * @param rel_path The relative path of the include file to use.
- * @param loc The location of \a rel_path.
- * @param handling The handling to set.
- */
-static void include_handle( char const *cfg_path, char const *key_name,
-                            char const *rel_path, toml_loc const *loc,
-                            tidy_handling handling ) {
-  assert( cfg_path != NULL );
-  assert( key_name != NULL );
-  assert( rel_path != NULL );
-  assert( loc != NULL );
-  assert( handling != TIDY_HANDLE_DEFAULT );
-
-  ht_iterator_t it;
-  size_t const  rel_path_len = strlen( rel_path );
-
-  ht_iterator_init( &it, &tidy_include_set );
-  for ( tidy_include *include; (include = ht_iterator_next( &it )) != NULL; ) {
-    if ( path_ends_with( include->abs_path, strlen( include->abs_path ),
-                         rel_path, rel_path_len ) ) {
-      if ( include->handling == TIDY_HANDLE_DEFAULT ) {
-        include->handling = handling;
-      }
-      else if ( include->handling != handling ) {
-        print_file_error(
-          cfg_path, loc->line, loc->col,
-          "%s \"%s\": previously %s\n",
-          key_name,
-          rel_path,
-          include->handling == TIDY_HANDLE_ELIDE ? "elided" : "kept"
-        );
-        ++error_count;
-      }
-    }
-  } // for
 }
 
 /**
@@ -1411,6 +1451,47 @@ static bool is_standard_include( char const *rel_path,
 }
 
 /**
+ * Gets whether two source_attr values can be set simultaneously for the same
+ * file.
+ *
+ * @param i_sa The first source_attr.
+ * @param j_sa The second source_attr.
+ * @return Returns `true` only if \a i_sa and \a j_sa can be set
+ * simultaneously.
+ */
+NODISCARD
+static bool source_attr_simultaneous( source_attr i_sa, source_attr j_sa ) {
+  static unsigned const COMPAT_MASK = ATTR_HEADER_FIRST | ATTR_HEADER_KEEP;
+  return  i_sa == j_sa ||
+          i_sa == ATTR_NONE || j_sa == ATTR_NONE ||
+          ((i_sa | j_sa) & ~COMPAT_MASK) == 0;
+}
+
+/**
+ * Gets the string representation of \a attr.
+ *
+ * @param attr The source_attr to get the string for.
+ * @return Returns said string.
+ */
+NODISCARD
+static char const* source_attr_str( source_attr attr ) {
+  if ( attr == (ATTR_HEADER_FIRST | ATTR_HEADER_KEEP) )
+    return "first + keep";
+  switch ( attr ) {
+    case ATTR_NONE:
+      return "";
+    case ATTR_IGNORE:
+      return "ignore";
+    case ATTR_HEADER_ELIDE:
+      return "elide";
+    case ATTR_HEADER_FIRST:
+      return "first";
+    case ATTR_HEADER_KEEP:
+      return "keep";
+  } // switch
+}
+
+/**
  * Prints an error message saying that \a value is invalid.
  *
  * @param cfg The cfg_parse_fn_args to use.
@@ -1439,114 +1520,24 @@ static void print_invalid_value( cfg_parse_fn_args const *cfg,
 
 // LCOV_EXCL_START
 /**
- * Prints statistics if requested.
+ * Prints statistics.
  *
  * @param vsc The verbose_stat_ctx to use.
  */
-static void print_statistics( verbose_stat_ctx *vsc ) {
-  verbose_statf( vsc, "ignore-symbol set:\n" );
+static void stats_print( verbose_stat_ctx *vsc ) {
+  verbose_statf( vsc, "configuration source set:\n" );
   verbose_statf( vsc,
-    "iss-load-factor = " TIDY_STAT_LF_FMT "\n",
-     ht_table_load_factor( &ignore_symbol_set )
+    "csrc-load-factor = " TIDY_STAT_LF_FMT "\n",
+    ht_table_load_factor( &cfg_source_set )
   );
-  verbose_statf( vsc, "iss-size = %u\n", ignore_symbol_set.size );
-}
-// LCOV_EXCL_STOP
+  verbose_statf( vsc, "csrc-size = %u\n", cfg_source_set.size );
 
-/**
- * Cleans-up a symbol_includes.
- *
- * @param si The symbol_includes to clean up.  If NULL, does nothing.
- */
-static void symbol_includes_cleanup( symbol_includes *si ) {
-  if ( si != NULL ) {
-    FREE( si->from_sym_name );
-    ht_table_cleanup( &si->to_include_set, /*free_fn=*/NULL );
-    array_cleanup( &si->to_include_array, /*free_fn=*/NULL );
-  }
-}
-
-/**
- * Compares two \ref symbol_includes objects.
- *
- * @param i_si The first symbol_includes.
- * @param j_si The second symbol_includes.
- * @return Returns a number less than 0, 0, or greater than 0 if the name of \a
- * i_si is less than, equal to, or greater than the name of \a j_si,
- * respectively.
- */
-NODISCARD
-static int symbol_includes_cmp( symbol_includes const *i_si,
-                                symbol_includes const *j_si ) {
-  assert( i_si != NULL );
-  assert( j_si != NULL );
-  return strcmp( i_si->from_sym_name, j_si->from_sym_name );
-}
-
-/**
- * Maps \a from_sym_name to \a to_include_file so that if \a from_sym_name is
- * referenced, it'll require \a to_include_file.
- *
- * @param from_sym_name The name of the symbol.
- * @param to_include The include file that supposedly declares it.
- */
-static void symbol_include_add( char const *from_sym_name,
-                                tidy_include const *to_include ) {
-  assert( from_sym_name != NULL );
-  assert( to_include != NULL );
-
-  symbol_includes new_si = { .from_sym_name = from_sym_name };
-  rb_insert_rv_t const rbi =
-    rb_tree_insert( &symbol_includes_map, &new_si, sizeof new_si );
-  symbol_includes *const si = RB_DINT( rbi.node );
-  if ( rbi.inserted ) {
-    si->from_sym_name = strdup_or_exit( from_sym_name );
-    ht_table_init(
-      &si->to_include_set, HT_DPTR, 2.0, 10,
-      POINTER_CAST( ht_cmp_fn_t, &include_cmp_by_fuid ),
-      POINTER_CAST( ht_hash_fn_t, &include_hash )
-    );
-    array_init( &si->to_include_array, sizeof( tidy_include* ) );
-  }
-  ht_insert_rv_t const hti = ht_table_insert(
-    &si->to_include_set, CONST_CAST( tidy_include*, to_include ), 0
+  verbose_statf( vsc, "configuration symbol set:\n" );
+  verbose_statf( vsc,
+    "csym-load-factor = " TIDY_STAT_LF_FMT "\n",
+     ht_table_load_factor( &cfg_symbol_set )
   );
-  if ( hti.inserted )
-    *(tidy_include const**)array_push_back(&si->to_include_array) = to_include;
-}
-
-// LCOV_EXCL_START: even though a symbol specifies a fixed set of headers it's
-// declared it, an actual dump is the subset of those headers that are actually
-// used.
-/**
- * Dumps all symbol includes.
- */
-static void symbol_includes_dump( void ) {
-  if ( symbol_includes_map.size == 0 )
-    return;
-  verbose_new_section( /*printed_header=*/NULL );
-  verbose_printf( "configuration symbols:\n" );
-  rb_iterator_t si_it;
-  rb_iterator_init( &si_it, &symbol_includes_map );
-  for ( symbol_includes const *si;
-        (si = rb_iterator_next( &si_it )) != NULL; ) {
-    verbose_printf( "  \"%s\" -> [ ", si->from_sym_name );
-
-    bool comma = false;
-    for ( size_t i = 0; i < si->to_include_array.len; ++i ) {
-      tidy_include const *const to_include =
-        *(tidy_include const**)array_at_nc( &si->to_include_array, i );
-      char const *const delims = include_get_delims( to_include );
-      char const *const to_include_path = opt_test != TIDY_TEST_NONE ?
-        to_include->rel_path : to_include->abs_path;
-      printf(
-        "%s%c%s%c",
-        true_or_set( &comma ) ? ", " : "",
-        delims[0], to_include_path, delims[1]
-      );
-    } // for
-    puts( " ]" );
-  }
+  verbose_statf( vsc, "csym-size = %u\n", cfg_symbol_set.size );
 }
 // LCOV_EXCL_STOP
 
@@ -1575,46 +1566,576 @@ static void toml_value_print( toml_value const *value, FILE *fout ) {
   } // switch
 }
 
+////////// local configutation key parsing functions //////////////////////////
+
+/**
+ * Parses the value of an `"add-c-includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa add_cxx_includes_parse()
+ */
+static void add_c_includes_parse( cfg_parse_fn_args const *cfg ) {
+  array_t add_c_includes;
+  if ( !toml_string_array_parse( cfg, &add_c_includes ) )
+    return;
+  array_push_array_back( &std_c_includes, &add_c_includes );
+  array_cleanup( &add_c_includes, /*free_fn=*/NULL );
+}
+
+/**
+ * Parses the value of an `"add-cxx-includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa add_c_includes_parse()
+ */
+static void add_cxx_includes_parse( cfg_parse_fn_args const *cfg ) {
+  array_t add_cxx_includes;
+  if ( !toml_string_array_parse( cfg, &add_cxx_includes ) )
+    return;
+  array_push_array_back( &std_cxx_includes, &add_cxx_includes );
+  array_cleanup( &add_cxx_includes, /*free_fn=*/NULL );
+}
+
+/**
+ * Parses the value of an `"align-column"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void align_column_parse( cfg_parse_fn_args const *cfg ) {
+  long int_value;
+  if ( !toml_int_parse( cfg, 0, OPT_ALIGN_COLUMN_MAX, &int_value ) )
+    return;
+  if ( !option_is_set( COPT(ALIGN_COLUMN) ) ) {
+    opt_align_column = STATIC_CAST( unsigned, int_value );
+    option_mark_set( COPT(ALIGN_COLUMN) );
+  }
+}
+
+/**
+ * Parses the value of an `"all-includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void all_includes_parse( cfg_parse_fn_args const *cfg ) {
+  bool all_includes;
+  if ( !toml_bool_parse( cfg, &all_includes ) )
+    return;
+  if ( !option_is_set( COPT(ALL_INCLUDES) ) ) {
+    opt_all_includes = all_includes;
+    option_mark_set( COPT(ALL_INCLUDES) );
+  }
+}
+
+/**
+ * Parses the value of an `"associated-header"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+
+  char const *const ext = path_ext( cfg->table->key.name );
+  if ( ext != NULL && ext[0] != 'c' ) {
+    print_file_error(
+      cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
+      "\"%s\": only non-header files may have an associated header\n",
+      cfg->table->key.name
+    );
+    ++error_count;
+    return;
+  }
+
+  char const *assoc_rel_path;
+  if ( !toml_string_parse( cfg, &assoc_rel_path ) )
+    return;
+
+  cfg_source *const source =
+    cfg_source_find_or_add( cfg, cfg->table->key.name, /*pinserted=*/NULL );
+
+  // A path can have either an associated header or a proxy, but never both.
+  // This is an error regardless of layer.  (A newly added cfg_source has no
+  // proxy.)
+  if ( source->proxy_rel_path != NULL ) {
+    print_file_error(
+      cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
+      "\"%s\": a proxied path can not have an associated header\n",
+      cfg->table->key.name
+    );
+    ++error_count;
+    return;
+  }
+
+  assoc_rel_path = path_no_dot_slash( assoc_rel_path );
+  FREE( source->assoc_rel_path );
+  source->assoc_rel_path = strdup_or_exit( assoc_rel_path );
+}
+
+/**
+ * Parses the value of an `"color"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void color_parse( cfg_parse_fn_args const *cfg ) {
+  char const *string_value;
+  if ( !toml_string_parse( cfg, &string_value ) )
+    return;
+  if ( option_is_set( COPT(COLOR) ) )
+    return;                             // LCOV_EXCL_LINE
+  if ( !opt_color_parse( string_value ) ) {
+    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
+    EPUTS(
+      "; must be one of "
+      "\"always\", \"auto\", \"isatty\", \"never\", "
+      "\"not_file\", \"not_isreg\", or \"tty\"\n"
+    );
+    return;
+  }
+  option_mark_set( COPT(COLOR) );
+}
+
+/**
+ * Parses the value of an `"comment-style"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void comment_style_parse( cfg_parse_fn_args const *cfg ) {
+  char const *string_value;
+  if ( !toml_string_parse( cfg, &string_value ) )
+    return;
+  if ( option_is_set( COPT(COMMENT_STYLE) ) )
+    return;                             // LCOV_EXCL_LINE
+  if ( !opt_comment_style_parse( string_value ) ) {
+    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
+    EPUTS( "; must be one of \"//\", \"/*\", or \"none\"\n" );
+    return;
+  }
+  option_mark_set( COPT(COMMENT_STYLE) );
+}
+
+/**
+ * Parses the value of an `"comment-symbols"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void comment_symbols_parse( cfg_parse_fn_args const *cfg ) {
+  char const *string_value;
+  if ( !toml_string_parse( cfg, &string_value ) )
+    return;
+  if ( option_is_set( COPT(COMMENT_SYMBOLS) ) )
+    return;                             // LCOV_EXCL_LINE
+  if ( !opt_comment_symbols_parse( string_value ) ) {
+    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
+    EPUTS(
+      "; must be one of "
+      "\"alpha\", \"length\", \"ref-count\", or \"most-used\"\n"
+    );
+    return;
+  }
+  option_mark_set( COPT(COMMENT_SYMBOLS) );
+}
+
+/**
+ * Parses the value of an `"elide-includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa elide_include_parse_string()
+ */
+static void elide_includes_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &elide_include_parse_string );
+}
+
+/**
+ * Parses a single string value of an `"elide-includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa elide_includes_parse()
+ */
+static void elide_include_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
+  cfg_source_attr(
+    cfg, cfg->value->s, &cfg->value->loc, ATTR_HEADER_ELIDE, /*add=*/true
+  );
+}
+
+/**
+ * Parses the value of a `"error"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void error_parse( cfg_parse_fn_args const *cfg ) {
+  char const *string_value;
+  if ( !toml_string_parse( cfg, &string_value ) )
+    return;
+  if ( option_is_set( COPT(ERROR) ) )
+    return;                             // LCOV_EXCL_LINE
+  if ( !opt_error_parse( string_value ) ) {
+    print_invalid_value( cfg, /*value=*/NULL, TOML_STRING );
+    EPUTS( "; must be one of \"always\", \"never\", or \"violations\"\n" );
+  }
+  option_mark_set( COPT(ERROR) );
+}
+
+/**
+ * Parses the value of an `"first"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void first_parse( cfg_parse_fn_args const *cfg ) {
+  bool first;
+  if ( toml_bool_parse( cfg, &first ) ) {
+    cfg_source_attr(
+      cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_HEADER_FIRST, first
+    );
+  }
+}
+
+/**
+ * Parses the value of an `"ignore-paths"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa ignore_paths_parse_string()
+ */
+static void ignore_paths_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &ignore_paths_parse_string );
+}
+
+/**
+ * Parses a single string value of an `"ignore-paths"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa ignore_paths_parse()
+ */
+static void ignore_paths_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
+  cfg_source_attr( cfg, cfg->value->s, &cfg->value->loc, ATTR_IGNORE, true );
+}
+
+/**
+ * Parses the value of an `"ignore"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void ignore_parse( cfg_parse_fn_args const *cfg ) {
+  bool ignore;
+  if ( !toml_bool_parse( cfg, &ignore ) )
+    return;
+  cfg_symbol_ignore( cfg, cfg->table->key.name, &cfg->table->key.loc, ignore );
+}
+
+/**
+ * Parses the value of an `"ignore-symbols"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa ignore_symbols_parse_string()
+ */
+static void ignore_symbols_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &ignore_symbols_parse_string );
+}
+
+/**
+ * Parses a single string value of an `"ignore-symbols"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa ignore_symbols_parse()
+ */
+static void ignore_symbols_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
+
+  cfg_symbol_ignore( cfg, cfg->value->s, &cfg->value->loc, /*ignore=*/true );
+}
+
+/**
+ * Parses the value of an `"includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa includes_parse_string()
+ */
+static void includes_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &includes_parse_string );
+}
+
+/**
+ * Parses a single string value of an `"includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa includes_parse()
+ * @sa symbols_parse_string()
+ */
+static void includes_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
+  cfg_symbol_header_add(
+    cfg, cfg->table->key.name, &cfg->value->loc,
+    path_no_dot_slash( cfg->value->s )
+  );
+}
+
+/**
+ * Parses the value of an `"keep-includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa keep_includes_parse_string()
+ */
+static void keep_includes_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &keep_includes_parse_string );
+}
+
+/**
+ * Parses a single string value of a `"keep-includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa keep_includes_parse()
+ */
+static void keep_includes_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
+  cfg_source_attr(
+    cfg, cfg->value->s, &cfg->value->loc, ATTR_HEADER_KEEP, /*add=*/true
+  );
+}
+
+/**
+ * Parses the value of a `"keep"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void keep_parse( cfg_parse_fn_args const *cfg ) {
+  bool keep;
+  if ( toml_bool_parse( cfg, &keep ) ) {
+    cfg_source_attr(
+      cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_HEADER_KEEP, keep
+    );
+  }
+}
+
+/**
+ * Parses the value of a `"line-length"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void line_length_parse( cfg_parse_fn_args const *cfg ) {
+  long int_value;
+  if ( !toml_int_parse( cfg, 0, OPT_LINE_LENGTH_MAX, &int_value ) )
+    return;
+  if ( !option_is_set( COPT(LINE_LENGTH) ) ) {
+    opt_line_length = STATIC_CAST( unsigned, int_value );
+    option_mark_set( COPT(LINE_LENGTH) );
+  }
+}
+
+/**
+ * Parses the value of a `"proxy"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void proxy_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &proxy_parse_string );
+}
+
+/**
+ * Parses a single string value of a `"proxy"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
+
+  char const *const ext = path_ext( cfg->table->key.name );
+  if ( ext != NULL && ext[0] != 'h' ) {
+    print_file_error(
+      cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
+      "\"%s\": only header files may be a proxy\n",
+      cfg->table->key.name
+    );
+    ++error_count;
+    return;
+  }
+
+  // The proxied path must be a header, too.  This is what prevents a
+  // non-header (that may have an associated header) from having a proxy.
+  char const *const proxy_ext = path_ext( cfg->value->s );
+  if ( proxy_ext != NULL && proxy_ext[0] != 'h' ) {
+    print_file_error(
+      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+      "\"%s\": only header files may be proxied\n", cfg->value->s
+    );
+    ++error_count;
+    return;
+  }
+
+  cfg_source *const source =
+    cfg_source_find_or_add( cfg, cfg->value->s, /*pinserted=*/NULL );
+
+  //
+  // A path can have either an associated header or a proxy, but never both.
+  // This is an error regardless of layer.  (A newly added cfg_source has no
+  // associated header.)
+  //
+  if ( source->assoc_rel_path != NULL ) {
+    print_file_error(
+      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+      "\"%s\": a path having an associated header can not be proxied\n",
+      cfg->value->s
+     );
+    ++error_count;
+    return;
+  }
+
+  if ( source->proxy_rel_path != NULL ) {
+    if ( source->proxy_layer_id == cfg->layer_id ) {
+      print_file_warning(
+        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+        "\"%s\": already proxied by \"%s\"\n",
+        cfg->value->s, source->proxy_rel_path
+      );
+      ++warning_count;
+      return;
+    }
+    FREE( source->proxy_rel_path );     // higher-priority layer wins
+  }
+
+  char const *const proxy_rel_path = path_no_dot_slash( cfg->table->key.name );
+  source->proxy_rel_path = strdup_or_exit( proxy_rel_path );
+  source->proxy_layer_id = cfg->layer_id;
+}
+
+/**
+ * Parses the value of an `"std-c-includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void std_c_includes_parse( cfg_parse_fn_args const *cfg ) {
+  if ( std_c_includes.len == 0 )
+    PJL_DISCARD_RV( toml_string_array_parse( cfg, &std_c_includes ) );
+}
+
+/**
+ * Parses the value of an `"std-cxx-includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void std_cxx_includes_parse( cfg_parse_fn_args const *cfg ) {
+  if ( std_cxx_includes.len == 0 )
+    PJL_DISCARD_RV( toml_string_array_parse( cfg, &std_cxx_includes ) );
+}
+
+/**
+ * Parses the value of a `"symbols"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa symbols_parse_string()
+ */
+static void symbols_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &symbols_parse_string );
+}
+
+/**
+ * Parses a single string value of a `"symbols"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa includes_parse_string()
+ * @sa symbols_parse()
+ */
+static void symbols_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
+  cfg_symbol_header_add(
+    cfg, cfg->value->s,  &cfg->value->loc,
+    path_no_dot_slash( cfg->table->key.name )
+  );
+}
+
 ////////// extern functions ///////////////////////////////////////////////////
 
-void cfg_init( tidy_source *source ) {
-  assert( source != NULL );
+char const* cfg_header_get_proxy( char const *rel_path ) {
+  assert( rel_path != NULL );
+
+  cfg_source const find_source = { .rel_path = rel_path };
+  ht_entry_t const *const entry =
+    ht_table_find( &cfg_source_set, &find_source );
+  if ( entry == NULL )
+    return NULL;
+  cfg_source const *const found_source = HT_DINT( entry );
+  return found_source->proxy_rel_path;
+}
+
+void cfg_include_set_attr( tidy_include *include ) {
+  assert( include != NULL );
+
+  cfg_source const find_source = { .rel_path = include->rel_path };
+  ht_entry_t const *const entry =
+    ht_table_find( &cfg_source_set, &find_source );
+  if ( entry == NULL )
+    return;
+  cfg_source const *const found_source = HT_DINT( entry );
+  if ( found_source->attr == (ATTR_HEADER_FIRST | ATTR_HEADER_KEEP) ) {
+    include->sort_rank = TIDY_SORT_FIRST;
+    include->handling = TIDY_HANDLE_KEEP;
+  }
+  else {
+    switch ( found_source->attr ) {
+      case ATTR_NONE:
+      case ATTR_IGNORE:
+        break;
+      case ATTR_HEADER_FIRST:
+        include->sort_rank = TIDY_SORT_FIRST;
+        break;
+      case ATTR_HEADER_ELIDE:
+        include->handling = TIDY_HANDLE_ELIDE;
+        break;
+      case ATTR_HEADER_KEEP:
+        include->handling = TIDY_HANDLE_KEEP;
+        break;
+    } // switch
+  }
+}
+
+void cfg_init( void ) {
   ASSERT_RUN_ONCE();
 
   ht_table_init(
-    &ignore_symbol_set, HT_DINT, 2.0, 10,
-    POINTER_CAST( ht_cmp_fn_t, &strcmp ),
-    POINTER_CAST( ht_hash_fn_t, &fnv1a_str )
+    &cfg_symbol_set, HT_DINT, 2.0, 64,
+    // See comment for cfg_symbol::sym_name.
+    POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp ),
+    POINTER_CAST( ht_hash_fn_t, &fnv1a_str_ptr )
   );
-  rb_tree_init(
-    &symbol_includes_map, RB_DINT,
-    POINTER_CAST( rb_cmp_fn_t, &symbol_includes_cmp )
+  ht_table_init(
+    &cfg_source_set, HT_DINT, 2.0, 10,
+    // See comment for cfg_source::rel_path.
+    POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp ),
+    POINTER_CAST( ht_hash_fn_t, &fnv1a_str_ptr )
   );
   ATEXIT( &cfg_cleanup );
 
-  bool found_at_least_1 = false;
-  strbuf_t path_buf = STRBUF_INIT();
-  do {
-    FILE *const cfg_file =
-      cfg_file_find( source->path, opt_config_path, &path_buf );
-    if ( cfg_file == NULL )
-      break;
-    cfg_parse( source, path_buf.str, cfg_file );
-    fclose( cfg_file );
-    found_at_least_1 = true;
-    strbuf_reset( &path_buf );
-    warning_count = 0;
-  } while ( opt_config_layers || !found_at_least_1 );
-  strbuf_cleanup( &path_buf );
-
-  if ( !found_at_least_1 ) {
+  if ( !cfg_read_files() ) {
     print_error( "no configuration file found\n" );
     exit( EX_CONFIG );
   }
 
   if ( IS_VERBOSE( CFG_SETTINGS ) ) {
-    symbol_includes_dump();             // LCOV_EXCL_LINE
+    // LCOV_EXCL_START
+    cfg_symbol_set_dump();
+    cfg_source_set_dump();
     fflush( stdout );
+    // LCOV_EXCL_STOP
   }
 }
 
@@ -1627,35 +2148,58 @@ bool cfg_is_standard_include( char const *rel_path, enum CXLanguageKind lang ) {
           is_standard_include( rel_path, &std_c_includes );
 }
 
-CXFile cfg_symbol_get_include( char const *sym_name ) {
+CXFile cfg_symbol_get_include( CXTranslationUnit tu, char const *sym_name ) {
   assert( sym_name != NULL );
 
-  symbol_includes find_si = { .from_sym_name = sym_name };
-  rb_node_t const *const found_rb =
-    rb_tree_find( &symbol_includes_map, &find_si );
-  if ( found_rb == NULL )
+  cfg_symbol const find_csym = { .sym_name = sym_name };
+  ht_entry_t const *const entry = ht_table_find( &cfg_symbol_set, &find_csym );
+  if ( entry == NULL )
     return NULL;
-  symbol_includes const *const found_si = RB_DINT( found_rb );
-  assert( found_si->to_include_array.len > 0 );
+  cfg_symbol const *const found_csym = HT_DINT( entry );
+  assert( found_csym->header_rel_paths.len > 0 );
 
-  tidy_include const *best_include =
-    *(tidy_include const**)array_front_nc( &found_si->to_include_array );
-  best_include = include_get_proxy( best_include );
+  tidy_include const *best_include = NULL;
 
-  for ( size_t i = 1;
-        best_include->depth > 0 && i < found_si->to_include_array.len; ++i ) {
-    tidy_include const *include =
-      *(tidy_include const**)array_at_nc( &found_si->to_include_array, i );
+  for ( size_t i = 0; i < found_csym->header_rel_paths.len; ++i ) {
+    char const *const rel_path =
+      *(char const**)array_at_nc( &found_csym->header_rel_paths, i );
+
+    tidy_include *include = include_find_or_add_by_rel_path( tu, rel_path );
+    if ( include == NULL )
+      continue;
     include = include_get_proxy( include );
-    if ( include->depth < best_include->depth )
+
+    if ( best_include == NULL || include->depth < best_include->depth ) {
       best_include = include;
+      if ( best_include->depth == 0 )
+        break;
+    }
   } // for
 
   return best_include != NULL ? best_include->file : NULL;
 }
 
+bool cfg_path_is_ignored( char const *path, char const **passoc_rel_path ) {
+  assert( path != NULL );
+  cfg_source const find_source = { .rel_path = path };
+  ht_entry_t const *const entry =
+    ht_table_find( &cfg_source_set, &find_source );
+  if ( entry == NULL )
+    return false;
+  cfg_source const *const found_source = HT_DINT( entry );
+  bool const is_ignored = (found_source->attr & ATTR_IGNORE) != 0;
+  if ( !is_ignored )
+    *passoc_rel_path = found_source->assoc_rel_path;
+  return is_ignored;
+}
+
 bool cfg_symbol_is_ignored( char const *sym_name ) {
-  return ht_table_find( &ignore_symbol_set, sym_name ) != NULL;
+  cfg_symbol const find_csym = { .sym_name = sym_name };
+  ht_entry_t const *const entry = ht_table_find( &cfg_symbol_set, &find_csym );
+  if ( entry == NULL )
+    return false;
+  cfg_symbol const *const found_csym = HT_DINT( entry );
+  return found_csym->is_ignored;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

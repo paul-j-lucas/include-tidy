@@ -165,7 +165,7 @@ bool is_cxx_fn_iwyu_exc( CXCursor call_csr, CXCursor fn_csr ) {
   CXFile const fn_file = tidy_getCursorLocation_File( fn_csr );
   if ( unlikely( fn_file == NULL ) )
     return false;                       // LCOV_EXCL_LINE
-  tidy_include const *fn_include = include_find_by_File( fn_file );
+  tidy_include *fn_include = include_find_by_File( fn_file );
   if ( fn_include == NULL )
     return false;
   fn_include = include_get_proxy( fn_include );
@@ -194,7 +194,7 @@ bool is_cxx_fn_iwyu_exc( CXCursor call_csr, CXCursor fn_csr ) {
     CXFile const par_file = tidy_getCursorLocation_File( par_ocls_csr );
     if ( unlikely( par_file == NULL ) )
       continue;                         // LCOV_EXCL_LINE
-    tidy_include const *par_include = include_find_by_File( par_file );
+    tidy_include *par_include = include_find_by_File( par_file );
     if ( unlikely( par_include == NULL ) )
       continue;                         // LCOV_EXCL_LINE
     par_include = include_get_proxy( par_include );

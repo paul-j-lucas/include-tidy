@@ -25,7 +25,6 @@ bin_PROGRAMS =		include-tidy
 check_PROGRAMS =	array_test \
 			hash_table_test \
 			path_util_test \
-			red_black_test \
 			str_util_test \
 			strbuf_test \
 			toml_test \
@@ -67,18 +66,17 @@ include_tidy_SOURCES =	array.c array.h \
 			color.c color.h \
 			config_file.c config_file.h \
 			cxx.c cxx.h \
-			file_ext.c file_ext.h \
 			fnv1a.c fnv1a.h \
 			hash_table.c hash_table.h \
 			include.c include.h \
 			include-tidy.c include-tidy.h \
 			ipath.c ipath.h \
+			lang.c lang.h \
 			options.c options.h \
 			path_util.c path_util.h \
 			pjl_config.h config.h \
 			print.c print.h \
 			proxies.c proxies.h \
-			red_black.c red_black.h \
 			source.c source.h \
 			str_util.c str_util.h \
 			strbuf.c strbuf.h \
@@ -110,10 +108,6 @@ hash_table_test_SOURCES=$(BASE_TEST_SOURCES) \
 path_util_test_SOURCES=	$(BASE_TEST_SOURCES) \
 			path_util_test.c
 
-red_black_test_SOURCES=	$(BASE_TEST_SOURCES) \
-			red_black.c red_black.h \
-			red_black_test.c
-
 str_util_test_SOURCES= 	$(BASE_TEST_SOURCES) \
 			str_util_test.c
 
@@ -130,10 +124,7 @@ util_test_SOURCES = 	$(BASE_TEST_SOURCES) \
 			util_test.c
 
 itidy: include-tidy
-	@for file in *.h *.c; do \
-	  [ ! -f "$$file" ] || \
-	    include-tidy $(ITIDY_FLAGS) $(TIDY_CFLAGS) "$$file" || exit $$?; \
-	done
+	@include-tidy $(ITIDY_FLAGS) $(TIDY_CFLAGS) *.[ch]
 
 stidy:
 	@symbol-tidy $(STIDY_FLAGS) $(TIDY_CFLAGS) *.c

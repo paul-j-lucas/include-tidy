@@ -29,11 +29,9 @@
 // local
 #include "pjl_config.h"
 #include "array.h"
-#include "fnv1a.h"
 #include "hash_table.h"
 #include "source.h"
 #include "symbol.h"
-#include "util.h"
 
 /// @cond DOXYGEN_IGNORE
 
@@ -88,29 +86,27 @@ typedef enum    tidy_sort_rank  tidy_sort_rank;
  * A file that was included.
  */
 struct tidy_include {
-  CXFile          file;                 ///< File that was included.
-  CXFileUniqueID  fuid;                 ///< The file's unique ID.
-  char const     *abs_path;             ///< Absolute path of \a file.
-  char const     *basename;             ///< Basename of \a file.
-  char const     *rel_path;             ///< Relative path of \a file.
-  tidy_include   *includer;             ///< Include including this, if any.
-  tidy_include   *proxy;                ///< Proxy include, if any.
-  unsigned        depth;                ///< Include depth.
+  CXFile            file;               ///< File that was included.
+  CXFileUniqueID    fuid;               ///< The file's unique ID.
+  CXTranslationUnit tu;                 ///< Translation unit for \ref file.
+  char const       *abs_path;           ///< Absolute path of \a file.
+  char const       *basename;           ///< Basename of \a file.
+  char const       *rel_path;           ///< Relative path of \a file.
+  tidy_include     *includer;           ///< Include including this, if any.
+  tidy_include     *proxy;              ///< Proxy include, if any.
+  unsigned          depth;              ///< Include depth.
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
-  unsigned        instance_id;          ///< Instance ID.
+  unsigned          instance_id;        ///< Instance ID.
 #endif /* NEED_II_MATRIX */
-  array_t         lines;                ///< Line number(s) included from.
-  tidy_handling   handling;             ///< Handle specially?
-  tidy_sort_rank  sort_rank;            ///< Sorting rank.
-  bool            is_local;             ///< Local include file?
-  bool            is_needed;            ///< Is this include needed?
-  bool            is_proxy_explicit;    ///< Was \ref proxy explicitly added?
-  hash_table_t    symbol_set;           ///< Symbols referenced from this file.
+  array_t           lines;              ///< Line number(s) included from.
+  tidy_handling     handling;           ///< Handle specially?
+  tidy_sort_rank    sort_rank;          ///< Sorting rank.
+  bool              is_local;           ///< Local include file?
+  bool              is_needed;          ///< Is this include needed?
+  bool              is_proxy_valid;     ///< Is \ref proxy valid?
+  bool              is_proxy_explicit;  ///< Was \ref proxy explicitly added?
+  hash_table_t      symbol_set;         ///< Symbols referenced from this file.
 };
-
-////////// extern variables ///////////////////////////////////////////////////
-
-extern hash_table_t tidy_include_set;   ///< The set of includes files.
 
 ////////// extern functions ///////////////////////////////////////////////////
 
@@ -125,19 +121,6 @@ extern hash_table_t tidy_include_set;   ///< The set of includes files.
 NODISCARD
 tidy_include const* include_add_symbol( CXFile include_file,
                                         tidy_symbol const *sym );
-
-/**
- * Compares two \ref tidy_include objects by their file unique ID.
- *
- * @param i_include The first tidy_include.
- * @param j_include The second tidy_include.
- * @return Returns a number less than 0, 0, or greater than 0 if the file ID of
- * \a i_include is less than, equal to, or greater than the file ID of \a
- * j_include, respectively.
- */
-NODISCARD
-int include_cmp_by_fuid( tidy_include const *i_include,
-                         tidy_include const *j_include );
 
 /**
  * Attempts to find an include file having \a file by its unique file ID among
@@ -155,16 +138,10 @@ tidy_include* include_find_by_File( CXFile file );
 /**
  * Attempts to find a tidy_include file by \a rel_path.
  *
- * @remarks
- * @parblock
- * Since multiple files can have the same relative path, ones _without_ a
- * proxy, if any, are preferred.
+ * @remarks Since multiple files can have the same relative path, ones
+ * _without_ a proxy, if any, are preferred.
  *
- * To find _all_ include files having \a rel_path, use an rb_iterator on
- * \ref tidy_include_set instead.
- * @endparblock
- *
- * @param source The source file being tidied.
+ * @param tu The translation unit of the source file being tidied.
  * @param rel_path The relative path of the include file to find.
  * @return Returns the tidy_include corresponding to \a rel_path if found or
  * NULL if not found.
@@ -173,23 +150,17 @@ tidy_include* include_find_by_File( CXFile file );
  * @sa include_find_or_add_by_rel_path()
  */
 NODISCARD
-tidy_include* include_find_by_rel_path( tidy_source const *source,
+tidy_include* include_find_by_rel_path( CXTranslationUnit tu,
                                         char const *rel_path );
 
 /**
  * Attempts to find a tidy_include by \a rel_path; if none is found, a new
  * tidy_include is added.
  *
- * @remarks
- * @parblock
- * Since multiple files can have the same relative path, ones _without_ a
- * proxy, if any, are preferred.
+ * @remarks Since multiple files can have the same relative path, ones
+ * _without_ a proxy, if any, are preferred.
  *
- * To find _all_ include files having \a rel_path, use an rb_iterator on \ref
- * tidy_include_set instead.
- * @endparblock
- *
- * @param source The source file being tidied.
+ * @param tu The translation unit of the source file being tidied.
  * @param rel_path The relative path of the include file to find.
  * @return Returns the tidy_include corresponding to \a rel_path.
  *
@@ -197,7 +168,7 @@ tidy_include* include_find_by_rel_path( tidy_source const *source,
  * @sa include_find_by_rel_path()
  */
 NODISCARD
-tidy_include* include_find_or_add_by_rel_path( tidy_source const *source,
+tidy_include* include_find_or_add_by_rel_path( CXTranslationUnit tu,
                                                char const *rel_path );
 
 /**
@@ -218,48 +189,43 @@ inline char const* include_get_delims( tidy_include const *include ) {
  * Gets the proxy for \a include, if any.
  *
  * @param include The include file to get the proxy for.
- * @return Returns the proxy for \a include, or \a include if it has no proxy.
+ * @return Returns the proxy for \a include, or \a include if it either has no
+ * proxy or a cycle is detected.
  */
 NODISCARD
-tidy_include const* include_get_proxy( tidy_include const *include );
-
-/// @cond DOXYGEN_IGNORE
-NODISCARD
-inline tidy_include* nonconst_include_get_proxy( tidy_include *include ) {
-  return CONST_CAST( tidy_include*, include_get_proxy( include ) );
-}
-
-#define include_get_proxy(INCLUDE) \
-  NONCONST_OVERLOAD( include_get_proxy, (INCLUDE) )
-/// @endcond
+tidy_include* include_get_proxy( tidy_include *include );
 
 /**
- * Calculates the hash of \a include.
+ * Dumps include proxies.
  *
- * @param include The tidy_include to calculate the hash of.
- * @return Returns said hash.
+ * @param want_explicit If `true`, dump explicit proxies only; if `false`, dump
+ * implicit proxies only.
  */
-NODISCARD
-fnv1a_t include_hash( tidy_include const *include );
+void include_proxies_dump( bool want_explicit );
 
 /**
- * Initializes the set of files included in the given translation unit.
- *
- * @param source The source file being tidied.
+ * Initializes the set of files included.
  *
  * @sa implicit_proxies_init()
  */
-void includes_init( tidy_source const *source );
+void includes_init( void );
 
 /**
  * Prints include files.
  *
  * @remarks Upon return, \ref tidy_source::includes_missing "includes_missing"
- * and \ref tidy_source::includes_unnecessary "includes_unnecessary" are set.
+ * and \ref tidy_source::includes_unneeded "includes_unneeded" are set.
  *
  * @param source The source file being tidied.
  */
 void includes_print( tidy_source *source );
+
+/**
+ * Gets the set of files included in the given translation unit.
+ *
+ * @param source The source file being tidied.
+ */
+void source_includes( tidy_source const *source );
 
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
 /**

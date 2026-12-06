@@ -26,6 +26,10 @@
  * Declares a structure and functions for a source file being tidied.
  */
 
+// local
+#include "pjl_config.h"
+#include "array.h"
+
 // libclang
 #include <clang-c/Index.h>
 
@@ -51,29 +55,25 @@ struct tidy_source {
   char const         *path;             ///< Source file path.
   CXTranslationUnit   tu;               ///< Translation unit for \ref path.
   CXFile              file;             ///< File for \ref path.
-  bool                is_ignored;       ///< Is \ref path ignored?
   enum CXLanguageKind lang;             ///< Language of \a ref path.
 
   /**
    * The associated header for \ref path only if explicitly set via the
    * `associated-header` configuration key.
    */
-  char const *assoc_header_rel_path;
+  char const         *assoc_rel_path;
 
-  unsigned        includes_missing;     ///< Number of missing includes.
-  unsigned        includes_unnecessary; ///< Number of unnecessry includes.
+  /**
+   * Points to an \ref ptu_argv_global "array" of command-line arguments to
+   * pass to `clang_parseTranslationUnit2` corresponding to \ref lang.
+   */
+  array_t const      *ptu_argv;
+
+  unsigned          includes_missing;   ///< Number of missing includes.
+  unsigned          includes_unneeded;  ///< Number of unneeded includes.
 };
 
 ////////// extern functions ///////////////////////////////////////////////////
-
-/**
- * Checks the source's translation unit for errors and prints them, if any.
- *
- * @note If there are errors, this function does not return.
- *
- * @param source The source file being tidied.
- */
-void source_check_for_errors( tidy_source const *source );
 
 /**
  * Cleans-up all memory associated with \a source but does _not_ free \a source
@@ -84,13 +84,27 @@ void source_check_for_errors( tidy_source const *source );
 void source_cleanup( tidy_source *source );
 
 /**
- * Further initializes \a source.
+ * Parses \a source.
  *
- * @param source The source to initialize.
- * @param argc The command-line argument count.
- * @param argv The command-line argument values.
+ * @param source The tidy_source to parse.
  */
-void source_init( tidy_source *source, int argc, char const *const argv[] );
+void source_parse( tidy_source *source );
+
+/**
+ * Adds \a path to the set of source files being tidied.
+ *
+ * @param path The path to add.
+ * @return Returns `true` only if \a path was added; `false` only if it was
+ * already in the set.
+ */
+bool source_path_add( char const *path );
+
+/**
+ * Initializes sources.
+ *
+ * @note This function must be called exactly once.
+ */
+void sources_init( void );
 
 ///////////////////////////////////////////////////////////////////////////////
 
