@@ -1,5 +1,6 @@
 2026-12-06  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * configure.ac: Upped version to 4.0.
    * man/man1/include-tidy.1: s/source-file/source file/
    * man/man1/include-tidy.1, cli_options.c, cli_options.h, include-tidy.c,
      options.c, options.h, cli-compiler-no-exists.out, cli-help.out,
