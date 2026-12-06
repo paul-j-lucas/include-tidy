@@ -1,5 +1,11 @@
 2026-12-06  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * man/man1/include-tidy.1: s/source-file/source file/
+   * man/man1/include-tidy.1, cli_options.c, cli_options.h, include-tidy.c,
+     options.c, options.h, cli-compiler-no-exists.out, cli-help.out,
+     cli-options-error.out, cli-compiler-no-exists.test,
+     cli-options-error.test: Fixed -p; added --dry-run/-n option.
+   * man/man1/include-tidy.1, cli_options.h: Changed -C to -p.
    * man/man1/include-tidy.1, src/Makefile.am, array.c, array.h, array_test.c,
      clang_util.h, cli_options.c, cli_options.h, config_file.c, config_file.h,
      cxx.c, fnv1a.c, fnv1a.h, include-tidy.c, include-tidy.toml, include.c,
