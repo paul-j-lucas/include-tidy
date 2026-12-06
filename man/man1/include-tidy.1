@@ -40,12 +40,12 @@
 include-tidy \(em \f(CW#include\fP tidier
 .SH SYNOPSIS
 .B include-tidy
-.BI "[\-Xtidy " tidy-option ]...
-.BI [ compiler-option ]...
-.I source-file
+.BI "[\-Xtidy " tidy-opt ]...
+.BI [ compiler-opt ]...
+.BI [ source-file ]...
 .br
 .B include-tidy
-.I other-option
+.I other-opt
 .SH DESCRIPTION
 .B include-tidy
 is a command-line tool
@@ -121,15 +121,12 @@ or
 .B \-x
 options for additional filename extensions.)
 .PP
-If
-.I source-file
-has an associated header,
+If a source file has an associated header,
 e.g., \f(CWfoo.c\fP has \f(CWfoo.h\fP,
 then the header should have any violations fixed
 before running
 .B include-tidy
-on
-.IR source-file .
+on the source file.
 .SS Use with Make
 While
 .B include-tidy
@@ -210,8 +207,7 @@ doesn't think anything went wrong.
 implicitly defines a macro
 .B __include_tidy__
 that can be tested for
-in
-.IR source-file :
+in a source file:
 .cS
 #ifdef __include_tidy__
 // ... code seen only by include-tidy ...
@@ -368,10 +364,8 @@ The include associated to the current
 \f(CW.c\fP or \f(CW.cpp\fP file being tidied
 is printed next.
 For example,
-if
-.I source-file
-is \f(CWfoo.c\fP,
-then its associated include is \f(CWfoo.h\fP
+if a source file is is \f(CWfoo.c\fP,
+then its associated header is \f(CWfoo.h\fP
 unless overridden via
 .B associated-header
 (see
@@ -599,13 +593,10 @@ or
 option.
 .TP
 .B f
-Name of
-.I source-file
-only if in violation.
+Name of current source file only if in violation.
 .TP
 .B F
-Name of
-.IR source-file .
+Name of current source file.
 .TP
 .B i
 Files directly included.
@@ -656,11 +647,10 @@ Important C or C++ compiler options:
 .BI \-\-language \f1=\fPs "\f1 | \fP" "" \-x " s"
 Specifies the langauge
 .I s
-of
-.IR source-file ,
+of source files,
 either \f(CWc\fP or \f(CWc++\fP,
 overriding the language indicated
-by its filename extension,
+by their filename extensions,
 if any.
 .IP
 The extensions of \f(CW.h\fP and \f(CW.c\fP
@@ -678,9 +668,7 @@ the extensions of
 and
 \f(CW.cxx\fP
 indicate a C++ source file.
-If
-.I source-file
-has any other extension
+If a source file has any other extension
 or no extension,
 you
 .I must
@@ -877,8 +865,7 @@ that are specified as a bracket-enclosed,
 comma-separated
 array of strings,
 are to be considered ``standard'' C include files.
-These are used when
-.I source-file
+These are used when a source file
 is either C or C++
 (since C++ programs
 can include C header files).
@@ -999,9 +986,7 @@ and \f(CWconfig.h\fP
 meaning that all symbols declared in either of those files
 are considered declared in \f(CWpjl_config.h\fP instead.
 Therefore,
-if
-.I source-file
-includes \f(CWpjl_config.h\fP,
+if a source file includes \f(CWpjl_config.h\fP,
 it does not need to include either of the files
 for which it is a proxy.
 .TP
@@ -1164,9 +1149,6 @@ option.
 .I must
 exist.)
 .IP \n+[step].
-\f(CW$(dirname\fP
-.IR source-file \f(CW)/include-tidy.toml\fP.
-.IP \n+[step].
 .BR $PWD \f(CW/include-tidy.toml\fP.
 .IP \n+[step].
 .BR $XDG_CONFIG_HOME \f(CW/include-tidy/config.toml\fP.
@@ -1226,9 +1208,7 @@ in the argument to the
 or
 .B \-v
 option
-prints statistics
-for
-.IR source-file .
+prints statistics.
 (These are of interest for developers of
 .B include-tidy
 itself.)
@@ -1283,8 +1263,7 @@ option was given.
 .IP 64
 Command-line usage error.
 .IP 65
-.I source-file
-has one or more errors.
+A source file has one or more errors.
 .IP 66
 Open file error.
 .IP 69
