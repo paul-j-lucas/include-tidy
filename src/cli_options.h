@@ -42,7 +42,6 @@
 #define OPT_ALIGN_COLUMN          a
 #define OPT_ALL_INCLUDES          A
 #define OPT_CONFIG                c
-#define OPT_COMPILER              C
 #define OPT_DIRECTORY             d
 #define OPT_DEBUG                 D
 #define OPT_ERROR                 e
@@ -52,6 +51,7 @@
 #define OPT_COLOR                 k
 #define OPT_LINE_LENGTH           l
 #define OPT_NO_CONFIG_LAYERS      L
+#define OPT_COMPILER              p
 #define OPT_COMMENT_STYLE         s
 #define OPT_COMMENT_SYMBOLS       S
 #define OPT_VERSION               v

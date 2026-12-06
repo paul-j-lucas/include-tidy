@@ -16,6 +16,10 @@ is faster since the start-up cost is paid only once.
 Source file paths can now also be read from a plain text file or standard
 input.
 
+** Changed `--compiler` short option
+The short option for `--compiler` has been changed from `-C` to `-p` for
+compatibility with `symbol-tidy`.
+
 
 * Changes in Include-tidy 3.1.1
 
