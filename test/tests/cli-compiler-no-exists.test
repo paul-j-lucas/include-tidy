@@ -12,12 +12,12 @@ test_include_tidy $TIDY_TEST_OPTIONS \
 
 test_include_tidy $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
-  -Xtidy -Cno-exists-cc \
+  -Xtidy -pno-exists-cc \
   minimal.c
 
 test_include_tidy $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
-  -Xtidy -C no-exists-cc \
+  -Xtidy -p no-exists-cc \
   minimal.c
 
 # vim:set syntax=bash et sw=2 ts=2:

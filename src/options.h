@@ -134,6 +134,7 @@ extern tidy_comment opt_comment_symbols;  ///< How to list symbols in comments.
 extern bool         opt_config_layers;    ///< Do configuration file layering?
 extern char const  *opt_config_path;      ///< Configuration file path.
 extern bool         opt_debug;            ///< Print debugging output?
+extern bool         opt_dry_run;          ///< Suppress parsing source files?
 extern tidy_error   opt_error;            ///< When to exit with non-zero.
 extern unsigned     opt_line_length;      ///< Line length.
 extern tidy_test    opt_test;             ///< Is **include-tidy** under test?

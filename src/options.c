@@ -62,6 +62,7 @@ tidy_comment  opt_comment_symbols;
 bool          opt_config_layers = true;
 char const   *opt_config_path;
 bool          opt_debug;
+bool          opt_dry_run;
 tidy_error    opt_error;
 unsigned      opt_line_length = OPT_LINE_LENGTH_DEFAULT;
 tidy_test     opt_test;

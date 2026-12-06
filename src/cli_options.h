@@ -51,6 +51,7 @@
 #define OPT_COLOR                 k
 #define OPT_LINE_LENGTH           l
 #define OPT_NO_CONFIG_LAYERS      L
+#define OPT_DRY_RUN               n
 #define OPT_COMPILER              p
 #define OPT_COMMENT_STYLE         s
 #define OPT_COMMENT_SYMBOLS       S

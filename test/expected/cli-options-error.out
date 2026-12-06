@@ -70,8 +70,8 @@ include-tidy: error: "--compiler" requires an argument
 $ include-tidy -Xtidy --compiler=
 include-tidy: error: "--compiler" requires an argument
 
-$ include-tidy -Xtidy -C
-include-tidy: error: "-C" requires an argument
+$ include-tidy -Xtidy -p
+include-tidy: error: "-p" requires an argument
 
 $ include-tidy -Xtidy --config
 include-tidy: error: "--config" requires an argument
@@ -167,10 +167,11 @@ tidy options:
   --color=ARG           (-k) When to colorize output; default="not_file".
   --comment-style=ARG   (-s) Comment style: "//", "/*", or "none"; default="//".
   --comment-symbols=ARG (-S) Comment symbols sort order.
-  --compiler=ARG        (-C) Path of compiler to use or "none"; default="clang".
+  --compiler=ARG        (-p) Path of compiler to use or "none"; default="clang".
   --config=ARG          (-c) Configuration file path.
   --debug               (-D) Print include-tidy debug output.
   --directory=ARG       (-d) Change directory before tidying.
+  --dry-run=ARG         (-n) Suppress parsing source files.
   --error=ARG           (-e) When to exit with a non-zero status.
   --files=ARG           (-f) Read file paths from path or '-' for stdin.
   --line-length=ARG     (-l) Line length; default=80.
@@ -257,10 +258,11 @@ tidy options:
   --color=ARG           (-k) When to colorize output; default="not_file".
   --comment-style=ARG   (-s) Comment style: "//", "/*", or "none"; default="//".
   --comment-symbols=ARG (-S) Comment symbols sort order.
-  --compiler=ARG        (-C) Path of compiler to use or "none"; default="clang".
+  --compiler=ARG        (-p) Path of compiler to use or "none"; default="clang".
   --config=ARG          (-c) Configuration file path.
   --debug               (-D) Print include-tidy debug output.
   --directory=ARG       (-d) Change directory before tidying.
+  --dry-run=ARG         (-n) Suppress parsing source files.
   --error=ARG           (-e) When to exit with a non-zero status.
   --files=ARG           (-f) Read file paths from path or '-' for stdin.
   --line-length=ARG     (-l) Line length; default=80.

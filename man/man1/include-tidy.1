@@ -501,11 +501,6 @@ are also supported.
 .BI \-\-config \f1=\fPf "\f1 | \fP" "" \-c " f"
 Specifies the path of the configuration file to use first.
 .TP
-.BI \-\-directory \f1=\fPd "\f1 | \fP" "" \-d " d"
-Change to directory
-.I d
-before tidying.
-.TP
 .BR \-\-debug " | " \-D
 Turns on
 .B include-tidy
@@ -521,6 +516,18 @@ of the code that generated said message.
 (This is a debugging aid for developers of
 .B include-tidy
 itself.)
+.TP
+.BI \-\-directory \f1=\fPd "\f1 | \fP" "" \-d " d"
+Change to directory
+.I d
+before tidying.
+.TP
+.BR \-\-dry-run " | " \-n
+Suppresses parsing source files.
+(Useful with
+.B \-\-verbose
+or
+.BR \-V .)
 .TP
 .BI \-\-error \f1=\fPs "\f1 | \fP" "" \-e " s"
 When to exit with a non-zero status.

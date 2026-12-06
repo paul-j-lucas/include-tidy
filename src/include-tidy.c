@@ -144,26 +144,28 @@ int main( int argc, char const *argv[] ) {
       fflush( stdout );
     }
 
-    char *const source_dir = path_dirname( source->path );
-    ipath_set_first( source_dir );
-    free( source_dir );
+    if ( !opt_dry_run ) {
+      char *const source_dir = path_dirname( source->path );
+      ipath_set_first( source_dir );
+      free( source_dir );
 
-    source_parse( source );
-    source_includes( source );
-    implicit_proxies_init( source );
-    symbols_init( source );
+      source_parse( source );
+      source_includes( source );
+      implicit_proxies_init( source );
+      symbols_init( source );
 
-    if ( IS_VERBOSE( PROXIES_EXPLICIT ) )
-      include_proxies_dump( /*want_explicit=*/true );
-    // LCOV_EXCL_START: implicit proxies are platform-specific.
-    if ( IS_VERBOSE( PROXIES_IMPLICIT ) )
-      include_proxies_dump( /*want_explicit=*/false );
-    // LCOV_EXCL_STOP
+      if ( IS_VERBOSE( PROXIES_EXPLICIT ) )
+        include_proxies_dump( /*want_explicit=*/true );
+      // LCOV_EXCL_START: implicit proxies are platform-specific.
+      if ( IS_VERBOSE( PROXIES_IMPLICIT ) )
+        include_proxies_dump( /*want_explicit=*/false );
+      // LCOV_EXCL_STOP
 
-    includes_print( source );
+      includes_print( source );
 
-    includes_missing += source->includes_missing;
-    includes_unneeded += source->includes_unneeded;
+      includes_missing += source->includes_missing;
+      includes_unneeded += source->includes_unneeded;
+    }
 
     source_cleanup( source );
   } // for
