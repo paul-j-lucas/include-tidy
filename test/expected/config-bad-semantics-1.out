@@ -21,6 +21,6 @@ $ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config
 "bad-semantics-1.toml":27,18: error: "0": invalid value for "ignore-symbols"; expected string or array
 "bad-semantics-1.toml":28,9: error: "0": invalid value for "proxy"; expected string or array
 "bad-semantics-1.toml":29,11: error: "0": invalid value for "symbols"; expected string or array
-"bad-semantics-1.toml":32,10: error: "0": invalid value for "ignore"; expected boolean
+"bad-semantics-1.toml":32,17: error: "0": invalid value for "ignore-symbol"; expected boolean
 include-tidy: 1 warning and 22 errors generated
 

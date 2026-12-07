@@ -20,6 +20,9 @@ input.
 The short option for `--compiler` has been changed from `-C` to `-p` for
 compatibility with `symbol-tidy`.
 
+** Changed `ignore`
+The `ignore` key has been renamed to `ignore-symbol`.
+
 
 * Changes in Include-tidy 3.1.1
 

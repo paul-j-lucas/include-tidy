@@ -29,6 +29,6 @@ proxy = 0
 symbols = 0
 
 [symbol]
-ignore = 0
+ignore-symbol = 0
 
 # vim:se et sw=2 ts=2:
