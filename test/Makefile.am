@@ -107,7 +107,9 @@ TESTS+=	tests/cxx.test \
 	tests/using_set.test
 
 # Miscellaneous tests.
-TESTS+=	tests/home.test \
+TESTS+=	tests/c-cxx-1.test \
+	tests/c-cxx-2.test \
+	tests/home.test \
 	tests/ipaths.test \
 	tests/merge_ref_count.test \
 	tests/no-config.test \
