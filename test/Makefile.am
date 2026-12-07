@@ -57,7 +57,7 @@ TESTS+=	tests/config.test \
 	tests/config-keep.test
 
 # Error tests.
-TESTS+=	tests/duplicate.test \
+TESTS+=	tests/dup-include.test \
 	tests/enoent.test \
 	tests/error.test \
 	tests/include-enoent.test \
