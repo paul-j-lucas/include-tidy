@@ -323,6 +323,7 @@ static void         first_parse( cfg_parse_fn_args const* );
 NODISCARD
 static char const*  home_dir( void );
 
+static void         ignore_path_parse( cfg_parse_fn_args const* );
 static void         ignore_paths_parse( cfg_parse_fn_args const* );
 static void         ignore_paths_parse_string( cfg_parse_fn_args const* );
 static void         ignore_symbol_parse( cfg_parse_fn_args const* );
@@ -378,6 +379,7 @@ static cfg_key const CFG_KEYS[] = {
   { "elide-includes",     TABLE_HEADER_OR_SOURCE, &elide_includes_parse     },
   { "error",              TABLE_INCLUDE_TIDY,     &error_parse              },
   { "first",              TABLE_HEADER,           &first_parse              },
+  { "ignore-path",        TABLE_HEADER_OR_SOURCE, &ignore_path_parse        },
   { "ignore-paths",       TABLE_INCLUDE_TIDY,     &ignore_paths_parse       },
   { "ignore-symbol",      TABLE_SYMBOL,           &ignore_symbol_parse      },
   { "ignore-symbols",     TABLE_HEADER_OR_SOURCE, &ignore_symbols_parse     },
@@ -1792,6 +1794,20 @@ static void first_parse( cfg_parse_fn_args const *cfg ) {
       cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_HEADER_FIRST, first
     );
   }
+}
+
+/**
+ * Parses the value of an `"ignore-path"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void ignore_path_parse( cfg_parse_fn_args const *cfg ) {
+  bool ignore;
+  if ( !toml_bool_parse( cfg, &ignore ) )
+    return;
+  cfg_source_attr(
+    cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_IGNORE, ignore
+  );
 }
 
 /**

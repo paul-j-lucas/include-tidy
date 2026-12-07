@@ -918,6 +918,12 @@ This is useful when
 .B all-includes
 is \f(CWtrue\fP.
 .TP
+.BI ignore-path " \f1=\fP b"
+If true,
+this is like
+.BR ignore-paths ,
+but for the path given by the table name.
+.TP
 .BI ignore-symbols " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
 When referenced by the file given for the table name,
 the symbol name
@@ -1018,7 +1024,7 @@ Same as in
 .BR "Header Tables" ,
 but for a source file.
 .TP
-.BI ignore-as-argument " \f1=\fP b"
+.BI ignore-path " \f1=\fP b"
 Same as in
 .BR "Header Tables" ,
 but for a source file.
