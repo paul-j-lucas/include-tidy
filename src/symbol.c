@@ -26,8 +26,8 @@
 // local
 #include "pjl_config.h"
 #include "symbol.h"
+#include "cfg.h"
 #include "clang_util.h"
-#include "config_file.h"
 #include "cxx.h"
 #include "fnv1a.h"
 #include "hash_table.h"

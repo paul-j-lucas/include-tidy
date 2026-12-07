@@ -1,6 +1,6 @@
 /*
 **      include-tidy -- #include tidier
-**      src/config_file.c
+**      src/cfg.c
 **
 **      Copyright (C) 2026  Paul J. Lucas
 **
@@ -26,7 +26,7 @@
 
 // local
 #include "pjl_config.h"
-#include "config_file.h"
+#include "cfg.h"
 #include "array.h"
 #include "bit_util.h"
 #include "cli_options.h"

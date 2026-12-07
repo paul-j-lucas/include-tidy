@@ -1,6 +1,6 @@
 /*
 **      include-tidy -- #include tidier
-**      src/config_file.h
+**      src/cfg.h
 **
 **      Copyright (C) 2026  Paul J. Lucas
 **
@@ -18,8 +18,8 @@
 **      along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef tidy_config_file_h
-#define tidy_config_file_h
+#ifndef tidy_cfg_h
+#define tidy_cfg_h
 
 /**
  * @file
@@ -139,5 +139,5 @@ bool cfg_symbol_is_ignored( char const *sym_name );
 
 /** @} */
 
-#endif /* tidy_config_file_h */
+#endif /* tidy_cfg_h */
 /* vim:set et sw=2 ts=2: */

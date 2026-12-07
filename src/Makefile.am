@@ -60,11 +60,11 @@ TIDY_CFLAGS =		$(CFLAGS) $(AM_CFLAGS) $(CPPFLAGS) $(AM_CPPFLAGS)
 
 include_tidy_SOURCES =	array.c array.h \
 			bit_util.c bit_util.h \
+			cfg.c cfg.h \
 			clang_util.c clang_util.h \
 			cli_options.c cli_options.h \
 			cli_util.c cli_util.h \
 			color.c color.h \
-			config_file.c config_file.h \
 			cxx.c cxx.h \
 			fnv1a.c fnv1a.h \
 			hash_table.c hash_table.h \

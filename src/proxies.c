@@ -26,7 +26,7 @@
 // local
 #include "pjl_config.h"
 #include "proxies.h"
-#include "config_file.h"
+#include "cfg.h"
 #include "include.h"
 #include "path_util.h"
 #include "source.h"
