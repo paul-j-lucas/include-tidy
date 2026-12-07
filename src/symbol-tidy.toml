@@ -45,6 +45,7 @@ ignore-symbols = [
   "OPT_CONFIG",
   "OPT_DEBUG",
   "OPT_DIRECTORY",
+  "OPT_DRY_RUN",
   "OPT_ERROR",
   "OPT_FILES",
   "OPT_HELP",
