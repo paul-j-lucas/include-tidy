@@ -323,21 +323,11 @@ static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
     if ( verbose_new_section( &svd->printed_symbols_header  ) )
       verbose_printf( "symbols:\n" );
     char const *const delims = include_get_delims( to_include );
-
-    char const *from_sym_name, *to_include_path;
-    if ( opt_test != TIDY_TEST_NONE ) {
-      from_sym_name = sym->name;
-      to_include_path = to_include->rel_path;
-    }
-    else {
-      // LCOV_EXCL_START: coverage is run when opt_test != TIDY_TEST_NONE.
-      from_sym_name = sym->key;
-      to_include_path = to_include->abs_path;
-      // LCOV_EXCL_STOP
-    }
+    char const *const to_include_path =
+      opt_test != TIDY_TEST_NONE ? to_include->rel_path : to_include->abs_path;
     verbose_printf(
       "  \"%s\" -> %c%s%c\n",
-      from_sym_name, delims[0], to_include_path, delims[1]
+      sym->name, delims[0], to_include_path, delims[1]
     );
   }
 
