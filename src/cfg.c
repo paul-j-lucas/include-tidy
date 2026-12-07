@@ -115,9 +115,9 @@ enum cfg_table_kind {
 enum source_attr {
   ATTR_NONE         = 0,                ///< No attribute.
   ATTR_IGNORE       = 1 << 0,           ///< Ignore this path.
-  ATTR_HEADER_ELIDE = 1 << 1,           ///< Elide even if needed.
+  ATTR_HEADER_ELIDE = 1 << 1,           ///< Elide header even if needed.
   ATTR_HEADER_FIRST = 1 << 2,           ///< Put this header first.
-  ATTR_HEADER_KEEP  = 1 << 3,           ///< Keep even if unneeded.
+  ATTR_HEADER_KEEP  = 1 << 3,           ///< Keep header even if unneeded.
 };
 
 /// @cond DOXYGEN_IGNORE
@@ -339,7 +339,7 @@ static void         print_invalid_value( cfg_parse_fn_args const*,
                                          toml_value const*, toml_type );
 static void         proxy_parse( cfg_parse_fn_args const* );
 static void         proxy_parse_string( cfg_parse_fn_args const* );
-static bool         source_attr_simultaneous( source_attr, source_attr );
+static bool         source_attr_simultaneous( source_attr, source_attr, bool );
 static char const*  source_attr_str( source_attr );
 static void         stats_print( verbose_stat_ctx* );
 static void         std_c_includes_parse( cfg_parse_fn_args const* );
@@ -1014,10 +1014,13 @@ static void cfg_source_attr( cfg_parse_fn_args const *cfg,
     return;
   }
 
+  char const *const ext = path_ext( rel_path );
+  bool const is_header = ext == NULL || ext[0] == 'h';
+
   if ( source->last_mod_layer_id == cfg->layer_id ) {
     // Conflicts matter only within the same layer.
 
-    if ( !source_attr_simultaneous( source->attr, attr ) ) {
+    if ( !source_attr_simultaneous( source->attr, attr, is_header ) ) {
       print_file_error(
         cfg->cfg_path, loc->line, loc->col,
         "\"%s\" for \"%s\" incompatible with previous \"%s\"\n",
@@ -1042,7 +1045,7 @@ static void cfg_source_attr( cfg_parse_fn_args const *cfg,
   // Across layers, the current (higher-priority) layer wins: keep the old
   // attributes only if they can coexist with the new one.
   //
-  if ( source_attr_simultaneous( source->attr, attr ) )
+  if ( source_attr_simultaneous( source->attr, attr, is_header ) )
     source->attr |= attr;
   else
     source->attr = attr;
@@ -1458,15 +1461,20 @@ static bool is_standard_include( char const *rel_path,
  *
  * @param i_sa The first source_attr.
  * @param j_sa The second source_attr.
+ * @param is_header If `true`, the file is a header.
  * @return Returns `true` only if \a i_sa and \a j_sa can be set
  * simultaneously.
  */
 NODISCARD
-static bool source_attr_simultaneous( source_attr i_sa, source_attr j_sa ) {
-  static unsigned const COMPAT_MASK = ATTR_HEADER_FIRST | ATTR_HEADER_KEEP;
-  return  i_sa == j_sa ||
-          i_sa == ATTR_NONE || j_sa == ATTR_NONE ||
-          ((i_sa | j_sa) & ~COMPAT_MASK) == 0;
+static bool source_attr_simultaneous( source_attr i_sa, source_attr j_sa,
+                                      bool is_header ) {
+  unsigned const both = i_sa | j_sa;
+  if ( is_01_bit( both ) )
+    return true;
+  if ( (both & ATTR_HEADER_ELIDE) != 0 )
+    return false;                       // elide is exclusive
+  // What remains is some combination of IGNORE, FIRST, and KEEP.
+  return (both & ATTR_IGNORE) == 0 || is_header;
 }
 
 /**
@@ -1477,19 +1485,30 @@ static bool source_attr_simultaneous( source_attr i_sa, source_attr j_sa ) {
  */
 NODISCARD
 static char const* source_attr_str( source_attr attr ) {
-  if ( attr == (ATTR_HEADER_FIRST | ATTR_HEADER_KEEP) )
-    return "first + keep";
-  switch ( attr ) {
+  switch ( STATIC_CAST( unsigned, attr ) ) {
     case ATTR_NONE:
       return "";
     case ATTR_IGNORE:
-      return "ignore";
+      return "+ignore";
     case ATTR_HEADER_ELIDE:
-      return "elide";
+      return "+elide";
     case ATTR_HEADER_FIRST:
-      return "first";
+      return "+first";
     case ATTR_HEADER_KEEP:
-      return "keep";
+      return "+keep";
+
+    case ATTR_HEADER_FIRST | ATTR_HEADER_KEEP:
+      return "+first +keep";
+
+    case ATTR_IGNORE | ATTR_HEADER_FIRST:
+      return "+ignore +first";
+    case ATTR_IGNORE | ATTR_HEADER_KEEP:
+      return "+ignore +keep";
+    case ATTR_IGNORE | ATTR_HEADER_FIRST | ATTR_HEADER_KEEP:
+      return "+ignore +first +keep";
+
+    default:
+      UNEXPECTED_INT_VALUE( attr );
   } // switch
 }
 
@@ -2102,26 +2121,18 @@ void cfg_include_set_attr( tidy_include *include ) {
   if ( entry == NULL )
     return;
   cfg_source const *const found_source = HT_DINT( entry );
-  if ( found_source->attr == (ATTR_HEADER_FIRST | ATTR_HEADER_KEEP) ) {
+
+  //
+  // Test bits rather than switch on the value since several can be set (ELIDE
+  // and KEEP never are).  ATTR_IGNORE is handled by cfg_path_is_ignored().
+  //
+  source_attr const attr = found_source->attr;
+  if ( (attr & ATTR_HEADER_FIRST) != 0 )
     include->sort_rank = TIDY_SORT_FIRST;
+  if ( (attr & ATTR_HEADER_ELIDE) != 0 )
+    include->handling = TIDY_HANDLE_ELIDE;
+  if ( (attr & ATTR_HEADER_KEEP) != 0 )
     include->handling = TIDY_HANDLE_KEEP;
-  }
-  else {
-    switch ( found_source->attr ) {
-      case ATTR_NONE:
-      case ATTR_IGNORE:
-        break;
-      case ATTR_HEADER_FIRST:
-        include->sort_rank = TIDY_SORT_FIRST;
-        break;
-      case ATTR_HEADER_ELIDE:
-        include->handling = TIDY_HANDLE_ELIDE;
-        break;
-      case ATTR_HEADER_KEEP:
-        include->handling = TIDY_HANDLE_KEEP;
-        break;
-    } // switch
-  }
 }
 
 void cfg_init( void ) {
