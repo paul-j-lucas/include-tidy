@@ -1,5 +1,14 @@
 2026-12-06  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * man/man1/include-tidy.1, cfg.c, include-tidy.toml: Added ignore-path.
+   * man/man1/include-tidy.1, cfg.c, bad-semantics-1.toml, ignore.toml,
+     config-bad-semantics-1.out: s/ignore/ignore-symbol/
+   * test/Makefile.am, dup-source.out, dup-source.test: Added duplicate source
+     test.
+   * symbol.c: For verbose symbols, always printing sym->name.
+   * test/Makefile.am, c-cxx-1.txt, c-cxx-2.txt, c-cxx-main.cpp, c-cxx.c,
+     c-cxx.cpp, c-cxx-1.out, c-cxx-2.out, c-cxx-1.test, c-cxx-2.test: Added
+     tests.
    * configure.ac: Upped version to 4.0.
    * man/man1/include-tidy.1: s/source-file/source file/
    * man/man1/include-tidy.1, cli_options.c, cli_options.h, include-tidy.c,
