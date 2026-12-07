@@ -30,6 +30,7 @@
 #include "array.h"
 #include "bit_util.h"
 #include "cli_options.h"
+#include "cli_util.h"
 #include "fnv1a.h"
 #include "hash_table.h"
 #include "include-tidy.h"

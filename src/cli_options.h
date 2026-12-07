@@ -35,7 +35,6 @@
 
 // standard
 #include <getopt.h>
-#include <stdbool.h>
 #include <stddef.h>
 
 // in ascending option character ASCII order; sort using: sort -k3b,3f -k3b,3r
@@ -118,26 +117,6 @@ struct option const* cli_option_next( struct option const *option );
  * @note This function must be called exactly once.
  */
 void cli_options_init( int argc, char const *argv[], array_t *rv_sources );
-
-/**
- * Gets whether the option has been set.
- *
- * @param short_opt The short option character.
- * @return Returns `true` only if the option has been set.
- *
- * @sa option_mark_set()
- */
-NODISCARD
-bool option_is_set( int short_opt );
-
-/**
- * Marks an option as having been set.
- *
- * @param short_opt The short option character.  It must be alphanumeric.
- *
- * @sa option_is_set()
- */
-void option_mark_set( int short_opt );
 
 ///////////////////////////////////////////////////////////////////////////////
 
