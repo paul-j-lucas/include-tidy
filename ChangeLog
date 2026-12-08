@@ -1,5 +1,17 @@
+2026-12-08  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * config-handling-error.out: Expected test result update.
+   * clang_util.c, include.c, symbol.c, typedef.c: Hash function clean-up.
+   * toml_lite.c: Added STATIC_CAST.
+
+2026-12-07  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * cfg.c, cli_options.h: Removed redundant declarations.
+   * symbol-tidy.toml: Added OPT_DRY_RUN.
+
 2026-12-06  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * cfg.c: Can now combine ignore with first and/or keep.
    * man/man1/include-tidy.1, cfg.c, include-tidy.toml: Added ignore-path.
    * man/man1/include-tidy.1, cfg.c, bad-semantics-1.toml, ignore.toml,
      config-bad-semantics-1.out: s/ignore/ignore-symbol/
