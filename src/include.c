@@ -449,8 +449,8 @@ static tidy_include* include_get_proxy_impl( tidy_include *include ) {
  * @return Returns said hash.
  */
 NODISCARD
-static fnv1a_t include_hash( tidy_include const *include ) {
-  return tidy_FileUniqueID_hash( &include->fuid );
+static ht_hash_val_t include_hash( tidy_include const *include ) {
+  return STATIC_CAST( ht_hash_val_t, tidy_FileUniqueID_hash( &include->fuid ) );
 }
 
 /**

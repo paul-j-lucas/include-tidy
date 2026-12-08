@@ -1304,7 +1304,7 @@ int symbol_cmp_by_key( tidy_symbol const *i_sym, tidy_symbol const *j_sym ) {
 }
 
 ht_hash_val_t symbol_hash( tidy_symbol const *sym ) {
-  return fnv1a_str( sym->key );
+  return STATIC_CAST( ht_hash_val_t, fnv1a_str( sym->key ) );
 }
 
 void symbols_init( tidy_source const *source ) {

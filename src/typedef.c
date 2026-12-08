@@ -147,8 +147,8 @@ static int tidy_typedef_cmp( tidy_typedef const *i_tdef,
  * @return Returns said hash.
  */
 NODISCARD
-static fnv1a_t tidy_typedef_hash( tidy_typedef const *tdef ) {
-  return clang_hashCursor( tdef->type_csr );
+static ht_hash_val_t tidy_typedef_hash( tidy_typedef const *tdef ) {
+  return STATIC_CAST( ht_hash_val_t, clang_hashCursor( tdef->type_csr ) );
 }
 
 ////////// extern functions ///////////////////////////////////////////////////

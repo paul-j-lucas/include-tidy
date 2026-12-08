@@ -937,7 +937,7 @@ CXString tidy_File_getRealPathName( CXFile file ) {
 fnv1a_t tidy_FileUniqueID_hash( CXFileUniqueID const *fuid ) {
   fnv1a_t hash = FNV1A_INIT;
   for ( unsigned i = 0; i < ARRAY_SIZE( ((CXFileUniqueID*)0)->data ); ++i )
-    hash = FNV1A_PRIME * (hash ^ fuid->data[i]);
+    hash = fnv1a64_mem( hash, &fuid->data[i], sizeof fuid->data[i] );
   return hash;
 }
 
