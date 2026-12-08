@@ -847,7 +847,7 @@ static int toml_key_value_cmp( toml_key_value *i_kv, toml_key_value *j_kv ) {
  */
 NODISCARD
 static ht_hash_val_t toml_key_value_hash( toml_key_value const *kv ) {
-  return fnv1a_str( kv->key.name );
+  return STATIC_CAST( ht_hash_val_t, fnv1a_str( kv->key.name ) );
 }
 
 /**
@@ -1313,10 +1313,10 @@ toml_value const* toml_table_find( toml_table const *table, char const *key ) {
   assert( key != NULL );
 
   toml_key_value const kv = { .key = { .name = key } };
-  ht_entry_t const *const found_ht = ht_table_find( &table->keys_values, &kv );
-  if ( found_ht == NULL )
+  ht_entry_t const *const entry = ht_table_find( &table->keys_values, &kv );
+  if ( entry == NULL )
     return NULL;
-  toml_key_value const *const found_kv = HT_DINT( found_ht );
+  toml_key_value const *const found_kv = HT_DINT( entry );
   return &found_kv->value;
 }
 
