@@ -171,7 +171,7 @@ tidy options:
   --config=ARG          (-c) Configuration file path.
   --debug               (-D) Print include-tidy debug output.
   --directory=ARG       (-d) Change directory before tidying.
-  --dry-run=ARG         (-n) Suppress parsing source files.
+  --dry-run             (-n) Suppress parsing source files.
   --error=ARG           (-e) When to exit with a non-zero status.
   --files=ARG           (-f) Read file paths from path or '-' for stdin.
   --line-length=ARG     (-l) Line length; default=80.
@@ -262,7 +262,7 @@ tidy options:
   --config=ARG          (-c) Configuration file path.
   --debug               (-D) Print include-tidy debug output.
   --directory=ARG       (-d) Change directory before tidying.
-  --dry-run=ARG         (-n) Suppress parsing source files.
+  --dry-run             (-n) Suppress parsing source files.
   --error=ARG           (-e) When to exit with a non-zero status.
   --files=ARG           (-f) Read file paths from path or '-' for stdin.
   --line-length=ARG     (-l) Line length; default=80.
