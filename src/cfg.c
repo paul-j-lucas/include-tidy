@@ -364,16 +364,16 @@ static inline bool cfg_source_is_empty( cfg_source const *source ) {
 }
 
 /**
- * Gets whether \a path has an extension and its first character is \a c.
+ * Gets whether \a path has an extension and its first character is _not_ \a c.
  *
  * @param path The path to check.
  * @param c The character to check for.
  * @return Returns `true` only if \a path has an extension and its first
- * character is \a c.
+ * character is _not_ \a c.
  */
-static inline bool path_ext0_is( char const *path, char c ) {
+static inline bool path_ext0_is_not( char const *path, char c ) {
   char const *const ext = path_ext( path );
-  return ext != NULL && ext[0] == c;
+  return ext != NULL && ext[0] != c;
 }
 
 ////////// local constants ////////////////////////////////////////////////////
@@ -1679,7 +1679,7 @@ static void all_includes_parse( cfg_parse_fn_args const *cfg ) {
 static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
 
-  if ( path_ext0_is( cfg->table->key.name, 'c' ) ) {
+  if ( path_ext0_is_not( cfg->table->key.name, 'c' ) ) {
     print_file_error(
       cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
       "\"%s\": only non-header files may have an associated header\n",
@@ -2020,7 +2020,7 @@ static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
 
-  if ( path_ext0_is( cfg->table->key.name, 'h' ) ) {
+  if ( path_ext0_is_not( cfg->table->key.name, 'h' ) ) {
     print_file_error(
       cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
       "\"%s\": only header files may be a proxy\n",
@@ -2032,7 +2032,7 @@ static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
 
   // The proxied path must be a header, too.  This is what prevents a
   // non-header (that may have an associated header) from having a proxy.
-  if ( path_ext0_is( cfg->value->s, 'h' ) ) {
+  if ( path_ext0_is_not( cfg->value->s, 'h' ) ) {
     print_file_error(
       cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
       "\"%s\": only header files may be proxied\n", cfg->value->s
