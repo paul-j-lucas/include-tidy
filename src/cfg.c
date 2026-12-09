@@ -363,6 +363,19 @@ static inline bool cfg_source_is_empty( cfg_source const *source ) {
           source->assoc_rel_path == NULL && source->proxy_rel_path == NULL;
 }
 
+/**
+ * Gets whether \a path has an extension and its first character is \a c.
+ *
+ * @param path The path to check.
+ * @param c The character to check for.
+ * @return Returns `true` only if \a path has an extension and its first
+ * character is \a c.
+ */
+static inline bool path_ext0_is( char const *path, char c ) {
+  char const *const ext = path_ext( path );
+  return ext != NULL && ext[0] == c;
+}
+
 ////////// local constants ////////////////////////////////////////////////////
 
 /**
@@ -980,10 +993,12 @@ static bool cfg_read_files( void ) {
  * @param loc The location of \a rel_path.
  * @param attr The attribute to add or remove.
  * @param add If `true`, add \a attr; if `false`, remove it.
+ * @param as_header If `true`, treat \a rel_path as a header even if it doesn't
+ * have an extension of `.h*`.
  */
 static void cfg_source_attr( cfg_parse_fn_args const *cfg,
                              char const *rel_path, toml_loc const *loc,
-                             source_attr attr, bool add ) {
+                             source_attr attr, bool add, bool as_header ) {
   assert( cfg != NULL );
   assert( rel_path != NULL );
   assert( loc != NULL );
@@ -1015,8 +1030,14 @@ static void cfg_source_attr( cfg_parse_fn_args const *cfg,
     return;
   }
 
-  char const *const ext = path_ext( rel_path );
-  bool const is_header = ext == NULL || ext[0] == 'h';
+  bool is_header;
+  if ( as_header ) {
+    is_header = true;
+  }
+  else {
+    char const *const ext = path_ext( rel_path );
+    is_header = ext == NULL || ext[0] == 'h';
+  }
 
   if ( source->last_mod_layer_id == cfg->layer_id ) {
     // Conflicts matter only within the same layer.
@@ -1658,8 +1679,7 @@ static void all_includes_parse( cfg_parse_fn_args const *cfg ) {
 static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
 
-  char const *const ext = path_ext( cfg->table->key.name );
-  if ( ext != NULL && ext[0] != 'c' ) {
+  if ( path_ext0_is( cfg->table->key.name, 'c' ) ) {
     print_file_error(
       cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
       "\"%s\": only non-header files may have an associated header\n",
@@ -1780,7 +1800,8 @@ static void elide_include_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
   cfg_source_attr(
-    cfg, cfg->value->s, &cfg->value->loc, ATTR_HEADER_ELIDE, /*add=*/true
+    cfg, cfg->value->s, &cfg->value->loc, ATTR_HEADER_ELIDE, /*add=*/true,
+    /*as_header=*/true
   );
 }
 
@@ -1811,7 +1832,8 @@ static void first_parse( cfg_parse_fn_args const *cfg ) {
   bool first;
   if ( toml_bool_parse( cfg, &first ) ) {
     cfg_source_attr(
-      cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_HEADER_FIRST, first
+      cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_HEADER_FIRST, first,
+      /*as_header=*/true
     );
   }
 }
@@ -1826,7 +1848,8 @@ static void ignore_path_parse( cfg_parse_fn_args const *cfg ) {
   if ( !toml_bool_parse( cfg, &ignore ) )
     return;
   cfg_source_attr(
-    cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_IGNORE, ignore
+    cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_IGNORE, ignore,
+    /*as_header=*/false
   );
 }
 
@@ -1851,7 +1874,10 @@ static void ignore_paths_parse( cfg_parse_fn_args const *cfg ) {
 static void ignore_paths_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
-  cfg_source_attr( cfg, cfg->value->s, &cfg->value->loc, ATTR_IGNORE, true );
+  cfg_source_attr(
+    cfg, cfg->value->s, &cfg->value->loc, ATTR_IGNORE, /*add=*/true,
+    /*as_header=*/false
+  );
 }
 
 /**
@@ -1941,7 +1967,8 @@ static void keep_includes_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
   cfg_source_attr(
-    cfg, cfg->value->s, &cfg->value->loc, ATTR_HEADER_KEEP, /*add=*/true
+    cfg, cfg->value->s, &cfg->value->loc, ATTR_HEADER_KEEP, /*add=*/true,
+    /*as_header=*/true
   );
 }
 
@@ -1954,7 +1981,8 @@ static void keep_parse( cfg_parse_fn_args const *cfg ) {
   bool keep;
   if ( toml_bool_parse( cfg, &keep ) ) {
     cfg_source_attr(
-      cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_HEADER_KEEP, keep
+      cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_HEADER_KEEP, keep,
+      /*as_header=*/true
     );
   }
 }
@@ -1992,8 +2020,7 @@ static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
 
-  char const *const ext = path_ext( cfg->table->key.name );
-  if ( ext != NULL && ext[0] != 'h' ) {
+  if ( path_ext0_is( cfg->table->key.name, 'h' ) ) {
     print_file_error(
       cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
       "\"%s\": only header files may be a proxy\n",
@@ -2005,8 +2032,7 @@ static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
 
   // The proxied path must be a header, too.  This is what prevents a
   // non-header (that may have an associated header) from having a proxy.
-  char const *const proxy_ext = path_ext( cfg->value->s );
-  if ( proxy_ext != NULL && proxy_ext[0] != 'h' ) {
+  if ( path_ext0_is( cfg->value->s, 'h' ) ) {
     print_file_error(
       cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
       "\"%s\": only header files may be proxied\n", cfg->value->s
