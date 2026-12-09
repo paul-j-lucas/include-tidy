@@ -114,6 +114,7 @@ TESTS+=	tests/c-cxx-1.test \
 	tests/ipaths.test \
 	tests/merge_ref_count.test \
 	tests/no-config.test \
+	tests/subdir.test \
 	tests/symlink.test \
 	tests/xdg_config_home.test \
 	tests/xdg_config_dirs-1.test \
