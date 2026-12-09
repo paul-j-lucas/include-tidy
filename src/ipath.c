@@ -80,7 +80,12 @@ static void ipath_add_impl( char const *path, bool first ) {
   if ( stat( path_buf, &st ) != 0 || !S_ISDIR( st.st_mode ) )
     return;
 
-  for ( size_t i = 0; i < ipaths.len; ++i ) {
+  //
+  // See if the path is a duplicate, but start looking at element 1 since 0 is
+  // special in that it always holds the directory of the current source path
+  // being tidied that's needed if it's in a subdirectory.
+  //
+  for ( size_t i = 1; i < ipaths.len; ++i ) {
     tidy_ipath const *const ipath = array_at_nc( &ipaths, i );
     if ( strcmp( path_buf, ipath->abs_path ) == 0 )
       return;
