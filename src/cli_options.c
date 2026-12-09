@@ -108,7 +108,7 @@ static struct option const OPTIONS[] = {
   { "config",           required_argument,  NULL, COPT(CONFIG)            },
   { "debug",            no_argument,        NULL, COPT(DEBUG)             },
   { "directory",        required_argument,  NULL, COPT(DIRECTORY)         },
-  { "dry-run",          required_argument,  NULL, COPT(DRY_RUN)           },
+  { "dry-run",          no_argument,        NULL, COPT(DRY_RUN)           },
   { "error",            required_argument,  NULL, COPT(ERROR)             },
   { "files",            required_argument,  NULL, COPT(FILES)             },
   { "help",             no_argument,        NULL, COPT(HELP)              },
