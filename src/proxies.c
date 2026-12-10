@@ -58,24 +58,23 @@
  *
  * @param c_name The C header name.
  * @param rv_path_buf A path buffer to receive the C++ header name, if any.
- * @return Returns \a rv_path_buf containing the corresponding C++ header name
- * of \a c_name only if \a c_name has a filename extension of `.h`; otherwise
- * returns NULL.
+ * @return Returns `true` only if only if \a c_name has a filename extension of
+ * `.h`.
  */
-PJL_DISCARD
-static char const* get_cxx_header( char const *c_name, strbuf_t *rv_path_buf ) {
+NODISCARD
+static bool get_cxx_header( char const *c_name, strbuf_t *rv_path_buf ) {
   assert( c_name != NULL );
 
   char const *const c_ext = path_ext( c_name );
   if ( c_ext == NULL || strcmp( c_ext, "h" ) != 0 )
-    return NULL;
+    return false;
 
   char const *const dot = c_ext - 1;
   size_t const base_len = STATIC_CAST( size_t, dot - c_name );
 
   strbuf_putc( rv_path_buf, 'c' );
   strbuf_putsn( rv_path_buf, c_name, base_len );
-  return rv_path_buf->str;
+  return true;
 }
 
 /**
@@ -151,7 +150,7 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
     goto skip;
 
   strbuf_t cxx_path_buf = STRBUF_INIT();
-  if ( get_cxx_header( included->rel_path, &cxx_path_buf ) != NULL ) {
+  if ( get_cxx_header( included->rel_path, &cxx_path_buf ) ) {
     if ( strcmp( includer->rel_path, cxx_path_buf.str ) == 0 ) {
       //
       // This handles a case like:
