@@ -103,15 +103,15 @@ typedef struct  statistics                statistics;
  * Additional data passed to includes_init_visitor().
  */
 struct includes_init_data {
-  CXTranslationUnit tu;                       ///< Translation unit.
-  bool              printed_includes_header;  ///< Printed "includes:" header?
+  tidy_source const  *source;                   ///< Source file being tidied.
+  bool                printed_includes_header;  ///< Printed "includes:" header?
 };
 
 /**
  * Additional arguments for maybe_print_include().
  */
 struct maybe_print_include_args {
-  tidy_source const  *source;
+  tidy_source const  *source;               ///< Source file being tidied.
   bool                print_blank_line;     ///< Print a blank line?
   bool                printed_any_includes; ///< Print any includes?
   bool                printed_source_file;  ///< Printed source file name?
@@ -595,7 +595,7 @@ static enum CXChildVisitResult includes_init_visitor( CXCursor cursor,
 
   tidy_include *included;
   bool const inserted = include_insert(
-    iid->tu, included_file, is_direct ? NULL : includer_file, &included
+    iid->source->tu, included_file, is_direct ? NULL : includer_file, &included
   );
   if ( !inserted ) {
     if ( is_direct ) {
@@ -1390,7 +1390,7 @@ void source_includes( tidy_source const *source ) {
   );
 
   CXCursor cursor = clang_getTranslationUnitCursor( source->tu );
-  includes_init_data iid = { .tu = source->tu };
+  includes_init_data iid = { .source = source };
   clang_visitChildren( cursor, &includes_init_visitor, &iid );
 
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
