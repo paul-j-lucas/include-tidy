@@ -1,5 +1,13 @@
+2026-12-10  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * cfg.c: Now properly handle source attribute scoping to files.
+
 2026-12-09  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * include.c, typedef.c: #include fixes.
+   * cfg.c, cfg.h, include.c, include.h, proxies.c, symbol.c: Several functions
+     now take tidy_source* rather than CXTranslationUnit.
+   * include.c: s/tu/source/
    * cfg.c: s/path_ext0_is/path_ext0_is_not/
    * cfg.c: Added as_header param to cfg_source_attr().
    * include.c, test/Makefile.am, subdir/api.c, subdir/api.h, subdir.out,
