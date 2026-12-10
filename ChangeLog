@@ -1,5 +1,9 @@
 2026-12-10  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * proxies.c: Added vector.h -> vector proxy heuristic.
+   * lang.c, lang.h: Added is_header member.
+   * path_util.c, path_util.h: path_exi() no longer considers .x to have an
+     extension.
    * cli_options.c, include.c, lang.c, lang.h: Broke out tidy_ext.
    * proxies.c: get_cxx_header() now returns bool.
    * cfg.c: Now properly handle source attribute scoping to files.
