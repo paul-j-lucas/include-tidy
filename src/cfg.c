@@ -132,7 +132,7 @@ enum source_attr {
 typedef struct  cfg_key           cfg_key;
 typedef enum    cfg_opts          cfg_opts;
 typedef struct  cfg_parse_fn_args cfg_parse_fn_args;
-typedef struct  cfg_scope         cfg_scope;
+typedef struct  cfg_path_attr     cfg_path_attr;
 typedef struct  cfg_source        cfg_source;
 typedef struct  cfg_symbol        cfg_symbol;
 typedef enum    cfg_table_kind    cfg_table_kind;
@@ -171,11 +171,11 @@ struct cfg_parse_fn_args {
 };
 
 /**
- * A scope in which an attribute applies to a \ref cfg_source.
+ * A relative path (a "scope") for which an attributes applies.
  *
- * @sa cfg_source::scope_rel_path_set
+ * @sa cfg_source::rel_path_attr_set
  */
-struct cfg_scope {
+struct cfg_path_attr {
   /**
    * The relative path of the file being tidied for which \ref attr applies.
    *
@@ -278,7 +278,7 @@ struct cfg_source {
    *
    *      {
    *        rel_path: "c_type.h",
-   *        scope_rel_path_set: {
+   *        rel_path_attr_set: {
    *          rel_path: "cdecl_parser.h",
    *          attr: ATTR_HEADER_KEEP
    *        },
@@ -287,9 +287,9 @@ struct cfg_source {
    *
    * @endparblock
    *
-   * @note Elements are of type cfg_scope.
+   * @note Elements are of type cfg_path_attr.
    */
-  hash_table_t  scope_rel_path_set;
+  hash_table_t  rel_path_attr_set;
 
   source_attr   attr;                   ///< Attributes, if any.
   unsigned      last_mod_layer_id;      ///< Layer that modified \ref attr.
@@ -1105,6 +1105,16 @@ static void cfg_parse( char const *cfg_path, FILE *cfg_file,
 }
 
 /**
+ * Cleans-up a cfg_path_attr.
+ *
+ * @param pa The cfg_path_attr to clean-up.  If NULL, does nothing.
+ */
+static void cfg_path_attr_cleanup( cfg_path_attr *pa ) {
+  if ( pa != NULL )
+    FREE( pa->rel_path );
+}
+
+/**
  * Reads configuration files, if any.
  *
  * @return Returns whether any configuration file has been read.
@@ -1145,16 +1155,6 @@ static bool cfg_read_files( void ) {
 }
 
 /**
- * Cleans-up a cfg_scope.
- *
- * @param scope The cfg_scope to clean-up.  If NULL, does nothing.
- */
-static void cfg_scope_cleanup( cfg_scope *scope ) {
-  if ( scope != NULL )
-    FREE( scope->rel_path );
-}
-
-/**
  * Cleans-up a cfg_source.
  *
  * @param csrc The cfg_source to clean-up.
@@ -1165,8 +1165,8 @@ static void cfg_source_cleanup( cfg_source *csrc ) {
     FREE( csrc->assoc_rel_path );
     FREE( csrc->proxy_rel_path );
     ht_table_cleanup(
-      &csrc->scope_rel_path_set,
-      POINTER_CAST( ht_free_fn_t, &cfg_scope_cleanup )
+      &csrc->rel_path_attr_set,
+      POINTER_CAST( ht_free_fn_t, &cfg_path_attr_cleanup )
     );
   }
 }
@@ -1204,27 +1204,27 @@ static void cfg_source_dump( cfg_source const *csrc ) {
   if ( csrc->proxy_rel_path != NULL )
     printf( " proxy = \"%s\"", csrc->proxy_rel_path );
 
-  if ( csrc->scope_rel_path_set.size > 0 ) {
-    array_t scope_rel_path_array = ARRAY_INIT( sizeof( cfg_scope ) );
-    array_reserve( &scope_rel_path_array, csrc->scope_rel_path_set.size );
+  if ( csrc->rel_path_attr_set.size > 0 ) {
+    array_t rel_path_attr_array = ARRAY_INIT( sizeof( cfg_path_attr ) );
+    array_reserve( &rel_path_attr_array, csrc->rel_path_attr_set.size );
 
     ht_iterator_t it;
-    ht_iterator_init( &it, &csrc->scope_rel_path_set );
-    for ( cfg_scope const *scope; (scope = ht_iterator_next( &it )) != NULL; )
-      *(cfg_scope*)array_push_back( &scope_rel_path_array ) = *scope;
+    ht_iterator_init( &it, &csrc->rel_path_attr_set );
+    for ( cfg_path_attr const *pa; (pa = ht_iterator_next( &it )) != NULL; )
+      *(cfg_path_attr*)array_push_back( &rel_path_attr_array ) = *pa;
 
     array_qsort(
-      &scope_rel_path_array, POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp )
+      &rel_path_attr_array, POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp )
     );
 
-    for ( size_t i = 0; i < scope_rel_path_array.len; ++i ) {
-      cfg_scope const *const scope = array_at_nc( &scope_rel_path_array, i );
+    for ( size_t i = 0; i < rel_path_attr_array.len; ++i ) {
+      cfg_path_attr const *const pa = array_at_nc( &rel_path_attr_array, i );
       printf(
-        " scope \"%s\" = %s", scope->rel_path, source_attr_str( scope->attr )
+        " path-attr \"%s\" = %s", pa->rel_path, source_attr_str( pa->attr )
       );
     } // for
 
-    array_cleanup( &scope_rel_path_array, /*free_fn=*/NULL );
+    array_cleanup( &rel_path_attr_array, /*free_fn=*/NULL );
   }
 
   putchar( '\n' );
@@ -1257,8 +1257,8 @@ static cfg_source* cfg_source_find_or_add( cfg_parse_fn_args const *cfg,
   if ( hti.inserted ) {
     csrc->rel_path = strdup_or_exit( csrc->rel_path );
     ht_table_init(
-      &csrc->scope_rel_path_set, HT_DINT, 2.0, 4,
-      // See comment for cfg_scope::rel_path.
+      &csrc->rel_path_attr_set, HT_DINT, 2.0, 4,
+      // See comment for cfg_path_attr::rel_path.
       POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp ),
       POINTER_CAST( ht_hash_fn_t, &fnv1a_str_ptr )
     );
@@ -1278,7 +1278,7 @@ NODISCARD
 static bool cfg_source_is_empty( cfg_source const *csrc ) {
   return  csrc->attr == ATTR_NONE &&
           csrc->assoc_rel_path == NULL && csrc->proxy_rel_path == NULL &&
-          csrc->scope_rel_path_set.size == 0;
+          csrc->rel_path_attr_set.size == 0;
 }
 
 /**
@@ -1305,24 +1305,24 @@ static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
   cfg_source *const csrc =
     cfg_source_find_or_add( cfg, rel_path, /*pinserted=*/NULL );
 
-  cfg_scope new_scope = {
+  cfg_path_attr new_pa = {
     .rel_path = path_no_dot_slash( scope_rel_path ),
     .attr = attr,
     .last_mod_layer_id = cfg->layer_id
   };
   ht_insert_rv_t const hti =
-    ht_table_insert( &csrc->scope_rel_path_set, &new_scope, sizeof new_scope );
-  cfg_scope *const scope = HT_DINT( hti.entry );
+    ht_table_insert( &csrc->rel_path_attr_set, &new_pa, sizeof new_pa );
+  cfg_path_attr *const pa = HT_DINT( hti.entry );
 
   if ( hti.inserted ) {
-    scope->rel_path = strdup_or_exit( scope->rel_path );
-    return;
+    pa->rel_path = strdup_or_exit( pa->rel_path );
   }
-
-  source_attr_merge(
-    cfg, rel_path, rel_path_loc, &scope->attr, &scope->last_mod_layer_id, attr,
-    /*is_header=*/true
-  );
+  else {
+    source_attr_merge(
+      cfg, rel_path, rel_path_loc, &pa->attr, &pa->last_mod_layer_id, attr,
+      /*is_header=*/true
+    );
+  }
 }
 
 /**
@@ -2469,13 +2469,13 @@ void cfg_include_set_attr( tidy_include *include ) {
   // If the file being tidied has a scope for this include, its attribute
   // applies too (replacing the global one only if they can't coexist).
   //
-  if ( found_source->scope_rel_path_set.size > 0 ) {
-    cfg_scope const find_scope = { .rel_path = include->source->path };
-    entry = ht_table_find( &found_source->scope_rel_path_set, &find_scope );
+  if ( found_source->rel_path_attr_set.size > 0 ) {
+    cfg_path_attr const find_pa = { .rel_path = include->source->path };
+    entry = ht_table_find( &found_source->rel_path_attr_set, &find_pa );
     if ( entry != NULL ) {
-      cfg_scope const *const scope = HT_DINT( entry );
-      attr = source_attr_simultaneous( attr, scope->attr, /*is_header=*/true ) ?
-        (attr | scope->attr) : scope->attr;
+      cfg_path_attr const *const pa = HT_DINT( entry );
+      attr = source_attr_simultaneous( attr, pa->attr, /*is_header=*/true ) ?
+        (attr | pa->attr) : pa->attr;
     }
   }
 
