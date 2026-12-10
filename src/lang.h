@@ -23,7 +23,8 @@
 
 /**
  * @file
- * Declares functions parsing strings into languages.
+ * Declares data structres and functions for source filename extensions and
+ * languages.
  */
 
 // local
@@ -36,22 +37,36 @@
 #include <stdbool.h>
 
 /**
- * @defgroup tidy-lang-group Languages
- * Functions parsing strings into languages.
+ * @defgroup tidy-ext-lang-group Extensions & Languages
+ * Data structres and functions for source filename extensions and languages.
  * @{
  */
+
+////////// typedefs ///////////////////////////////////////////////////////////
+
+typedef struct tidy_ext tidy_ext;
+
+////////// structs ////////////////////////////////////////////////////////////
+
+/**
+ * Information about source file extensions.
+ */
+struct tidy_ext {
+  char const           *ext;            ///< Extension (without the `'.'`).
+  enum CXLanguageKind   lang;           ///< Language for \ref ext.
+};
 
 ////////// extern functions ///////////////////////////////////////////////////
 
 /**
- * Gets the language corresponding to \a ext.
+ * Attempts to find \a ext.
  *
  * @param ext A case-insensitive source filename extension (without the dot).
- * @return Returns the language corresponding to \a ext if found or
- * `CXLanguage_Invalid` if not.
+ * @return Returns the tidy_ext corresponding to \a ext if found or NULL if
+ * not.
  */
 NODISCARD
-enum CXLanguageKind lang_parse_ext( char const *ext );
+tidy_ext const* ext_find( char const *ext );
 
 /**
  * Gets the language corresponding to \a name.

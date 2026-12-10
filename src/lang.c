@@ -43,33 +43,30 @@
 /// @endcond
 
 /**
- * @addtogroup tidy-lang-group
+ * @addtogroup tidy-ext-lang-group
  * @{
  */
 
 ////////// typedefs ///////////////////////////////////////////////////////////
 
-typedef struct lang_map lang_map;
+typedef struct name_map name_map;
 
 ////////// structs ////////////////////////////////////////////////////////////
 
 /**
- * A source file extension or name and the language either corresponds to.
+ * Mapping from a language name to its corresponding `CXLanguageKind`.
  */
-struct lang_map {
-  union {
-    char const         *ext;            ///< Extension (without the `'.'`).
-    char const         *name;           ///< Name: `"c"`, `"c++"`, or `"none"`.
-  };
-  enum CXLanguageKind   lang;           ///< Language for \ref ext.
+struct name_map {
+  char const           *name;           ///< Name: `"c"`, `"c++"`, or `"none"`.
+  enum CXLanguageKind   lang;           ///< Language for \ref name.
 };
 
 ////////// local constants ////////////////////////////////////////////////////
 
 /**
- * Map of all common C/C++ filename extensions.
+ * Map of all common C/C++ source file extensions.
  */
-static lang_map const EXT_MAP[] = {
+static tidy_ext const EXT_MAP[] = {
   { .ext = "c",   CXLanguage_C         },
   { .ext = "c++", CXLanguage_CPlusPlus },
   { .ext = "cc",  CXLanguage_CPlusPlus },
@@ -88,7 +85,7 @@ static lang_map const EXT_MAP[] = {
 /**
  * Map of language names.
  */
-static lang_map const NAME_MAP[] = {
+static name_map const NAME_MAP[] = {
   { .name = "c",    CXLanguage_C          },
   { .name = "c++",  CXLanguage_CPlusPlus  },
   { .name = "none", CXLanguage_Invalid    }
@@ -96,21 +93,21 @@ static lang_map const NAME_MAP[] = {
 
 ////////// extern functions ///////////////////////////////////////////////////
 
-enum CXLanguageKind lang_parse_ext( char const *ext ) {
+tidy_ext const* ext_find( char const *ext ) {
   assert( ext != NULL );
 
-  FOREACH_ARRAY_ELEMENT( lang_map, map, EXT_MAP ) {
-    if ( strcasecmp( ext, map->ext ) == 0 )
-      return map->lang;
+  FOREACH_ARRAY_ELEMENT( tidy_ext, text, EXT_MAP ) {
+    if ( strcasecmp( ext, text->ext ) == 0 )
+      return text;
   } // for
 
-  return CXLanguage_Invalid;
+  return NULL;
 }
 
 bool lang_parse_name( char const *name, enum CXLanguageKind *rv_lang ) {
   assert( name != NULL );
 
-  FOREACH_ARRAY_ELEMENT( lang_map, map, NAME_MAP ) {
+  FOREACH_ARRAY_ELEMENT( name_map, map, NAME_MAP ) {
     if ( strcmp( name, map->name ) == 0 ) {
       if ( rv_lang != NULL )
         *rv_lang = map->lang;

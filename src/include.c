@@ -988,8 +988,8 @@ static char* path_no_ext_if( char const *path, char if_ext_0 ) {
   char const *const ext = path_ext( path );
   if ( ext == NULL || tolower( ext[0] ) != if_ext_0 )
     return NULL;
-  enum CXLanguageKind const lang = lang_parse_ext( ext );
-  return lang != CXLanguage_Invalid ? path_no_ext( path ) : NULL;
+  tidy_ext const *const text = ext_find( ext );
+  return text != NULL ? path_no_ext( path ) : NULL;
 }
 
 /**
