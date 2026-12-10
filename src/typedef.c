@@ -27,7 +27,6 @@
 #include "pjl_config.h"
 #include "typedef.h"
 #include "clang_util.h"
-#include "fnv1a.h"
 #include "hash_table.h"
 #include "include-tidy.h"
 #include "options.h"
