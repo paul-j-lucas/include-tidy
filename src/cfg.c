@@ -38,6 +38,7 @@
 #include "options.h"
 #include "path_util.h"
 #include "print.h"
+#include "source.h"
 #include "str_util.h"
 #include "strbuf.h"
 #include "toml_lite.h"
@@ -84,7 +85,7 @@
 /**
  * The name of the **include-tidy** table.
  */
-#define TABLE_INCLUDE_TIDY_NAME   "include-tidy"
+#define TABLE_TIDY_NAME           "include-tidy"
 
 ////////// enums //////////////////////////////////////////////////////////////
 
@@ -100,11 +101,11 @@ enum cfg_opts {
  * Table kind.
  */
 enum cfg_table_kind {
-  TABLE_NONE          = 0,              ///< No table.
-  TABLE_INCLUDE_TIDY  = 1 << 0,         ///< The `include-tidy` table.
-  TABLE_HEADER        = 1 << 1,         ///< Header table.
-  TABLE_SOURCE        = 1 << 2,         ///< Source table.
-  TABLE_SYMBOL        = 1 << 3          ///< Symbol table.
+  TABLE_NONE    = 0,                    ///< No table.
+  TABLE_TIDY    = 1 << 0,               ///< The `include-tidy` table.
+  TABLE_HEADER  = 1 << 1,               ///< Header table.
+  TABLE_SOURCE  = 1 << 2,               ///< Source table.
+  TABLE_SYMBOL  = 1 << 3                ///< Symbol table.
 };
 
 /**
@@ -122,14 +123,16 @@ enum source_attr {
 };
 
 /// @cond DOXYGEN_IGNORE
-#define TABLE_HEADER_OR_SOURCE    (TABLE_HEADER | TABLE_SOURCE)
+#define TABLE_HEADER_OR_SOURCE      (TABLE_HEADER | TABLE_SOURCE)
+#define TABLE_TIDY_HEADER_OR_SOURCE (TABLE_TIDY | TABLE_HEADER_OR_SOURCE)
 /// @endcond
 
 ////////// typedefs ///////////////////////////////////////////////////////////
 
-typedef enum    cfg_opts          cfg_opts;
 typedef struct  cfg_key           cfg_key;
+typedef enum    cfg_opts          cfg_opts;
 typedef struct  cfg_parse_fn_args cfg_parse_fn_args;
+typedef struct  cfg_scope         cfg_scope;
 typedef struct  cfg_source        cfg_source;
 typedef struct  cfg_symbol        cfg_symbol;
 typedef enum    cfg_table_kind    cfg_table_kind;
@@ -151,9 +154,9 @@ typedef void (*cfg_parse_fn)( cfg_parse_fn_args const *cfg );
  * Configuration key (in a table).
  */
 struct cfg_key {
-  char const       *name;               ///< Key name.
-  cfg_table_kind ok_table_kinds;        ///< Table kind(s) OK in.
-  cfg_parse_fn   parse_fn;              ///< Value parsing function.
+  char const     *name;                 ///< Key name.
+  cfg_table_kind  ok_table_kinds;       ///< Table kind(s) OK in.
+  cfg_parse_fn    parse_fn;             ///< Value parsing function.
 };
 
 /**
@@ -165,6 +168,34 @@ struct cfg_parse_fn_args {
   toml_table const *table;              ///< Current table.
   toml_key const   *key;                ///< Current key.
   toml_value const *value;              ///< Value to parse.
+};
+
+/**
+ * A scope in which an attribute applies to a \ref cfg_source.
+ *
+ * @sa cfg_source::scope_rel_path_set
+ */
+struct cfg_scope {
+  /**
+   * The relative path of the file being tidied for which \ref attr applies.
+   *
+   * @note
+   * @parblock
+   * This member _must_ be declared first since both comparison and hash
+   * functions rely on C11 §6.7.2.1¶15:
+   *
+   * > Within a structure object, the ... members ... have addresses that
+   * > increase in the order in which they are declared. A pointer to a
+   * > structure object ... points to its initial member ... and vice versa.
+   * > There may be unnamed padding within a structure object, but not at its
+   * > beginning.
+   *
+   * @endparblock
+   */
+  char const   *rel_path;
+
+  source_attr   attr;                   ///< The attribute that applies.
+  unsigned      last_mod_layer_id;      ///< Layer that modified \ref attr.
 };
 
 /**
@@ -231,6 +262,34 @@ struct cfg_source {
    * @note Mutually exclusive with \ref assoc_rel_path.
    */
   char const   *proxy_rel_path;
+
+  /**
+   * In addition to \ref attr, a configuration file source path can have
+   * additional attributes that are scoped only to specific relative paths.
+   *
+   * @par Example
+   * @parblock
+   * Given:
+   *
+   *      [cdecl_parser.h]
+   *      keep-includes = "c_type.h"
+   *
+   * this will create a `cfg_source` entry (shown as JSON):
+   *
+   *      {
+   *        rel_path: "c_type.h",
+   *        scope_rel_path_set: {
+   *          rel_path: "cdecl_parser.h",
+   *          attr: ATTR_HEADER_KEEP
+   *        },
+   *        attr: ATTR_NONE
+   *      }
+   *
+   * @endparblock
+   *
+   * @note Elements are of type cfg_scope.
+   */
+  hash_table_t  scope_rel_path_set;
 
   source_attr   attr;                   ///< Attributes, if any.
   unsigned      last_mod_layer_id;      ///< Layer that modified \ref attr.
@@ -311,9 +370,6 @@ static FILE*        cfg_open( char const*, cfg_opts );
 
 static void         cfg_source_cleanup( cfg_source* );
 
-static cfg_source*  cfg_source_find_or_add( cfg_parse_fn_args const*,
-                                            char const*, bool* );
-
 static void         cfg_symbol_cleanup( cfg_symbol* );
 static void         cfg_symbol_init( cfg_symbol*, char const*, unsigned );
 static void         elide_includes_parse( cfg_parse_fn_args const* );
@@ -340,6 +396,9 @@ static void         print_invalid_value( cfg_parse_fn_args const*,
                                          toml_value const*, toml_type );
 static void         proxy_parse( cfg_parse_fn_args const* );
 static void         proxy_parse_string( cfg_parse_fn_args const* );
+static void         source_attr_merge( cfg_parse_fn_args const*, char const*,
+                                       toml_loc const*, source_attr*, unsigned*,
+                                       source_attr, bool );
 static bool         source_attr_simultaneous( source_attr, source_attr, bool );
 static char const*  source_attr_str( source_attr );
 static void         stats_print( verbose_stat_ctx* );
@@ -352,15 +411,14 @@ static void         toml_value_print( toml_value const*, FILE* );
 ////////// inline constants ///////////////////////////////////////////////////
 
 /**
- * Gets whether \a source has no attributes, associated header, or proxy.
+ * Gets whether \a table_name is #TABLE_TIDY_NAME.
  *
- * @param source The cfg_source to check.
- * @return Returns `true` only if \a source is empty.
+ * @param table_name A table's name.
+ * @return Returns `true` only if \a table_name is #TABLE_TIDY_NAME.
  */
 NODISCARD
-static inline bool cfg_source_is_empty( cfg_source const *source ) {
-  return  source->attr == ATTR_NONE &&
-          source->assoc_rel_path == NULL && source->proxy_rel_path == NULL;
+static bool is_include_tidy_table( char const *table_name ) {
+  return strcmp( table_name, TABLE_TIDY_NAME ) == 0;
 }
 
 /**
@@ -382,41 +440,133 @@ static inline bool path_ext0_is_not( char const *path, char c ) {
  * Configuration keys.
  */
 static cfg_key const CFG_KEYS[] = {
-  { "add-c-includes",     TABLE_INCLUDE_TIDY,     &add_c_includes_parse     },
-  { "add-cxx-includes",   TABLE_INCLUDE_TIDY,     &add_cxx_includes_parse   },
-  { "align-column",       TABLE_INCLUDE_TIDY,     &align_column_parse       },
-  { "all-includes",       TABLE_INCLUDE_TIDY,     &all_includes_parse       },
-  { "associated-header",  TABLE_SOURCE,           &associated_header_parse  },
-  { "color",              TABLE_INCLUDE_TIDY,     &color_parse              },
-  { "comment-style",      TABLE_INCLUDE_TIDY,     &comment_style_parse      },
-  { "comment-symbols",    TABLE_INCLUDE_TIDY,     &comment_symbols_parse    },
-  { "elide-includes",     TABLE_HEADER_OR_SOURCE, &elide_includes_parse     },
-  { "error",              TABLE_INCLUDE_TIDY,     &error_parse              },
-  { "first",              TABLE_HEADER,           &first_parse              },
-  { "ignore-path",        TABLE_HEADER_OR_SOURCE, &ignore_path_parse        },
-  { "ignore-paths",       TABLE_INCLUDE_TIDY,     &ignore_paths_parse       },
-  { "ignore-symbol",      TABLE_SYMBOL,           &ignore_symbol_parse      },
-  { "ignore-symbols",     TABLE_HEADER_OR_SOURCE, &ignore_symbols_parse     },
-  { "includes",           TABLE_SYMBOL,           &includes_parse           },
-  { "keep",               TABLE_HEADER,           &keep_parse               },
-  { "keep-includes",      TABLE_HEADER_OR_SOURCE, &keep_includes_parse      },
-  { "line-length",        TABLE_INCLUDE_TIDY,     &line_length_parse        },
-  { "proxy",              TABLE_HEADER,           &proxy_parse              },
-  { "std-c-includes",     TABLE_INCLUDE_TIDY,     &std_c_includes_parse     },
-  { "std-cxx-includes",   TABLE_INCLUDE_TIDY,     &std_cxx_includes_parse   },
-  { "symbols",            TABLE_HEADER,           &symbols_parse            },
+  { "add-c-includes",
+    TABLE_TIDY,
+    &add_c_includes_parse
+  },
+
+  { "add-cxx-includes",
+    TABLE_TIDY,
+    &add_cxx_includes_parse
+  },
+
+  { "align-column",
+    TABLE_TIDY,
+    &align_column_parse
+  },
+
+  { "all-includes",
+    TABLE_TIDY,
+    &all_includes_parse
+  },
+
+  { "associated-header",
+    TABLE_SOURCE,
+    &associated_header_parse
+  },
+
+  { "color",
+    TABLE_TIDY,
+    &color_parse
+  },
+
+  { "comment-style",
+    TABLE_TIDY,
+    &comment_style_parse
+  },
+
+  { "comment-symbols",
+    TABLE_TIDY,
+    &comment_symbols_parse
+  },
+
+  { "elide-includes",
+    TABLE_TIDY_HEADER_OR_SOURCE,
+    &elide_includes_parse
+  },
+
+  { "error",
+    TABLE_TIDY,
+    &error_parse
+  },
+
+  { "first",
+    TABLE_HEADER,
+    &first_parse
+  },
+
+  { "ignore-path",
+    TABLE_HEADER_OR_SOURCE,
+    &ignore_path_parse
+  },
+
+  { "ignore-paths",
+    TABLE_TIDY,
+    &ignore_paths_parse
+  },
+
+  { "ignore-symbol",
+    TABLE_SYMBOL,
+    &ignore_symbol_parse
+  },
+
+  { "ignore-symbols",
+    TABLE_HEADER_OR_SOURCE,
+    &ignore_symbols_parse
+  },
+
+  { "includes",
+    TABLE_SYMBOL,
+    &includes_parse
+  },
+
+  { "keep",
+    TABLE_HEADER,
+    &keep_parse
+  },
+
+  { "keep-includes",
+    TABLE_TIDY_HEADER_OR_SOURCE,
+    &keep_includes_parse
+  },
+
+  { "line-length",
+    TABLE_TIDY,
+    &line_length_parse
+  },
+
+  { "proxy",
+    TABLE_HEADER,
+    &proxy_parse
+  },
+
+  { "std-c-includes",
+    TABLE_TIDY,
+    &std_c_includes_parse
+  },
+
+  { "std-cxx-includes",
+    TABLE_TIDY,
+    &std_cxx_includes_parse
+  },
+
+  { "symbols",
+    TABLE_HEADER,
+    &symbols_parse
+  },
 };
 
 /**
  * Strings for table kinds.
  */
 static char const *const TABLE_KINDS[] = {
-  [ TABLE_NONE ] = "none",
-  [ TABLE_INCLUDE_TIDY ] = TABLE_INCLUDE_TIDY_NAME,
-  [ TABLE_HEADER ] = "header",
-  [ TABLE_HEADER_OR_SOURCE ] = "source or header",
-  [ TABLE_SOURCE ] = "source",
-  [ TABLE_SYMBOL ] = "symbol"
+  [ TABLE_NONE ]                  = "none",
+  [ TABLE_TIDY ]                  = TABLE_TIDY_NAME,
+  [ TABLE_HEADER ]                = "header",
+  [ TABLE_HEADER_OR_SOURCE ]      = "source or header",
+  [ TABLE_SOURCE ]                = "source",
+  [ TABLE_TIDY_HEADER_OR_SOURCE ] = TABLE_TIDY_NAME ", source, or header",
+  [ TABLE_SYMBOL ]                = "symbol"
 };
 
 ////////// local variables ////////////////////////////////////////////////////
@@ -855,9 +1005,9 @@ static void cfg_parse( char const *cfg_path, FILE *cfg_file,
       continue;
     }
 
+    bool const is_it_table = is_include_tidy_table( table.key.name );
     cfg_table_kind ok_table_kinds =
-      strcmp( table.key.name, TABLE_INCLUDE_TIDY_NAME ) == 0 ?
-        TABLE_INCLUDE_TIDY : TABLE_NONE;
+      is_it_table ? TABLE_TIDY : TABLE_NONE;
 
     toml_iterator it;
     toml_iterator_init( &it, &table );
@@ -873,34 +1023,44 @@ static void cfg_parse( char const *cfg_path, FILE *cfg_file,
         continue;
       }
 
-      if ( ok_table_kinds == TABLE_NONE &&
-           found_key->ok_table_kinds == TABLE_INCLUDE_TIDY ) {
+      //
+      // A key can be allowed in the include-tidy table and in others (e.g.,
+      // "keep-includes"), so consider only the kinds relevant to this table.
+      //
+      cfg_table_kind const key_kinds =
+        found_key->ok_table_kinds &
+        (is_it_table ? TABLE_TIDY : TABLE_HEADER_OR_SOURCE | TABLE_SYMBOL);
+
+      if ( ok_table_kinds == TABLE_NONE && key_kinds == TABLE_NONE ) {
         // This isn't the include-tidy table, yet this (first) key is allowed
         // only there.
         print_file_error(
           cfg_path, kv->key.loc.line, kv->key.loc.col,
           "\"%s\": key allowed only in %s table\n",
-          found_key->name, TABLE_KINDS[ TABLE_INCLUDE_TIDY ]
+          found_key->name, TABLE_KINDS[ TABLE_TIDY ]
         );
         ++error_count;
         continue;
       }
 
-      if ( ok_table_kinds == TABLE_NONE ||
-           is_0n_bit_only_in_set( found_key->ok_table_kinds,
-                                  ok_table_kinds ) ) {
-        ok_table_kinds = found_key->ok_table_kinds;
+      if ( key_kinds != TABLE_NONE &&
+           (ok_table_kinds == TABLE_NONE ||
+            is_0n_bit_only_in_set( key_kinds, ok_table_kinds )) ) {
+        ok_table_kinds = key_kinds;
       }
-      else if ( (found_key->ok_table_kinds & ok_table_kinds) == 0 ) {
+      else if ( (key_kinds & ok_table_kinds) == 0 ) {
+        cfg_table_kind const allowed =
+          key_kinds != TABLE_NONE ? key_kinds : found_key->ok_table_kinds;
         assert( ok_table_kinds < ARRAY_SIZE( TABLE_KINDS ) );
+        assert( allowed < ARRAY_SIZE( TABLE_KINDS ) );
         print_file_error(
           cfg_path, kv->key.loc.line, kv->key.loc.col,
           "\"%s\": key not allowed in %s table%s; allowed only in %s table%s\n",
           found_key->name,
           TABLE_KINDS[ ok_table_kinds ],
           is_1_bit( ok_table_kinds ) ? "" : "s",
-          TABLE_KINDS[ found_key->ok_table_kinds ],
-          is_1_bit( found_key->ok_table_kinds ) ? "" : "s"
+          TABLE_KINDS[ allowed ],
+          is_1_bit( allowed ) ? "" : "s"
         );
         ++error_count;
         continue;
@@ -985,115 +1145,39 @@ static bool cfg_read_files( void ) {
 }
 
 /**
- * Sets the \ref tidy_include::handling "handling" field of the include file(s)
- * having \a rel_path to \a handling.
+ * Cleans-up a cfg_scope.
  *
- * @param cfg The cfg_parse_fn_args to use.
- * @param rel_path The relative path of the include file to use.
- * @param loc The location of \a rel_path.
- * @param attr The attribute to add or remove.
- * @param add If `true`, add \a attr; if `false`, remove it.
- * @param as_header If `true`, treat \a rel_path as a header even if it doesn't
- * have an extension of `.h*`.
+ * @param scope The cfg_scope to clean-up.  If NULL, does nothing.
  */
-static void cfg_source_attr( cfg_parse_fn_args const *cfg,
-                             char const *rel_path, toml_loc const *loc,
-                             source_attr attr, bool add, bool as_header ) {
-  assert( cfg != NULL );
-  assert( rel_path != NULL );
-  assert( loc != NULL );
-  assert( attr != ATTR_NONE );
-
-  rel_path = path_no_dot_slash( rel_path );
-
-  if ( !add ) {
-    cfg_source const find_source = { .rel_path = rel_path };
-    ht_entry_t *const entry = ht_table_find( &cfg_source_set, &find_source );
-    if ( entry == NULL )
-      return;
-    cfg_source *const found_source = HT_DINT( entry );
-    found_source->attr &= ~attr;
-    if ( cfg_source_is_empty( found_source ) ) {
-      cfg_source_cleanup( found_source );
-      ht_table_delete( &cfg_source_set, entry );
-    }
-    else {
-      found_source->last_mod_layer_id = cfg->layer_id;
-    }
-    return;
-  }
-
-  bool inserted;
-  cfg_source *const source = cfg_source_find_or_add( cfg, rel_path, &inserted );
-  if ( inserted ) {
-    source->attr = attr;
-    return;
-  }
-
-  bool is_header;
-  if ( as_header ) {
-    is_header = true;
-  }
-  else {
-    char const *const ext = path_ext( rel_path );
-    is_header = ext == NULL || ext[0] == 'h';
-  }
-
-  if ( source->last_mod_layer_id == cfg->layer_id ) {
-    // Conflicts matter only within the same layer.
-
-    if ( !source_attr_simultaneous( source->attr, attr, is_header ) ) {
-      print_file_error(
-        cfg->cfg_path, loc->line, loc->col,
-        "\"%s\" for \"%s\" incompatible with previous \"%s\"\n",
-        cfg->key->name, rel_path, source_attr_str( source->attr )
-      );
-      ++error_count;
-      return;
-    }
-
-    if ( (source->attr & attr) == attr ) {
-      print_file_warning(
-        cfg->cfg_path, loc->line, loc->col,
-        "\"%s\": \"%s\" specified more than once\n",
-        cfg->key->name, rel_path
-      );
-      ++warning_count;
-      return;
-    }
-  }
-
-  //
-  // Across layers, the current (higher-priority) layer wins: keep the old
-  // attributes only if they can coexist with the new one.
-  //
-  if ( source_attr_simultaneous( source->attr, attr, is_header ) )
-    source->attr |= attr;
-  else
-    source->attr = attr;
-  source->last_mod_layer_id = cfg->layer_id;
+static void cfg_scope_cleanup( cfg_scope *scope ) {
+  if ( scope != NULL )
+    FREE( scope->rel_path );
 }
 
 /**
  * Cleans-up a cfg_source.
  *
- * @param path The cfg_source to clean-up.
+ * @param csrc The cfg_source to clean-up.
  */
-static void cfg_source_cleanup( cfg_source *path ) {
-  if ( path != NULL ) {
-    FREE( path->rel_path );
-    FREE( path->assoc_rel_path );
-    FREE( path->proxy_rel_path );
+static void cfg_source_cleanup( cfg_source *csrc ) {
+  if ( csrc != NULL ) {
+    FREE( csrc->rel_path );
+    FREE( csrc->assoc_rel_path );
+    FREE( csrc->proxy_rel_path );
+    ht_table_cleanup(
+      &csrc->scope_rel_path_set,
+      POINTER_CAST( ht_free_fn_t, &cfg_scope_cleanup )
+    );
   }
 }
 
 /**
- * Dumps \a source.
+ * Dumps \a csrc.
  *
- * @param source The cfg_source to dump.
+ * @param csrc The cfg_source to dump.
  */
-static void cfg_source_dump( cfg_source const *source ) {
-  assert( source != NULL );
+static void cfg_source_dump( cfg_source const *csrc ) {
+  assert( csrc != NULL );
 
   typedef struct source_attr_map source_attr_map;
   struct source_attr_map {
@@ -1108,17 +1192,40 @@ static void cfg_source_dump( cfg_source const *source ) {
     { ATTR_HEADER_KEEP,   "keep"    },
   };
 
-  verbose_printf( "  \"%s\"", source->rel_path );
+  verbose_printf( "  \"%s\"", csrc->rel_path );
 
   FOREACH_ARRAY_ELEMENT( source_attr_map, map, SOURCE_ATTR_MAP ) {
-    if ( (source->attr & map->attr) != 0 )
+    if ( (csrc->attr & map->attr) != 0 )
       printf( " +%s", map->attr_str );
   } // for
 
-  if ( source->assoc_rel_path != NULL )
-    printf( " assoc = \"%s\"", source->assoc_rel_path );
-  if ( source->proxy_rel_path != NULL )
-    printf( " proxy = \"%s\"", source->proxy_rel_path );
+  if ( csrc->assoc_rel_path != NULL )
+    printf( " assoc = \"%s\"", csrc->assoc_rel_path );
+  if ( csrc->proxy_rel_path != NULL )
+    printf( " proxy = \"%s\"", csrc->proxy_rel_path );
+
+  if ( csrc->scope_rel_path_set.size > 0 ) {
+    array_t scope_rel_path_array = ARRAY_INIT( sizeof( cfg_scope ) );
+    array_reserve( &scope_rel_path_array, csrc->scope_rel_path_set.size );
+
+    ht_iterator_t it;
+    ht_iterator_init( &it, &csrc->scope_rel_path_set );
+    for ( cfg_scope const *scope; (scope = ht_iterator_next( &it )) != NULL; )
+      *(cfg_scope*)array_push_back( &scope_rel_path_array ) = *scope;
+
+    array_qsort(
+      &scope_rel_path_array, POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp )
+    );
+
+    for ( size_t i = 0; i < scope_rel_path_array.len; ++i ) {
+      cfg_scope const *const scope = array_at_nc( &scope_rel_path_array, i );
+      printf(
+        " scope \"%s\" = %s", scope->rel_path, source_attr_str( scope->attr )
+      );
+    } // for
+
+    array_cleanup( &scope_rel_path_array, /*free_fn=*/NULL );
+  }
 
   putchar( '\n' );
 }
@@ -1146,12 +1253,138 @@ static cfg_source* cfg_source_find_or_add( cfg_parse_fn_args const *cfg,
   };
   ht_insert_rv_t const hti =
     ht_table_insert( &cfg_source_set, &new_source, sizeof new_source );
-  cfg_source *const source = HT_DINT( hti.entry );
-  if ( hti.inserted )
-    source->rel_path = strdup_or_exit( source->rel_path );
+  cfg_source *const csrc = HT_DINT( hti.entry );
+  if ( hti.inserted ) {
+    csrc->rel_path = strdup_or_exit( csrc->rel_path );
+    ht_table_init(
+      &csrc->scope_rel_path_set, HT_DINT, 2.0, 4,
+      // See comment for cfg_scope::rel_path.
+      POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp ),
+      POINTER_CAST( ht_hash_fn_t, &fnv1a_str_ptr )
+    );
+  }
   if ( pinserted != NULL )
     *pinserted = hti.inserted;
-  return source;
+  return csrc;
+}
+
+/**
+ * Gets whether \a csrc has no attributes, associated header, or proxy header.
+ *
+ * @param csrc The cfg_source to check.
+ * @return Returns `true` only if \a csrc is empty.
+ */
+NODISCARD
+static bool cfg_source_is_empty( cfg_source const *csrc ) {
+  return  csrc->attr == ATTR_NONE &&
+          csrc->assoc_rel_path == NULL && csrc->proxy_rel_path == NULL &&
+          csrc->scope_rel_path_set.size == 0;
+}
+
+/**
+ * Adds \a attr to \a rel_path, but only when the file being tidied is \a
+ * scope_rel_path.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param rel_path The relative path of the file to add \a attr to.
+ * @param rel_path_loc The location of \a rel_path.
+ * @param scope_rel_path The relative path of the scope to limit \a attr to.
+ * @param attr The attribute to add.
+ */
+static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
+                                   char const *rel_path,
+                                   toml_loc const *rel_path_loc,
+                                   char const *scope_rel_path,
+                                   source_attr attr ) {
+  assert( cfg != NULL );
+  assert( rel_path != NULL );
+  assert( rel_path_loc != NULL );
+  assert( scope_rel_path != NULL );
+  assert( attr != ATTR_NONE );
+
+  cfg_source *const csrc =
+    cfg_source_find_or_add( cfg, rel_path, /*pinserted=*/NULL );
+
+  cfg_scope new_scope = {
+    .rel_path = path_no_dot_slash( scope_rel_path ),
+    .attr = attr,
+    .last_mod_layer_id = cfg->layer_id
+  };
+  ht_insert_rv_t const hti =
+    ht_table_insert( &csrc->scope_rel_path_set, &new_scope, sizeof new_scope );
+  cfg_scope *const scope = HT_DINT( hti.entry );
+
+  if ( hti.inserted ) {
+    scope->rel_path = strdup_or_exit( scope->rel_path );
+    return;
+  }
+
+  source_attr_merge(
+    cfg, rel_path, rel_path_loc, &scope->attr, &scope->last_mod_layer_id, attr,
+    /*is_header=*/true
+  );
+}
+
+/**
+ * Adds or removes \a attr to the cfg_source having \a rel_path.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param rel_path The relative path of the include file to use.
+ * @param rel_path_loc The location of \a rel_path.
+ * @param attr The attribute to add or remove.
+ * @param is_add If `true`, add \a attr; if `false`, remove it.
+ * @param as_header If `true`, treat \a rel_path as a header even if it doesn't
+ * have an extension of `.h*`.
+ */
+static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
+                                  char const *rel_path,
+                                  toml_loc const *rel_path_loc,
+                                  source_attr attr, bool is_add,
+                                  bool as_header ) {
+  assert( cfg != NULL );
+  assert( rel_path != NULL );
+  assert( rel_path_loc != NULL );
+  assert( attr != ATTR_NONE );
+
+  rel_path = path_no_dot_slash( rel_path );
+
+  if ( !is_add ) {
+    cfg_source const find_source = { .rel_path = rel_path };
+    ht_entry_t *const entry = ht_table_find( &cfg_source_set, &find_source );
+    if ( entry == NULL )
+      return;
+    cfg_source *const found_source = HT_DINT( entry );
+    found_source->attr &= ~attr;
+    if ( cfg_source_is_empty( found_source ) ) {
+      cfg_source_cleanup( found_source );
+      ht_table_delete( &cfg_source_set, entry );
+    }
+    else {
+      found_source->last_mod_layer_id = cfg->layer_id;
+    }
+    return;
+  }
+
+  bool inserted;
+  cfg_source *const csrc = cfg_source_find_or_add( cfg, rel_path, &inserted );
+  if ( inserted ) {
+    csrc->attr = attr;
+    return;
+  }
+
+  bool is_header;
+  if ( as_header ) {
+    is_header = true;
+  }
+  else {
+    char const *const ext = path_ext( rel_path );
+    is_header = ext == NULL || ext[0] == 'h';
+  }
+
+  source_attr_merge(
+    cfg, rel_path, rel_path_loc, &csrc->attr, &csrc->last_mod_layer_id, attr,
+    is_header
+  );
 }
 
 /**
@@ -1166,16 +1399,16 @@ static void cfg_source_set_dump( void ) {
 
   ht_iterator_t it;
   ht_iterator_init( &it, &cfg_source_set );
-  for ( cfg_source const *source; (source = ht_iterator_next( &it )) != NULL; )
-    *(cfg_source*)array_push_back( &cfg_source_array ) = *source;
+  for ( cfg_source const *csrc; (csrc = ht_iterator_next( &it )) != NULL; )
+    *(cfg_source*)array_push_back( &cfg_source_array ) = *csrc;
 
   array_qsort( &cfg_source_array, POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp ) );
 
   verbose_new_section( /*printed_header=*/NULL );
   verbose_printf( "configuration source paths:\n" );
   for ( size_t i = 0; i < cfg_source_array.len; ++i ) {
-    cfg_source const *const source = array_at_nc( &cfg_source_array, i );
-    cfg_source_dump( source );
+    cfg_source const *const csrc = array_at_nc( &cfg_source_array, i );
+    cfg_source_dump( csrc );
   } // for
 
   array_cleanup( &cfg_source_array, /*free_fn=*/NULL );
@@ -1444,6 +1677,37 @@ static char const* home_dir( void ) {
 }
 
 /**
+ * Parses a single string value of an `"elide-includes"` or `"keep-includes"`
+ * key.
+ *
+ * @remarks
+ * In the `include-tidy` table, \a attr applies to the include in all files.
+ * In any other table, it applies only when the file being tidied is the one
+ * that the table names.  Both keys share this so that conflicts between them
+ * (e.g., eliding and keeping the same include) are detected.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param attr The attribute to apply to the include.
+ */
+static void include_attr_parse_string( cfg_parse_fn_args const *cfg,
+                                       source_attr attr ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
+
+  if ( is_include_tidy_table( cfg->table->key.name ) ) {
+    cfg_source_set_attr(
+      cfg, cfg->value->s, &cfg->value->loc, attr, /*is_add=*/true,
+      /*as_header=*/true
+    );
+  }
+  else {
+    cfg_source_scope_attr(
+      cfg, cfg->value->s, &cfg->value->loc, cfg->table->key.name, attr
+    );
+  }
+}
+
+/**
  * Gets whether \a rel_path is among \a includes.
  *
  * @param rel_path The relative path of an include file, e.g., `"stdio.h"` or
@@ -1475,6 +1739,67 @@ static bool is_standard_include( char const *rel_path,
   } // for
 
   return false;
+}
+
+/**
+ * Merges \a attr into \a *pcur_attr.  A conflict is an error or a duplicate a
+ * warning only if \a *pcur_attr was set in the same layer; across layers, the
+ * current (higher-priority) layer wins.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param rel_path The relative path of the file being modified.
+ * @param rel_path_loc The location of \a rel_path.
+ * @param pcur_attr A pointer to the current attribute(s) to merge into.
+ * @param plast_mod_layer_id A pointer to the layer that last modified \a
+ * *pcur_attr.  It's updated only if the merge happens.
+ * @param attr The attribute to merge.
+ * @param is_header If `true`, the file is a header.
+ */
+static void source_attr_merge( cfg_parse_fn_args const *cfg,
+                               char const *rel_path,
+                               toml_loc const *rel_path_loc,
+                               source_attr *pcur_attr,
+                               unsigned *plast_mod_layer_id,
+                               source_attr attr, bool is_header ) {
+  assert( cfg != NULL );
+  assert( rel_path != NULL );
+  assert( rel_path_loc != NULL );
+  assert( pcur_attr != NULL );
+  assert( plast_mod_layer_id != NULL );
+
+  if ( *plast_mod_layer_id == cfg->layer_id ) {
+    // Conflicts matter only within the same layer.
+
+    if ( !source_attr_simultaneous( *pcur_attr, attr, is_header ) ) {
+      print_file_error(
+        cfg->cfg_path, rel_path_loc->line, rel_path_loc->col,
+        "\"%s\" for \"%s\" incompatible with previous \"%s\"\n",
+        cfg->key->name, rel_path, source_attr_str( *pcur_attr )
+      );
+      ++error_count;
+      return;
+    }
+
+    if ( (*pcur_attr & attr) == attr ) {
+      print_file_warning(
+        cfg->cfg_path, rel_path_loc->line, rel_path_loc->col,
+        "\"%s\": \"%s\" specified more than once\n",
+        cfg->key->name, rel_path
+      );
+      ++warning_count;
+      return;
+    }
+  }
+
+  //
+  // Across layers, the current (higher-priority) layer wins: keep the old
+  // attributes only if they can coexist with the new one.
+  //
+  if ( source_attr_simultaneous( *pcur_attr, attr, is_header ) )
+    *pcur_attr |= attr;
+  else
+    *pcur_attr = attr;
+  *plast_mod_layer_id = cfg->layer_id;
 }
 
 /**
@@ -1693,13 +2018,13 @@ static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
   if ( !toml_string_parse( cfg, &assoc_rel_path ) )
     return;
 
-  cfg_source *const source =
+  cfg_source *const csrc =
     cfg_source_find_or_add( cfg, cfg->table->key.name, /*pinserted=*/NULL );
 
   // A path can have either an associated header or a proxy, but never both.
   // This is an error regardless of layer.  (A newly added cfg_source has no
   // proxy.)
-  if ( source->proxy_rel_path != NULL ) {
+  if ( csrc->proxy_rel_path != NULL ) {
     print_file_error(
       cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
       "\"%s\": a proxied path can not have an associated header\n",
@@ -1710,8 +2035,8 @@ static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
   }
 
   assoc_rel_path = path_no_dot_slash( assoc_rel_path );
-  FREE( source->assoc_rel_path );
-  source->assoc_rel_path = strdup_or_exit( assoc_rel_path );
+  FREE( csrc->assoc_rel_path );
+  csrc->assoc_rel_path = strdup_or_exit( assoc_rel_path );
 }
 
 /**
@@ -1797,12 +2122,7 @@ static void elide_includes_parse( cfg_parse_fn_args const *cfg ) {
  * @sa elide_includes_parse()
  */
 static void elide_include_parse_string( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-  assert( cfg->value->type == TOML_STRING );
-  cfg_source_attr(
-    cfg, cfg->value->s, &cfg->value->loc, ATTR_HEADER_ELIDE, /*add=*/true,
-    /*as_header=*/true
-  );
+  include_attr_parse_string( cfg, ATTR_HEADER_ELIDE );
 }
 
 /**
@@ -1831,7 +2151,7 @@ static void error_parse( cfg_parse_fn_args const *cfg ) {
 static void first_parse( cfg_parse_fn_args const *cfg ) {
   bool first;
   if ( toml_bool_parse( cfg, &first ) ) {
-    cfg_source_attr(
+    cfg_source_set_attr(
       cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_HEADER_FIRST, first,
       /*as_header=*/true
     );
@@ -1847,7 +2167,7 @@ static void ignore_path_parse( cfg_parse_fn_args const *cfg ) {
   bool ignore;
   if ( !toml_bool_parse( cfg, &ignore ) )
     return;
-  cfg_source_attr(
+  cfg_source_set_attr(
     cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_IGNORE, ignore,
     /*as_header=*/false
   );
@@ -1874,7 +2194,7 @@ static void ignore_paths_parse( cfg_parse_fn_args const *cfg ) {
 static void ignore_paths_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
-  cfg_source_attr(
+  cfg_source_set_attr(
     cfg, cfg->value->s, &cfg->value->loc, ATTR_IGNORE, /*add=*/true,
     /*as_header=*/false
   );
@@ -1964,12 +2284,7 @@ static void keep_includes_parse( cfg_parse_fn_args const *cfg ) {
  * @sa keep_includes_parse()
  */
 static void keep_includes_parse_string( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-  assert( cfg->value->type == TOML_STRING );
-  cfg_source_attr(
-    cfg, cfg->value->s, &cfg->value->loc, ATTR_HEADER_KEEP, /*add=*/true,
-    /*as_header=*/true
-  );
+  include_attr_parse_string( cfg, ATTR_HEADER_KEEP );
 }
 
 /**
@@ -1980,7 +2295,7 @@ static void keep_includes_parse_string( cfg_parse_fn_args const *cfg ) {
 static void keep_parse( cfg_parse_fn_args const *cfg ) {
   bool keep;
   if ( toml_bool_parse( cfg, &keep ) ) {
-    cfg_source_attr(
+    cfg_source_set_attr(
       cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_HEADER_KEEP, keep,
       /*as_header=*/true
     );
@@ -2041,7 +2356,7 @@ static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
     return;
   }
 
-  cfg_source *const source =
+  cfg_source *const csrc =
     cfg_source_find_or_add( cfg, cfg->value->s, /*pinserted=*/NULL );
 
   //
@@ -2049,7 +2364,7 @@ static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
   // This is an error regardless of layer.  (A newly added cfg_source has no
   // associated header.)
   //
-  if ( source->assoc_rel_path != NULL ) {
+  if ( csrc->assoc_rel_path != NULL ) {
     print_file_error(
       cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
       "\"%s\": a path having an associated header can not be proxied\n",
@@ -2059,22 +2374,22 @@ static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
     return;
   }
 
-  if ( source->proxy_rel_path != NULL ) {
-    if ( source->proxy_layer_id == cfg->layer_id ) {
+  if ( csrc->proxy_rel_path != NULL ) {
+    if ( csrc->proxy_layer_id == cfg->layer_id ) {
       print_file_warning(
         cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
         "\"%s\": already proxied by \"%s\"\n",
-        cfg->value->s, source->proxy_rel_path
+        cfg->value->s, csrc->proxy_rel_path
       );
       ++warning_count;
       return;
     }
-    FREE( source->proxy_rel_path );     // higher-priority layer wins
+    FREE( csrc->proxy_rel_path );       // higher-priority layer wins
   }
 
   char const *const proxy_rel_path = path_no_dot_slash( cfg->table->key.name );
-  source->proxy_rel_path = strdup_or_exit( proxy_rel_path );
-  source->proxy_layer_id = cfg->layer_id;
+  csrc->proxy_rel_path = strdup_or_exit( proxy_rel_path );
+  csrc->proxy_layer_id = cfg->layer_id;
 }
 
 /**
@@ -2143,17 +2458,31 @@ void cfg_include_set_attr( tidy_include *include ) {
   assert( include != NULL );
 
   cfg_source const find_source = { .rel_path = include->rel_path };
-  ht_entry_t const *const entry =
+  ht_entry_t const *entry =
     ht_table_find( &cfg_source_set, &find_source );
   if ( entry == NULL )
     return;
   cfg_source const *const found_source = HT_DINT( entry );
+  source_attr attr = found_source->attr;
+
+  //
+  // If the file being tidied has a scope for this include, its attribute
+  // applies too (replacing the global one only if they can't coexist).
+  //
+  if ( found_source->scope_rel_path_set.size > 0 ) {
+    cfg_scope const find_scope = { .rel_path = include->source->path };
+    entry = ht_table_find( &found_source->scope_rel_path_set, &find_scope );
+    if ( entry != NULL ) {
+      cfg_scope const *const scope = HT_DINT( entry );
+      attr = source_attr_simultaneous( attr, scope->attr, /*is_header=*/true ) ?
+        (attr | scope->attr) : scope->attr;
+    }
+  }
 
   //
   // Test bits rather than switch on the value since several can be set (ELIDE
   // and KEEP never are).  ATTR_IGNORE is handled by cfg_path_is_ignored().
   //
-  source_attr const attr = found_source->attr;
   if ( (attr & ATTR_HEADER_FIRST) != 0 )
     include->sort_rank = TIDY_SORT_FIRST;
   if ( (attr & ATTR_HEADER_ELIDE) != 0 )
