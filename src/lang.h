@@ -54,6 +54,7 @@ typedef struct tidy_ext tidy_ext;
 struct tidy_ext {
   char const           *ext;            ///< Extension (without the `'.'`).
   enum CXLanguageKind   lang;           ///< Language for \ref ext.
+  bool                  is_header;      ///< Is this extension for a header?
 };
 
 ////////// extern functions ///////////////////////////////////////////////////

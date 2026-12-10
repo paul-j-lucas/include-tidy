@@ -67,19 +67,19 @@ struct name_map {
  * Map of all common C/C++ source file extensions.
  */
 static tidy_ext const EXT_MAP[] = {
-  { .ext = "c",   CXLanguage_C         },
-  { .ext = "c++", CXLanguage_CPlusPlus },
-  { .ext = "cc",  CXLanguage_CPlusPlus },
-  { .ext = "cp",  CXLanguage_CPlusPlus },
-  { .ext = "cpp", CXLanguage_CPlusPlus },
-  { .ext = "cxx", CXLanguage_CPlusPlus },
+  { .ext = "c",   CXLanguage_C,         false },
+  { .ext = "c++", CXLanguage_CPlusPlus, false },
+  { .ext = "cc",  CXLanguage_CPlusPlus, false },
+  { .ext = "cp",  CXLanguage_CPlusPlus, false },
+  { .ext = "cpp", CXLanguage_CPlusPlus, false },
+  { .ext = "cxx", CXLanguage_CPlusPlus, false },
 
-  { .ext = "h",   CXLanguage_C         },
-  { .ext = "h++", CXLanguage_CPlusPlus },
-  { .ext = "hh",  CXLanguage_CPlusPlus },
-  { .ext = "hp",  CXLanguage_CPlusPlus },
-  { .ext = "hpp", CXLanguage_CPlusPlus },
-  { .ext = "hxx", CXLanguage_CPlusPlus },
+  { .ext = "h",   CXLanguage_C,         true },
+  { .ext = "h++", CXLanguage_CPlusPlus, true },
+  { .ext = "hh",  CXLanguage_CPlusPlus, true },
+  { .ext = "hp",  CXLanguage_CPlusPlus, true },
+  { .ext = "hpp", CXLanguage_CPlusPlus, true },
+  { .ext = "hxx", CXLanguage_CPlusPlus, true },
 };
 
 /**
