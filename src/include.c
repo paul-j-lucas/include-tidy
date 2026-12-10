@@ -140,7 +140,7 @@ static void         ii_matrix_visitor( CXFile, CXSourceLocation*, unsigned,
 #endif /* NEED_II_MATRIX */
 
 NODISCARD
-static bool   include_insert( CXTranslationUnit, CXFile, CXFile,
+static bool   include_insert( tidy_source const*, CXFile, CXFile,
                               tidy_include** ),
               is_associated_header( tidy_include const*, char const* );
 
@@ -373,7 +373,7 @@ static int include_cmp_for_print( void const *i_pp, void const *j_pp ) {
 /**
  * Attempts to find a tidy_include by \a rel_path.
  *
- * @param tu The translation unit of the source file being tidied.
+ * @param source The source file being tidied.
  * @param rel_path The relative path of the tidy_include to find.
  * @param allow_insert If `true` and no tidy_include is found having \a
  * rel_path, a new tidy_include is created.
@@ -381,9 +381,10 @@ static int include_cmp_for_print( void const *i_pp, void const *j_pp ) {
  * NULL if not found.
  */
 NODISCARD
-static tidy_include* include_find_by_rel_path_impl( CXTranslationUnit tu,
+static tidy_include* include_find_by_rel_path_impl( tidy_source const *source,
                                                     char const *rel_path,
                                                     bool allow_insert ) {
+  assert( source != NULL );
   assert( rel_path != NULL );
   assert( path_is_relative( rel_path ) );
 
@@ -391,10 +392,10 @@ static tidy_include* include_find_by_rel_path_impl( CXTranslationUnit tu,
   tidy_include *include = NULL;
 
   if ( ipath_find( rel_path, &abs_path_buf ) ) {
-    CXFile const include_file = clang_getFile( tu, abs_path_buf.str );
+    CXFile const include_file = clang_getFile( source->tu, abs_path_buf.str );
     if ( include_file != NULL ) {
       if ( allow_insert ) {
-        if ( include_insert( tu, include_file, NULL, &include ) ) {
+        if ( include_insert( source, include_file, NULL, &include ) ) {
           //
           // The fact that a tidy_include having rel_path was inserted means
           // the user didn't #include it to declare a particular symbol ---
@@ -434,7 +435,8 @@ static tidy_include* include_get_proxy_impl( tidy_include *include ) {
     char const *const proxy_rel_path =
       cfg_header_get_proxy( include->rel_path );
     if ( proxy_rel_path != NULL ) {
-      include->proxy = include_find_by_rel_path( include->tu, proxy_rel_path );
+      include->proxy =
+        include_find_by_rel_path( include->source, proxy_rel_path );
       if ( include->proxy != NULL )
         include->is_proxy_explicit = true;
     }
@@ -459,14 +461,15 @@ static ht_hash_val_t include_hash( tidy_include const *include ) {
  * Either inserts a new tidy_include for \a included_file or returns the
  * existing one.
  *
- * @param tu The current translation unit.
+ * @param source The source being tidied.
  * @param included_file The include's file.
  * @param includer_file The include file including \a include_file, if any.
  * @param pinclude A pointer to receive the new or existing tidy_include.
  * @return Returns `true` only if a new tidy_include was inserted.
  */
-static bool include_insert( CXTranslationUnit tu, CXFile included_file,
+static bool include_insert( tidy_source const *source, CXFile included_file,
                             CXFile includer_file, tidy_include **pinclude ) {
+  assert( source != NULL );
   assert( pinclude != NULL );
 
   tidy_include new_include = {
@@ -481,8 +484,8 @@ static bool include_insert( CXTranslationUnit tu, CXFile included_file,
     include->abs_path = tidy_dupCString( abs_path_cxs );
     include->file     = included_file;
     include->fuid     = tidy_getFileUniqueID( included_file );
-    include->tu       = tu;
     include->is_local = path_is_local( include->abs_path );
+    include->source   = source;
 
     //
     // We don't call ipath_relativize( included->abs_path ) because that would
@@ -595,7 +598,7 @@ static enum CXChildVisitResult includes_init_visitor( CXCursor cursor,
 
   tidy_include *included;
   bool const inserted = include_insert(
-    iid->source->tu, included_file, is_direct ? NULL : includer_file, &included
+    iid->source, included_file, is_direct ? NULL : includer_file, &included
   );
   if ( !inserted ) {
     if ( is_direct ) {
@@ -1229,14 +1232,18 @@ tidy_include* include_find_by_File( CXFile file ) {
   return found_ht != NULL ? HT_DINT( found_ht ) : NULL;
 }
 
-tidy_include* include_find_by_rel_path( CXTranslationUnit tu,
+tidy_include* include_find_by_rel_path( tidy_source const *source,
                                         char const *rel_path ) {
-  return include_find_by_rel_path_impl( tu, rel_path, /*allow_insert=*/false );
+  return include_find_by_rel_path_impl(
+    source, rel_path, /*allow_insert=*/false
+  );
 }
 
-tidy_include* include_find_or_add_by_rel_path( CXTranslationUnit tu,
+tidy_include* include_find_or_add_by_rel_path( tidy_source const *source,
                                                char const *rel_path ) {
-  return include_find_by_rel_path_impl( tu, rel_path, /*allow_insert=*/true );
+  return include_find_by_rel_path_impl(
+    source, rel_path, /*allow_insert=*/true
+  );
 }
 
 tidy_include* include_get_proxy( tidy_include *include ) {

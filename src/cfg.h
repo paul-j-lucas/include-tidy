@@ -30,6 +30,7 @@
 // local
 #include "pjl_config.h"
 #include "include.h"
+#include "source.h"
 
 /// @cond DOXYGEN_IGNORE
 
@@ -119,12 +120,13 @@ bool cfg_path_is_ignored( char const *path, char const **passoc_rel_path );
 /**
  * Gets the header file that \a sym_name maps to, if any.
  *
- * @param tu The translation unit of the source file being tidied.
+ * @param source The source file being tidied.
  * @param sym_name The symbol name.
  * @return Returns said header file or NULL if none.
  */
 NODISCARD
-CXFile cfg_symbol_get_include( CXTranslationUnit tu, char const *sym_name );
+CXFile cfg_symbol_get_include( tidy_source const *source,
+                               char const *sym_name );
 
 /**
  * Gets whether \a sym_name should be ignored.

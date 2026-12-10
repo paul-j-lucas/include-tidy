@@ -306,7 +306,7 @@ static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
   tidy_symbol *const sym = HT_DINT( hti.entry );
   ++sym->ref_count;
 
-  CXFile include_file = cfg_symbol_get_include( svd->source->tu, sym->name );
+  CXFile include_file = cfg_symbol_get_include( svd->source, sym->name );
   if ( include_file == NULL )
     include_file = sym_file;
   tidy_include const *const to_include =

@@ -86,26 +86,26 @@ typedef enum    tidy_sort_rank  tidy_sort_rank;
  * A file that was included.
  */
 struct tidy_include {
-  CXFile            file;               ///< File that was included.
-  CXFileUniqueID    fuid;               ///< The file's unique ID.
-  CXTranslationUnit tu;                 ///< Translation unit for \ref file.
-  char const       *abs_path;           ///< Absolute path of \a file.
-  char const       *basename;           ///< Basename of \a file.
-  char const       *rel_path;           ///< Relative path of \a file.
-  tidy_include     *includer;           ///< Include including this, if any.
-  tidy_include     *proxy;              ///< Proxy include, if any.
-  unsigned          depth;              ///< Include depth.
+  CXFile              file;             ///< File that was included.
+  CXFileUniqueID      fuid;             ///< The file's unique ID.
+  tidy_source const  *source;           ///< Translation unit for \ref file.
+  char const         *abs_path;         ///< Absolute path of \a file.
+  char const         *basename;         ///< Basename of \a file.
+  char const         *rel_path;         ///< Relative path of \a file.
+  tidy_include       *includer;         ///< Include including this, if any.
+  tidy_include       *proxy;            ///< Proxy include, if any.
+  unsigned            depth;            ///< Include depth.
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
-  unsigned          instance_id;        ///< Instance ID.
+  unsigned            instance_id;      ///< Instance ID.
 #endif /* NEED_II_MATRIX */
-  array_t           lines;              ///< Line number(s) included from.
-  tidy_handling     handling;           ///< Handle specially?
-  tidy_sort_rank    sort_rank;          ///< Sorting rank.
-  bool              is_local;           ///< Local include file?
-  bool              is_needed;          ///< Is this include needed?
-  bool              is_proxy_valid;     ///< Is \ref proxy valid?
-  bool              is_proxy_explicit;  ///< Was \ref proxy explicitly added?
-  hash_table_t      symbol_set;         ///< Symbols referenced from this file.
+  array_t             lines;            ///< Line number(s) included from.
+  tidy_handling       handling;         ///< Handle specially?
+  tidy_sort_rank      sort_rank;        ///< Sorting rank.
+  bool                is_local;         ///< Local include file?
+  bool                is_needed;        ///< Is this include needed?
+  bool                is_proxy_valid;   ///< Is \ref proxy valid?
+  bool                is_proxy_explicit;///< Was \ref proxy explicitly added?
+  hash_table_t        symbol_set;       ///< Symbols referenced from this file.
 };
 
 ////////// extern functions ///////////////////////////////////////////////////
@@ -141,7 +141,7 @@ tidy_include* include_find_by_File( CXFile file );
  * @remarks Since multiple files can have the same relative path, ones
  * _without_ a proxy, if any, are preferred.
  *
- * @param tu The translation unit of the source file being tidied.
+ * @param source The source file being tidied.
  * @param rel_path The relative path of the include file to find.
  * @return Returns the tidy_include corresponding to \a rel_path if found or
  * NULL if not found.
@@ -150,7 +150,7 @@ tidy_include* include_find_by_File( CXFile file );
  * @sa include_find_or_add_by_rel_path()
  */
 NODISCARD
-tidy_include* include_find_by_rel_path( CXTranslationUnit tu,
+tidy_include* include_find_by_rel_path( tidy_source const *source,
                                         char const *rel_path );
 
 /**
@@ -160,7 +160,7 @@ tidy_include* include_find_by_rel_path( CXTranslationUnit tu,
  * @remarks Since multiple files can have the same relative path, ones
  * _without_ a proxy, if any, are preferred.
  *
- * @param tu The translation unit of the source file being tidied.
+ * @param source The source file being tidied.
  * @param rel_path The relative path of the include file to find.
  * @return Returns the tidy_include corresponding to \a rel_path.
  *
@@ -168,7 +168,7 @@ tidy_include* include_find_by_rel_path( CXTranslationUnit tu,
  * @sa include_find_by_rel_path()
  */
 NODISCARD
-tidy_include* include_find_or_add_by_rel_path( CXTranslationUnit tu,
+tidy_include* include_find_or_add_by_rel_path( tidy_source const *source,
                                                char const *rel_path );
 
 /**

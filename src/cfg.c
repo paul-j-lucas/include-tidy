@@ -2202,7 +2202,9 @@ bool cfg_is_standard_include( char const *rel_path, enum CXLanguageKind lang ) {
           is_standard_include( rel_path, &std_c_includes );
 }
 
-CXFile cfg_symbol_get_include( CXTranslationUnit tu, char const *sym_name ) {
+CXFile cfg_symbol_get_include( tidy_source const *source,
+                               char const *sym_name ) {
+  assert( source != NULL );
   assert( sym_name != NULL );
 
   cfg_symbol const find_csym = { .sym_name = sym_name };
@@ -2218,7 +2220,7 @@ CXFile cfg_symbol_get_include( CXTranslationUnit tu, char const *sym_name ) {
     char const *const rel_path =
       *(char const**)array_at_nc( &found_csym->header_rel_paths, i );
 
-    tidy_include *include = include_find_or_add_by_rel_path( tu, rel_path );
+    tidy_include *include = include_find_or_add_by_rel_path( source, rel_path );
     if ( include == NULL )
       continue;
     include = include_get_proxy( include );

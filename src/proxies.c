@@ -169,7 +169,7 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
       // This handles a case similar to the above except check to see if the
       // standard C++ wrapper has been included at all.
       //
-      proxy = include_find_by_rel_path( source->tu, cxx_path_buf.str );
+      proxy = include_find_by_rel_path( source, cxx_path_buf.str );
     }
   }
   strbuf_cleanup( &cxx_path_buf );
