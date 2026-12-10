@@ -98,6 +98,19 @@ enum cfg_opts {
 };
 
 /**
+ * Attributes for a source file in a configuration file.
+ *
+ * @note Only #ATTR_HEADER_FIRST and #ATTR_HEADER_KEEP can be combined.
+ */
+enum cfg_source_attr {
+  ATTR_NONE         = 0,                ///< No attribute.
+  ATTR_IGNORE       = 1 << 0,           ///< Ignore this path.
+  ATTR_HEADER_ELIDE = 1 << 1,           ///< Elide header even if needed.
+  ATTR_HEADER_FIRST = 1 << 2,           ///< Put this header first.
+  ATTR_HEADER_KEEP  = 1 << 3,           ///< Keep header even if unneeded.
+};
+
+/**
  * Table kind.
  */
 enum cfg_table_kind {
@@ -106,20 +119,6 @@ enum cfg_table_kind {
   TABLE_HEADER  = 1 << 1,               ///< Header table.
   TABLE_SOURCE  = 1 << 2,               ///< Source table.
   TABLE_SYMBOL  = 1 << 3                ///< Symbol table.
-};
-
-/**
- * Attributes for a source file in a configuration file.
- *
- * @note Only #ATTR_HEADER_FIRST and #ATTR_HEADER_KEEP can be set
- * simultaneously.
- */
-enum source_attr {
-  ATTR_NONE         = 0,                ///< No attribute.
-  ATTR_IGNORE       = 1 << 0,           ///< Ignore this path.
-  ATTR_HEADER_ELIDE = 1 << 1,           ///< Elide header even if needed.
-  ATTR_HEADER_FIRST = 1 << 2,           ///< Put this header first.
-  ATTR_HEADER_KEEP  = 1 << 3,           ///< Keep header even if unneeded.
 };
 
 /// @cond DOXYGEN_IGNORE
@@ -134,9 +133,9 @@ typedef enum    cfg_opts          cfg_opts;
 typedef struct  cfg_parse_fn_args cfg_parse_fn_args;
 typedef struct  cfg_path_attr     cfg_path_attr;
 typedef struct  cfg_source        cfg_source;
+typedef enum    cfg_source_attr   cfg_source_attr;
 typedef struct  cfg_symbol        cfg_symbol;
 typedef enum    cfg_table_kind    cfg_table_kind;
-typedef enum    source_attr       source_attr;
 
 /**
  * Signature for a function that parses the value of a configuration key.
@@ -192,10 +191,10 @@ struct cfg_path_attr {
    *
    * @endparblock
    */
-  char const   *rel_path;
+  char const     *rel_path;
 
-  source_attr   attr;                   ///< The attribute that applies.
-  unsigned      last_mod_layer_id;      ///< Layer that modified \ref attr.
+  cfg_source_attr attr;                 ///< The attribute that applies.
+  unsigned        last_mod_layer_id;    ///< Layer that modified \ref attr.
 };
 
 /**
@@ -261,7 +260,7 @@ struct cfg_source {
    *
    * @note Mutually exclusive with \ref assoc_rel_path.
    */
-  char const   *proxy_rel_path;
+  char const     *proxy_rel_path;
 
   /**
    * In addition to \ref attr, a configuration file source path can have
@@ -289,11 +288,11 @@ struct cfg_source {
    *
    * @note Elements are of type cfg_path_attr.
    */
-  hash_table_t  rel_path_attr_set;
+  hash_table_t    rel_path_attr_set;
 
-  source_attr   attr;                   ///< Attributes, if any.
-  unsigned      last_mod_layer_id;      ///< Layer that modified \ref attr.
-  unsigned      proxy_layer_id;         ///< Layer that set \a proxy_rel_path.
+  cfg_source_attr attr;                 ///< Attributes, if any.
+  unsigned        last_mod_layer_id;    ///< Layer that modified \ref attr.
+  unsigned        proxy_layer_id;       ///< Layer that set \a proxy_rel_path.
 };
 
 /**
@@ -368,6 +367,9 @@ static void         comment_symbols_parse( cfg_parse_fn_args const* );
 NODISCARD
 static FILE*        cfg_open( char const*, cfg_opts );
 
+static bool         cfg_source_attr_combine( cfg_source_attr, cfg_source_attr,
+                                             bool );
+static char const*  cfg_source_attr_str( cfg_source_attr );
 static void         cfg_source_cleanup( cfg_source* );
 
 static void         cfg_symbol_cleanup( cfg_symbol* );
@@ -396,11 +398,6 @@ static void         print_invalid_value( cfg_parse_fn_args const*,
                                          toml_value const*, toml_type );
 static void         proxy_parse( cfg_parse_fn_args const* );
 static void         proxy_parse_string( cfg_parse_fn_args const* );
-static void         source_attr_merge( cfg_parse_fn_args const*, char const*,
-                                       toml_loc const*, source_attr*, unsigned*,
-                                       source_attr, bool );
-static bool         source_attr_simultaneous( source_attr, source_attr, bool );
-static char const*  source_attr_str( source_attr );
 static void         stats_print( verbose_stat_ctx* );
 static void         std_c_includes_parse( cfg_parse_fn_args const* );
 static void         std_cxx_includes_parse( cfg_parse_fn_args const* );
@@ -1155,6 +1152,87 @@ static bool cfg_read_files( void ) {
 }
 
 /**
+ * Merges \a attr into \a *pcur_attr.  A conflict is an error or a duplicate a
+ * warning only if \a *pcur_attr was set in the same layer; across layers, the
+ * current (higher-priority) layer wins.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param rel_path The relative path of the file being modified.
+ * @param rel_path_loc The location of \a rel_path.
+ * @param pcur_attr A pointer to the current attribute(s) to merge into.
+ * @param plast_mod_layer_id A pointer to the layer that last modified \a
+ * *pcur_attr.  It's updated only if the merge happens.
+ * @param attr The attribute to merge.
+ * @param is_header If `true`, the file is a header.
+ */
+static void cfg_source_attr_merge( cfg_parse_fn_args const *cfg,
+                                   char const *rel_path,
+                                   toml_loc const *rel_path_loc,
+                                   cfg_source_attr *pcur_attr,
+                                   unsigned *plast_mod_layer_id,
+                                   cfg_source_attr attr, bool is_header ) {
+  assert( cfg != NULL );
+  assert( rel_path != NULL );
+  assert( rel_path_loc != NULL );
+  assert( pcur_attr != NULL );
+  assert( plast_mod_layer_id != NULL );
+
+  if ( *plast_mod_layer_id == cfg->layer_id ) {
+    // Conflicts matter only within the same layer.
+
+    if ( !cfg_source_attr_combine( *pcur_attr, attr, is_header ) ) {
+      print_file_error(
+        cfg->cfg_path, rel_path_loc->line, rel_path_loc->col,
+        "\"%s\" for \"%s\" incompatible with previous \"%s\"\n",
+        cfg->key->name, rel_path, cfg_source_attr_str( *pcur_attr )
+      );
+      ++error_count;
+      return;
+    }
+
+    if ( (*pcur_attr & attr) == attr ) {
+      print_file_warning(
+        cfg->cfg_path, rel_path_loc->line, rel_path_loc->col,
+        "\"%s\": \"%s\" specified more than once\n",
+        cfg->key->name, rel_path
+      );
+      ++warning_count;
+      return;
+    }
+  }
+
+  //
+  // Across layers, the current (higher-priority) layer wins: keep the old
+  // attributes only if they can coexist with the new one.
+  //
+  if ( cfg_source_attr_combine( *pcur_attr, attr, is_header ) )
+    *pcur_attr |= attr;
+  else
+    *pcur_attr = attr;
+  *plast_mod_layer_id = cfg->layer_id;
+}
+
+/**
+ * Gets whether two cfg_source_attr values can be combined for the same file.
+ *
+ * @param i_sa The first cfg_source_attr.
+ * @param j_sa The second cfg_source_attr.
+ * @param is_header If `true`, the file is a header.
+ * @return Returns `true` only if \a i_sa and \a j_sa can be combined.
+ */
+NODISCARD
+static bool cfg_source_attr_combine( cfg_source_attr i_sa, cfg_source_attr j_sa,
+                                     bool is_header ) {
+  unsigned const both = i_sa | j_sa;
+  if ( is_01_bit( both ) )
+    return true;
+  if ( (both & ATTR_HEADER_ELIDE) != 0 )
+    return false;                       // elide is exclusive
+  // What remains is some combination of IGNORE, FIRST, and KEEP.
+  return (both & ATTR_IGNORE) == 0 || is_header;
+}
+
+/**
  * Cleans-up a cfg_source.
  *
  * @param csrc The cfg_source to clean-up.
@@ -1172,6 +1250,41 @@ static void cfg_source_cleanup( cfg_source *csrc ) {
 }
 
 /**
+ * Gets the string representation of \a attr.
+ *
+ * @param attr The cfg_source_attr to get the string for.
+ * @return Returns said string.
+ */
+NODISCARD
+static char const* cfg_source_attr_str( cfg_source_attr attr ) {
+  switch ( STATIC_CAST( unsigned, attr ) ) {
+    case ATTR_NONE:
+      return "";
+    case ATTR_IGNORE:
+      return "+ignore";
+    case ATTR_HEADER_ELIDE:
+      return "+elide";
+    case ATTR_HEADER_FIRST:
+      return "+first";
+    case ATTR_HEADER_KEEP:
+      return "+keep";
+
+    case ATTR_HEADER_FIRST | ATTR_HEADER_KEEP:
+      return "+first +keep";
+
+    case ATTR_IGNORE | ATTR_HEADER_FIRST:
+      return "+ignore +first";
+    case ATTR_IGNORE | ATTR_HEADER_KEEP:
+      return "+ignore +keep";
+    case ATTR_IGNORE | ATTR_HEADER_FIRST | ATTR_HEADER_KEEP:
+      return "+ignore +first +keep";
+
+    default:
+      UNEXPECTED_INT_VALUE( attr );
+  } // switch
+}
+
+/**
  * Dumps \a csrc.
  *
  * @param csrc The cfg_source to dump.
@@ -1181,8 +1294,8 @@ static void cfg_source_dump( cfg_source const *csrc ) {
 
   typedef struct source_attr_map source_attr_map;
   struct source_attr_map {
-    source_attr   attr;
-    char const   *attr_str;
+    cfg_source_attr   attr;
+    char const       *attr_str;
   };
 
   static source_attr_map const SOURCE_ATTR_MAP[] = {
@@ -1220,7 +1333,7 @@ static void cfg_source_dump( cfg_source const *csrc ) {
     for ( size_t i = 0; i < rel_path_attr_array.len; ++i ) {
       cfg_path_attr const *const pa = array_at_nc( &rel_path_attr_array, i );
       printf(
-        " path-attr \"%s\" = %s", pa->rel_path, source_attr_str( pa->attr )
+        " path-attr \"%s\" = %s", pa->rel_path, cfg_source_attr_str( pa->attr )
       );
     } // for
 
@@ -1295,7 +1408,7 @@ static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
                                    char const *rel_path,
                                    toml_loc const *rel_path_loc,
                                    char const *scope_rel_path,
-                                   source_attr attr ) {
+                                   cfg_source_attr attr ) {
   assert( cfg != NULL );
   assert( rel_path != NULL );
   assert( rel_path_loc != NULL );
@@ -1318,7 +1431,7 @@ static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
     pa->rel_path = strdup_or_exit( pa->rel_path );
   }
   else {
-    source_attr_merge(
+    cfg_source_attr_merge(
       cfg, rel_path, rel_path_loc, &pa->attr, &pa->last_mod_layer_id, attr,
       /*is_header=*/true
     );
@@ -1339,7 +1452,7 @@ static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
 static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
                                   char const *rel_path,
                                   toml_loc const *rel_path_loc,
-                                  source_attr attr, bool is_add,
+                                  cfg_source_attr attr, bool is_add,
                                   bool as_header ) {
   assert( cfg != NULL );
   assert( rel_path != NULL );
@@ -1381,7 +1494,7 @@ static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
     is_header = ext == NULL || ext[0] == 'h';
   }
 
-  source_attr_merge(
+  cfg_source_attr_merge(
     cfg, rel_path, rel_path_loc, &csrc->attr, &csrc->last_mod_layer_id, attr,
     is_header
   );
@@ -1690,7 +1803,7 @@ static char const* home_dir( void ) {
  * @param attr The attribute to apply to the include.
  */
 static void include_attr_parse_string( cfg_parse_fn_args const *cfg,
-                                       source_attr attr ) {
+                                       cfg_source_attr attr ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
 
@@ -1739,124 +1852,6 @@ static bool is_standard_include( char const *rel_path,
   } // for
 
   return false;
-}
-
-/**
- * Merges \a attr into \a *pcur_attr.  A conflict is an error or a duplicate a
- * warning only if \a *pcur_attr was set in the same layer; across layers, the
- * current (higher-priority) layer wins.
- *
- * @param cfg The cfg_parse_fn_args to use.
- * @param rel_path The relative path of the file being modified.
- * @param rel_path_loc The location of \a rel_path.
- * @param pcur_attr A pointer to the current attribute(s) to merge into.
- * @param plast_mod_layer_id A pointer to the layer that last modified \a
- * *pcur_attr.  It's updated only if the merge happens.
- * @param attr The attribute to merge.
- * @param is_header If `true`, the file is a header.
- */
-static void source_attr_merge( cfg_parse_fn_args const *cfg,
-                               char const *rel_path,
-                               toml_loc const *rel_path_loc,
-                               source_attr *pcur_attr,
-                               unsigned *plast_mod_layer_id,
-                               source_attr attr, bool is_header ) {
-  assert( cfg != NULL );
-  assert( rel_path != NULL );
-  assert( rel_path_loc != NULL );
-  assert( pcur_attr != NULL );
-  assert( plast_mod_layer_id != NULL );
-
-  if ( *plast_mod_layer_id == cfg->layer_id ) {
-    // Conflicts matter only within the same layer.
-
-    if ( !source_attr_simultaneous( *pcur_attr, attr, is_header ) ) {
-      print_file_error(
-        cfg->cfg_path, rel_path_loc->line, rel_path_loc->col,
-        "\"%s\" for \"%s\" incompatible with previous \"%s\"\n",
-        cfg->key->name, rel_path, source_attr_str( *pcur_attr )
-      );
-      ++error_count;
-      return;
-    }
-
-    if ( (*pcur_attr & attr) == attr ) {
-      print_file_warning(
-        cfg->cfg_path, rel_path_loc->line, rel_path_loc->col,
-        "\"%s\": \"%s\" specified more than once\n",
-        cfg->key->name, rel_path
-      );
-      ++warning_count;
-      return;
-    }
-  }
-
-  //
-  // Across layers, the current (higher-priority) layer wins: keep the old
-  // attributes only if they can coexist with the new one.
-  //
-  if ( source_attr_simultaneous( *pcur_attr, attr, is_header ) )
-    *pcur_attr |= attr;
-  else
-    *pcur_attr = attr;
-  *plast_mod_layer_id = cfg->layer_id;
-}
-
-/**
- * Gets whether two source_attr values can be set simultaneously for the same
- * file.
- *
- * @param i_sa The first source_attr.
- * @param j_sa The second source_attr.
- * @param is_header If `true`, the file is a header.
- * @return Returns `true` only if \a i_sa and \a j_sa can be set
- * simultaneously.
- */
-NODISCARD
-static bool source_attr_simultaneous( source_attr i_sa, source_attr j_sa,
-                                      bool is_header ) {
-  unsigned const both = i_sa | j_sa;
-  if ( is_01_bit( both ) )
-    return true;
-  if ( (both & ATTR_HEADER_ELIDE) != 0 )
-    return false;                       // elide is exclusive
-  // What remains is some combination of IGNORE, FIRST, and KEEP.
-  return (both & ATTR_IGNORE) == 0 || is_header;
-}
-
-/**
- * Gets the string representation of \a attr.
- *
- * @param attr The source_attr to get the string for.
- * @return Returns said string.
- */
-NODISCARD
-static char const* source_attr_str( source_attr attr ) {
-  switch ( STATIC_CAST( unsigned, attr ) ) {
-    case ATTR_NONE:
-      return "";
-    case ATTR_IGNORE:
-      return "+ignore";
-    case ATTR_HEADER_ELIDE:
-      return "+elide";
-    case ATTR_HEADER_FIRST:
-      return "+first";
-    case ATTR_HEADER_KEEP:
-      return "+keep";
-
-    case ATTR_HEADER_FIRST | ATTR_HEADER_KEEP:
-      return "+first +keep";
-
-    case ATTR_IGNORE | ATTR_HEADER_FIRST:
-      return "+ignore +first";
-    case ATTR_IGNORE | ATTR_HEADER_KEEP:
-      return "+ignore +keep";
-    case ATTR_IGNORE | ATTR_HEADER_FIRST | ATTR_HEADER_KEEP:
-      return "+ignore +first +keep";
-
-    default:
-      UNEXPECTED_INT_VALUE( attr );
-  } // switch
 }
 
 /**
@@ -2463,7 +2458,7 @@ void cfg_include_set_attr( tidy_include *include ) {
   if ( entry == NULL )
     return;
   cfg_source const *const found_source = HT_DINT( entry );
-  source_attr attr = found_source->attr;
+  cfg_source_attr attr = found_source->attr;
 
   //
   // If the file being tidied has a scope for this include, its attribute
@@ -2474,7 +2469,7 @@ void cfg_include_set_attr( tidy_include *include ) {
     entry = ht_table_find( &found_source->rel_path_attr_set, &find_pa );
     if ( entry != NULL ) {
       cfg_path_attr const *const pa = HT_DINT( entry );
-      attr = source_attr_simultaneous( attr, pa->attr, /*is_header=*/true ) ?
+      attr = cfg_source_attr_combine( attr, pa->attr, /*is_header=*/true ) ?
         (attr | pa->attr) : pa->attr;
     }
   }
