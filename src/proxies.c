@@ -28,6 +28,7 @@
 #include "proxies.h"
 #include "cfg.h"
 #include "include.h"
+#include "lang.h"
 #include "path_util.h"
 #include "source.h"
 #include "strbuf.h"
@@ -78,6 +79,39 @@ static bool get_cxx_header( char const *c_name, strbuf_t *rv_path_buf ) {
 }
 
 /**
+ * Gets the name of the standard C++ header that \a basename is likely an
+ * implementation detail of, e.g., given `vector.h` (as from libc++'s
+ * `__vector/vector.h`), gets `vector`.
+ *
+ * @param basename The basename of the (non-standard) implementation header.
+ * @param rv_path_buf A path buffer to receive the standard header name, if
+ * any.
+ * @return Returns `true` only if \a basename has a header extension and its
+ * name without that extension is a standard header.
+ */
+NODISCARD
+static bool get_std_header( char const *basename, strbuf_t *rv_path_buf ) {
+  assert( basename != NULL );
+  assert( rv_path_buf != NULL );
+
+  char const *const ext = path_ext( basename );
+  if ( ext == NULL )
+    return false;
+  tidy_ext const *const text = ext_find( ext );
+  if ( text == NULL )
+    return false;
+  if ( !text->is_header )
+    return false;
+
+  char const *const dot = ext - 1;
+  size_t const base_len = STATIC_CAST( size_t, dot - basename );
+  assert( base_len > 0 );
+
+  strbuf_putsn( rv_path_buf, basename, base_len );
+  return cfg_is_standard_include( rv_path_buf->str, CXLanguage_CPlusPlus );
+}
+
+/**
  * Visits each `#include` directive in a translation unit for initializing
  * implicit include proxies.
  *
@@ -113,7 +147,34 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
   assert( data != NULL );
   tidy_source const *const source = data;
 
+  bool const is_included_std =
+    cfg_is_standard_include( included->rel_path, source->lang );
+
   tidy_include *proxy = NULL;
+
+  if ( source->lang == CXLanguage_CPlusPlus && !is_included_std ) {
+    //
+    // This handles a case like:
+    //
+    //      </usr/include/functional>
+    //        </usr/include/__vector/vector.h>
+    //
+    // That is, a non-standard implementation header whose basename minus its
+    // extension is the name of a standard header.  That standard header
+    // (here, <vector>) is a better proxy than whatever standard header
+    // happened to include it first, regardless of whether it was included
+    // at all.
+    //
+    // This must precede the !is_included_std check below that would
+    // otherwise make the includer the proxy.
+    //
+    strbuf_t std_path_buf = STRBUF_INIT();
+    if ( get_std_header( included->basename, &std_path_buf ) )
+      proxy = include_find_or_add_by_rel_path( source, std_path_buf.str );
+    strbuf_cleanup( &std_path_buf );
+    if ( proxy != NULL )
+      goto done;
+  }
 
   if (// This handles a case like:
       //
@@ -124,7 +185,7 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
       // isn't a standard header.  The standard header should be a proxy for
       // the implementation header.
       //
-      !cfg_is_standard_include( included->rel_path, source->lang ) ||
+      !is_included_std ||
 
       // This handles a case like:
       //
