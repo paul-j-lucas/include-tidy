@@ -121,6 +121,9 @@ bool path_ends_with( char const *path, size_t path_len, char const *end_path,
 /**
  * Gets the filename extension of \a path, if any.
  *
+ * @note A path like `.x` is considered to be a hidden path with no extension.
+ * However, a path like `.x.y` has an extension of `y`.
+ *
  * @param path The path to get the filename extension of.
  * @return Returns a pointer into \a path pointing at the first character of
  * the extension (not the dot) or NULL if \a path has no extension.

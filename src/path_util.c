@@ -124,7 +124,7 @@ char const* path_ext( char const *path ) {
   // Do path_basename() first for a case like "a.b/c".
   char const *const base_name = path_basename( path );
   char const *const dot = strrchr( base_name, '.' );
-  return dot != NULL && dot[1] != '\0' ? dot + 1 : NULL;
+  return dot != NULL && dot != base_name && dot[1] != '\0' ? dot + 1 : NULL;
 }
 
 bool path_is_local( char const *abs_path ) {
