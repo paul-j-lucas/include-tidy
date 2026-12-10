@@ -1,5 +1,7 @@
 2026-12-10  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * cli_options.c, include.c, lang.c, lang.h: Broke out tidy_ext.
+   * proxies.c: get_cxx_header() now returns bool.
    * cfg.c: Now properly handle source attribute scoping to files.
 
 2026-12-09  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
