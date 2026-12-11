@@ -118,27 +118,18 @@ CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr ) {
   if ( kind != CXCursor_ClassTemplate )
     return clang_getNullCursor();
 
-  CXType type = clang_getCanonicalType( clang_getCursorType( parent_csr ) );
-  for (;;) {                            // T*, T&, T&&, T[] -> T
-    switch ( type.kind ) {
-      case CXType_Pointer:
-      case CXType_LValueReference:
-      case CXType_RValueReference:
-        type = clang_getCanonicalType( clang_getPointeeType( type ) );
-        continue;
-      case CXType_ConstantArray:
-      case CXType_IncompleteArray:
-        type = clang_getCanonicalType( clang_getArrayElementType( type ) );
-        continue;
-      default:
-        break;
-    } // switch
-    break;
-  } // for
+  CXCursor type_csr = tidy_Cursor_getUnderlyingType( parent_csr );
+  if ( tidy_Cursor_isInvalid( type_csr ) )
+    return clang_getNullCursor();       // LCOV_EXCL_LINE
+
+  //
+  // tidy_Cursor_getUnderlyingType() stops at typedefs, so see through them;
+  // but a typedef may itself be of a pointer, reference, or array.
+  //
+  CXType const type = clang_getCanonicalType( clang_getCursorType( type_csr ) );
   if ( type.kind != CXType_Record )
     return clang_getNullCursor();
-
-  CXCursor const type_csr = clang_getTypeDeclaration( type );
+  type_csr = clang_getTypeDeclaration( type );
   if ( tidy_Cursor_isInvalid( type_csr ) )
     return clang_getNullCursor();       // LCOV_EXCL_LINE
 
@@ -151,10 +142,10 @@ CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr ) {
   if ( tidy_Cursor_isInvalid( pattern_csr ) )
     return clang_getNullCursor();       // not a specialization
 
-  CXCursor primary_csr, spec_csr;
+  CXCursor prim_csr, spec_csr;
   kind = clang_getCursorKind( pattern_csr );
   if ( kind == CXCursor_ClassTemplatePartialSpecialization ) {
-    primary_csr = clang_getSpecializedCursorTemplate( pattern_csr );
+    prim_csr = clang_getSpecializedCursorTemplate( pattern_csr );
     spec_csr = pattern_csr;
   }
   else {
@@ -165,17 +156,19 @@ CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr ) {
     // own location.
     //
     CXSourceLocation const type_loc = clang_getCursorLocation( type_csr );
-    CXSourceLocation const pattern_loc =
-      clang_getCursorLocation( pattern_csr );
-    CXCursor const pattern_def_csr = clang_getCursorDefinition( pattern_csr );
-    if ( clang_equalLocations( type_loc, pattern_loc ) ||
-         ( !tidy_Cursor_isInvalid( pattern_def_csr ) &&
-           clang_equalLocations(
-             type_loc, clang_getCursorLocation( pattern_def_csr )
-           ) ) ) {
+    CXSourceLocation const pattern_loc = clang_getCursorLocation( pattern_csr );
+    if ( clang_equalLocations( type_loc, pattern_loc ) )
       return clang_getNullCursor();     // implicit instantiation
+
+    CXCursor const pattern_def_csr = clang_getCursorDefinition( pattern_csr );
+    if ( !tidy_Cursor_isInvalid( pattern_def_csr ) ) {
+      CXSourceLocation const pattern_def_loc =
+        clang_getCursorLocation( pattern_def_csr );
+      if ( clang_equalLocations( type_loc, pattern_def_loc ) )
+        return clang_getNullCursor();   // implicit instantiation
     }
-    primary_csr = pattern_csr;
+
+    prim_csr = pattern_csr;
     spec_csr = type_csr;
   }
 
@@ -183,10 +176,10 @@ CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr ) {
   // Make sure it's a specialization of the template actually referenced, not,
   // e.g., std::vector in: std::vector<std::less<char const*>>.
   //
-  if ( !clang_equalCursors( clang_getCanonicalCursor( primary_csr ),
-                            clang_getCanonicalCursor( tmpl_csr ) ) ) {
+  CXCursor const canon_prim_csr = clang_getCanonicalCursor( prim_csr );
+  CXCursor const canon_tmpl_csr = clang_getCanonicalCursor( tmpl_csr );
+  if ( !clang_equalCursors( canon_prim_csr, canon_tmpl_csr ) )
     return clang_getNullCursor();
-  }
 
   CXCursor const spec_def_csr = clang_getCursorDefinition( spec_csr );
   if ( !tidy_Cursor_isInvalid( spec_def_csr ) )
@@ -197,11 +190,13 @@ CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr ) {
     tmpl_def_csr = tmpl_csr;
 
   CXFile const spec_file = tidy_getCursorLocation_File( spec_csr );
-  CXFile const tmpl_file = tidy_getCursorLocation_File( tmpl_def_csr );
-  if ( spec_file == NULL || tmpl_file == NULL ||
-       clang_File_isEqual( spec_file, tmpl_file ) ) {
+  if ( spec_file == NULL )
     return clang_getNullCursor();
-  }
+  CXFile const tmpl_file = tidy_getCursorLocation_File( tmpl_def_csr );
+  if ( tmpl_file == NULL )
+    return clang_getNullCursor();
+  if ( clang_File_isEqual( spec_file, tmpl_file ) )
+    return clang_getNullCursor();
 
   return spec_csr;
 }
