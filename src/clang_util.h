@@ -194,12 +194,12 @@ NODISCARD
 char* tidy_Cursor_getScopedSpelling( CXCursor cursor );
 
 /**
- * If \a cursor represents either a pointer or reference, gets the cursor for
- * the type to which it either points to or refers, respectively.
+ * If \a cursor represents either an array, pointer, or reference, gets the
+ * cursor for either the element type or the type to which it either points to
+ * or refers, respectively.
  *
  * @param cursor The cursor.
- * @return Returns the cursor for the type to which \a cursor either points to
- * or refers, respectively; or \a cursor if it's neither a pointer nor
+ * @return Returns said cursor; or \a cursor if it's not an array, pointer, nor
  * reference.
  */
 NODISCARD

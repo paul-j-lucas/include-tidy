@@ -625,6 +625,12 @@ CXCursor tidy_Cursor_getUnderlyingType( CXCursor cursor ) {
   CXType type = clang_getCursorType( cursor );
   for ( bool done = false; !done; ) {
     switch ( type.kind ) {
+      case CXType_ConstantArray:
+      case CXType_DependentSizedArray:
+      case CXType_IncompleteArray:
+      case CXType_VariableArray:
+        type = clang_getArrayElementType( type );
+        break;
       case CXType_Pointer:
         type = clang_getPointeeType( type );
         break;
