@@ -670,8 +670,7 @@ static bool toml_string_array_parse( cfg_parse_fn_args const *cfg,
         ok = false;
         continue;
       }
-      *(char**)array_push_back( &array ) = a_value->s;
-      a_value->s = NULL;                // steal value's string
+      *(char**)array_push_back( &array ) = str_move( &a_value->s );
     } // for
   }
 
