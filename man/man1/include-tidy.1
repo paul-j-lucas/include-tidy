@@ -736,9 +736,17 @@ then the table name
 .I must
 be quoted.
 .PP
-Neither the order of the tables in a file
-nor the keys in a table matters.
-The type of table is determined
+The order of the tables doesn't matter
+except for the
+.B includes
+key
+(under
+.BR "Symbol Tables" ).
+The order of the keys in a table doesn't matter.
+.PP
+For tables other than the
+.BR "include-tidy Table" ,
+the type of table is determined
 by the first key in it
 since no two table types
 share keys.
@@ -1123,14 +1131,18 @@ Note that:
 .RS 5
 .cS
 [\f2symbol\fP]
-includes = [ "\f2header.h\fP" ]
+includes = [ "\f2header-1.h\fP", "\f2header-2.h\fP" ]
 .cE 0
 .RE
 .IP
-is equivalent to:
+is equivalent to
+(in this order):
 .RS 5
 .cS
-[\f2header.h\fP]
+[\f2header-1.h\fP]
+declares-symbols = [ "\f2symbol\fP" ]
+
+[\f2header-2.h\fP]
 declares-symbols = [ "\f2symbol\fP" ]
 .cE 0
 .RE
