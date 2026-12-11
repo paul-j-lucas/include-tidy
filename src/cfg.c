@@ -1025,9 +1025,8 @@ static void cfg_parse( char const *cfg_path, FILE *cfg_file,
       // A key can be allowed in the include-tidy table and in others (e.g.,
       // "keep-includes"), so consider only the kinds relevant to this table.
       //
-      cfg_table_kind const key_kinds =
-        found_key->ok_table_kinds &
-        (is_it_table ? TABLE_TIDY : TABLE_HEADER_OR_SOURCE | TABLE_SYMBOL);
+      cfg_table_kind const key_kinds = found_key->ok_table_kinds &
+        (is_it_table ? TABLE_TIDY : ~TO_UNSIGNED_EXPR( TABLE_TIDY ));
 
       if ( ok_table_kinds == TABLE_NONE && key_kinds == TABLE_NONE ) {
         // This isn't the include-tidy table, yet this (first) key is allowed
