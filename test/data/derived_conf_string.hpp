@@ -10,7 +10,6 @@
 #define swishxx_derived_conf_string_hpp
 
 #include "conf_string.hpp"
-#include "conf_var.hpp"
 
 #include <string>
 
