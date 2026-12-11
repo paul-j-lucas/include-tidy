@@ -558,7 +558,8 @@ static enum CXChildVisitResult includes_init_visitor( CXCursor cursor,
                                                       CXClientData data ) {
   (void)parent_csr;
 
-  if ( clang_getCursorKind( cursor ) != CXCursor_InclusionDirective )
+  enum CXCursorKind const kind = clang_getCursorKind( cursor );
+  if ( kind != CXCursor_InclusionDirective )
     goto skip;
 
   assert( data != NULL );
