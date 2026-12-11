@@ -547,6 +547,26 @@ static void includes_cleanup( void ) {
 /**
  * Visits each `#include` directive in a translation unit to initialize \ref
  * include_set.
+
+ * @remarks
+ * @parblock
+ * This `CXCursorVisitor` for `clang_visitChildren()` is used rather than a
+ * `CXInclusionVisitor` for `clang_getInclusions()` because the latter reports
+ * only headers that Clang actually entered.  Once a header having either an
+ * include guard has been entered, Clang's multiple-include optimization skips
+ * every subsequent `#include`, so `clang_getInclusions()` never reports those.
+ * In contrast, `clang_visitChildren()` will visit _every_ `#include`.  This is
+ * necessary to:
+ *
+ *  + Detect duplicate direct `#include`s.
+ *
+ *  + Handle a header that's initially included indirectly but later included
+ *    directly.
+ *
+ *  + Not consider a symbolic or hard link to an already included file to be a
+ *    duplicate.
+ *
+ * @endparblock
  *
  * @param cursor The cursor for the symbol in the AST being visited.
  * @param parent_csr Not used.
@@ -575,23 +595,6 @@ static enum CXChildVisitResult includes_init_visitor( CXCursor cursor,
     includer_loc, &includer_file, &include_line, &include_col,
     /*offset=*/NULL
   );
-
-  if ( included_file == NULL ) {
-    CXString const    included_name_cxs = clang_getCursorSpelling( cursor );
-    char const *const included_name = clang_getCString( included_name_cxs );
-    CXString const    includer_name_cxs = clang_getFileName( includer_file );
-    char const *const includer_name = clang_getCString( includer_name_cxs );
-
-    print_file_error(
-      includer_name, include_line, include_col,
-      "\"%s\": %s (missing -I option?)\n",
-      included_name, strerror( ENOENT )
-    );
-
-    clang_disposeString( included_name_cxs );
-    clang_disposeString( includer_name_cxs );
-    exit( EX_DATAERR );
-  }
 
   tidy_include *included;
   bool const inserted = include_insert(
