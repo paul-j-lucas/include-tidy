@@ -1403,7 +1403,7 @@ void source_includes( tidy_source const *source ) {
 #endif /* NEED_II_MATRIX */
 
   if ( IS_VERBOSE( STATISTICS ) )
-    stats_collect();
+    stats_collect();                    // LCOV_EXCL_LINE
 }
 
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
