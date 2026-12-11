@@ -1326,7 +1326,7 @@ static void cfg_source_dump( cfg_source const *csrc ) {
       *(cfg_path_attr*)array_push_back( &rel_path_attr_array ) = *pa;
 
     array_qsort(
-      &rel_path_attr_array, POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp )
+      &rel_path_attr_array, POINTER_CAST( array_cmp_fn_t, &str_ptr_cmp )
     );
 
     for ( size_t i = 0; i < rel_path_attr_array.len; ++i ) {
@@ -1514,7 +1514,9 @@ static void cfg_source_set_dump( void ) {
   for ( cfg_source const *csrc; (csrc = ht_iterator_next( &it )) != NULL; )
     *(cfg_source*)array_push_back( &cfg_source_array ) = *csrc;
 
-  array_qsort( &cfg_source_array, POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp ) );
+  array_qsort(
+    &cfg_source_array, POINTER_CAST( array_cmp_fn_t, &str_ptr_cmp )
+  );
 
   verbose_new_section( /*printed_header=*/NULL );
   verbose_printf( "configuration source paths:\n" );
@@ -1748,7 +1750,9 @@ static void cfg_symbol_set_dump( void ) {
   for ( cfg_symbol const *csym; (csym = ht_iterator_next( &it )) != NULL; )
     *(cfg_symbol*)array_push_back( &cfg_symbol_array ) = *csym;
 
-  array_qsort( &cfg_symbol_array, POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp ) );
+  array_qsort(
+    &cfg_symbol_array, POINTER_CAST( array_cmp_fn_t, &str_ptr_cmp )
+  );
 
   verbose_new_section( /*printed_header=*/NULL );
   verbose_printf( "configuration symbols:\n" );
