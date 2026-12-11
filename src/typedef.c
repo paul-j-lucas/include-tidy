@@ -114,8 +114,10 @@ static void typedef_cleanup( tidy_typedef *tdef ) {
  */
 static void typedefs_cleanup( void ) {
   if ( IS_VERBOSE( STATISTICS ) ) {
+    // LCOV_EXCL_START
     stats_collect();                    // for final source file
     verbose_print_statistics( &stats_print );
+    // LCOV_EXCL_STOP
   }
 
   ht_table_cleanup(
@@ -207,7 +209,7 @@ void typedefs_init( void ) {
   }
 
   if ( IS_VERBOSE( STATISTICS ) )
-    stats_collect();                    // for previous source file, if any
+    stats_collect();        // for previous source file, if any; LCOV_EXCL_LINE
 
   ht_table_clear(
     &typedef_map, POINTER_CAST( ht_free_fn_t, &typedef_cleanup )

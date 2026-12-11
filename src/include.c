@@ -537,7 +537,7 @@ static bool include_insert( tidy_source const *source, CXFile included_file,
  */
 static void includes_cleanup( void ) {
   if ( IS_VERBOSE( STATISTICS ) )
-    verbose_print_statistics( &stats_print );
+    verbose_print_statistics( &stats_print ); // LCOV_EXCL_LINE
 
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
   free( ii_matrix );

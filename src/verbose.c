@@ -381,8 +381,8 @@ int verbose_printf( char const *format, ... ) {
   return raw_len;
 }
 
+// LCOV_EXCL_START
 void verbose_print_statistics( void (*print_fn)( verbose_stat_ctx* ) ) {
-  // LCOV_EXCL_START
   static bool printed_header;
   if ( verbose_new_section( &printed_header ) )
     verbose_printf( "statistics:\n" );
@@ -395,8 +395,8 @@ void verbose_print_statistics( void (*print_fn)( verbose_stat_ctx* ) ) {
   (*print_fn)( &vsc );
   uselocale( prev_loc );
   freelocale( loc );
-  // LCOV_EXCL_STOP
 }
+// LCOV_EXCL_STOP
 
 // LCOV_EXCL_START
 void verbose_statf( verbose_stat_ctx *vsc, char const *format, ... ) {

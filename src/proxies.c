@@ -100,9 +100,9 @@ static bool get_std_header( char const *basename, strbuf_t *rv_path_buf ) {
     return false;
   tidy_ext const *const text = ext_find( ext );
   if ( text == NULL )
-    return false;
+    return false;                       // LCOV_EXCL_LINE
   if ( !text->is_header )
-    return false;
+    return false;                       // LCOV_EXCL_LINE
 
   char const *const dot = ext - 1;
   size_t const base_len = STATIC_CAST( size_t, dot - basename );

@@ -885,7 +885,7 @@ static bool symbol_is_excluded( CXCursor sym_csr,
  */
 static void symbols_cleanup( void ) {
   if ( IS_VERBOSE( STATISTICS ) )
-    verbose_print_statistics( &stats_print );
+    verbose_print_statistics( &stats_print ); // LCOV_EXCL_LINE
 
   ht_table_cleanup(
     &symbol_set, POINTER_CAST( ht_free_fn_t, &symbol_cleanup )

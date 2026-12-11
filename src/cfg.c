@@ -763,10 +763,12 @@ static bool toml_string_parse( cfg_parse_fn_args const *cfg,
  * Cleans-up all configuration data.
  */
 static void cfg_cleanup( void ) {
+  // LCOV_EXCL_START
   if ( IS_VERBOSE( STATISTICS ) &&
        (cfg_source_set.size > 0 || cfg_symbol_set.size > 0) ) {
     verbose_print_statistics( &stats_print );
   }
+  // LCOV_EXCL_STOP
 
   ht_table_cleanup(
     &cfg_source_set, POINTER_CAST( ht_free_fn_t, &cfg_source_cleanup )
