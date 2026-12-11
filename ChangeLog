@@ -1,5 +1,19 @@
+2026-12-11  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * include.c: include_file can no longer be NULL since diagnostics are
+     checked before this function is called.
+   * clang_util.c, include.c, util.h: Added CMP_3WAY.
+   * cfg.c, include.c, options.c, proxies.c, symbol.c, typedef.c, verbose.c:
+     Coverage exclusion comments.
+   * cfg.c: s/ht_cmp_fn_t/array_cmp_fn_t/
+   * cfg.c, config.out: Now dumping standard includes.
+   * cfg.c: Now using str_move().
+   * str_util.c, str_util.h, util.h: Added str_move().
+   * config.out, config.test: Added test for cfg dump.
+
 2026-12-10  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * man/man1/include-tidy.1, include.h: s/unnecessary/unneeded/
    * derived_conf_string.hpp: Updated test.
    * clang_util.c, clang_util.h: tidy_Cursor_getUnderlyingType() now works for
      arrays.
