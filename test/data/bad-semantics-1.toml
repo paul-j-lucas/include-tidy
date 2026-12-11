@@ -16,19 +16,22 @@ unknown = 0
 
 [empty]
 
-[minimal.c]
-associated-header = 0
-elide-includes = 0
-keep-includes = 0
+[header-1.h]
+align-column = 43
 
-[minimal.h]
+[header-2.h]
 first = 0
 keep = 0
 ignore-symbols = 0
 proxy = 0
 symbols = 0
 
-[symbol]
+[source-1.c]
+associated-header = 0
+elide-includes = 0
+keep-includes = 0
+
+[symbol_1]
 ignore-symbol = 0
 
 # vim:se et sw=2 ts=2:
