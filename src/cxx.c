@@ -113,6 +113,99 @@ static bool is_cxx_mbr_fn_iwyu_exc( CXCursor call_csr, CXCursor fn_csr ) {
 
 ////////// extern functions ///////////////////////////////////////////////////
 
+CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr ) {
+  enum CXCursorKind kind = clang_getCursorKind( tmpl_csr );
+  if ( kind != CXCursor_ClassTemplate )
+    return clang_getNullCursor();
+
+  CXType type = clang_getCanonicalType( clang_getCursorType( parent_csr ) );
+  for (;;) {                            // T*, T&, T&&, T[] -> T
+    switch ( type.kind ) {
+      case CXType_Pointer:
+      case CXType_LValueReference:
+      case CXType_RValueReference:
+        type = clang_getCanonicalType( clang_getPointeeType( type ) );
+        continue;
+      case CXType_ConstantArray:
+      case CXType_IncompleteArray:
+        type = clang_getCanonicalType( clang_getArrayElementType( type ) );
+        continue;
+      default:
+        break;
+    } // switch
+    break;
+  } // for
+  if ( type.kind != CXType_Record )
+    return clang_getNullCursor();
+
+  CXCursor const type_csr = clang_getTypeDeclaration( type );
+  if ( tidy_Cursor_isInvalid( type_csr ) )
+    return clang_getNullCursor();       // LCOV_EXCL_LINE
+
+  //
+  // For an explicit specialization or an implicit instantiation of the primary
+  // template, this returns the primary template; for an implicit instantiation
+  // of a partial specialization, this returns the partial specialization.
+  //
+  CXCursor const pattern_csr = clang_getSpecializedCursorTemplate( type_csr );
+  if ( tidy_Cursor_isInvalid( pattern_csr ) )
+    return clang_getNullCursor();       // not a specialization
+
+  CXCursor primary_csr, spec_csr;
+  kind = clang_getCursorKind( pattern_csr );
+  if ( kind == CXCursor_ClassTemplatePartialSpecialization ) {
+    primary_csr = clang_getSpecializedCursorTemplate( pattern_csr );
+    spec_csr = pattern_csr;
+  }
+  else {
+    //
+    // An implicit instantiation of the primary template has the location of
+    // the template (either the declaration found by lookup or the definition
+    // it was instantiated from) whereas an explicit specialization has its
+    // own location.
+    //
+    CXSourceLocation const type_loc = clang_getCursorLocation( type_csr );
+    CXSourceLocation const pattern_loc =
+      clang_getCursorLocation( pattern_csr );
+    CXCursor const pattern_def_csr = clang_getCursorDefinition( pattern_csr );
+    if ( clang_equalLocations( type_loc, pattern_loc ) ||
+         ( !tidy_Cursor_isInvalid( pattern_def_csr ) &&
+           clang_equalLocations(
+             type_loc, clang_getCursorLocation( pattern_def_csr )
+           ) ) ) {
+      return clang_getNullCursor();     // implicit instantiation
+    }
+    primary_csr = pattern_csr;
+    spec_csr = type_csr;
+  }
+
+  //
+  // Make sure it's a specialization of the template actually referenced, not,
+  // e.g., std::vector in: std::vector<std::less<char const*>>.
+  //
+  if ( !clang_equalCursors( clang_getCanonicalCursor( primary_csr ),
+                            clang_getCanonicalCursor( tmpl_csr ) ) ) {
+    return clang_getNullCursor();
+  }
+
+  CXCursor const spec_def_csr = clang_getCursorDefinition( spec_csr );
+  if ( !tidy_Cursor_isInvalid( spec_def_csr ) )
+    spec_csr = spec_def_csr;
+
+  CXCursor tmpl_def_csr = clang_getCursorDefinition( tmpl_csr );
+  if ( tidy_Cursor_isInvalid( tmpl_def_csr ) )
+    tmpl_def_csr = tmpl_csr;
+
+  CXFile const spec_file = tidy_getCursorLocation_File( spec_csr );
+  CXFile const tmpl_file = tidy_getCursorLocation_File( tmpl_def_csr );
+  if ( spec_file == NULL || tmpl_file == NULL ||
+       clang_File_isEqual( spec_file, tmpl_file ) ) {
+    return clang_getNullCursor();
+  }
+
+  return spec_csr;
+}
+
 bool is_cxx_arrow_iwyu_exc( CXCursor call_csr, CXCursor mbr_cls_csr ) {
   enum CXCursorKind const kind = clang_getCursorKind( call_csr );
   if ( kind != CXCursor_CallExpr )

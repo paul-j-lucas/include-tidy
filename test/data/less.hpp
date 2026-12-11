@@ -9,7 +9,6 @@
 #ifndef less_hpp
 #define less_hpp
 
-#include <cstddef>
 #include <cstring>
 #include <functional>
 

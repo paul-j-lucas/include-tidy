@@ -51,6 +51,43 @@
 ////////// extern functions ///////////////////////////////////////////////////
 
 /**
+ * Gets the cursor of the user-declared (explicit or partial) specialization of
+ * the C++ class template \a tmpl_csr that a `TemplateRef` actually resolves
+ * to, but only if that specialization is declared in a different header than
+ * the primary template.
+ *
+ * @par Example
+ * @parblock
+ * Given:
+ *
+ *      // less.hpp
+ *      #include <functional>
+ *      namespace std {
+ *        template<> struct less<char const*> { ... };
+ *      }
+ *
+ *      // test.cpp
+ *      #include "less.hpp"
+ *      std::less<char const*> const comparator;
+ *
+ * the `TemplateRef` for `less` references the primary template declared in
+ * (an implementation header of) `<functional>`, but the class actually used
+ * is the explicit specialization declared in `less.hpp`, hence `less.hpp` is
+ * the header that's needed.
+ * @endparblock
+ *
+ * @param parent_csr The parent cursor of the `TemplateRef`.
+ * @param tmpl_csr The cursor of the class template the `TemplateRef`
+ * references.
+ * @return Returns said cursor (its definition, if any) or the null cursor if
+ * either the type isn't a specialization of \a tmpl_csr, it's an implicit
+ * instantiation of the primary template, or the specialization is declared in
+ * the same file as the primary template.
+ */
+NODISCARD
+CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr );
+
+/**
  * Gets whether a call expression is via a C++ overloaded `operator->` and
  * whether it's a proxy for some other class and therefore constitites an
  * include-what-you-use (IWYU) exception.

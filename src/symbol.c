@@ -251,6 +251,8 @@ struct symbols_visit_data {
 
 ////////// local functions ////////////////////////////////////////////////////
 
+static void add_symbol_impl( char const*, char const*, CXFile,
+                             symbols_visit_data* );
 static void symbol_cleanup( tidy_symbol* );
 
 NODISCARD
@@ -289,18 +291,37 @@ static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
   assert( svd != NULL );
 
   tidy_typedef const *const found_tdef = typedef_find( sym_csr );
-  char *sym_name = found_tdef != NULL ?
+  char *const sym_name = found_tdef != NULL ?
     strdup_or_exit( found_tdef->alias_name ) :
     tidy_Cursor_getScopedSpelling( name_csr );
 
-  if ( cfg_symbol_is_ignored( sym_name ) )
-    goto done;
+  if ( cfg_symbol_is_ignored( sym_name ) ) {
+    free( sym_name );
+  }
+  else {
+    char *const usr = tidy_getCursorUSR( name_csr );
+    add_symbol_impl( sym_name, usr, sym_file, svd );
+  }
+}
 
-  tidy_symbol new_sym = {
-    .key = tidy_getCursorUSR( name_csr ),
-    .name = sym_name
-  };
-  sym_name = NULL;                      // new_sym owns this now
+/**
+ * Adds a symbol having the given name and key to the global set and marks the
+ * header that declares is as necessary.
+ *
+ * @param sym_name The name of the symbol.  Ownership is taken.
+ * @param sym_key The key (USR) of the symbol.  Ownership is taken.
+ * @param sym_file The file that contains the declaration of the symbol.
+ * @param svd The symbols_visit_data to use.
+ *
+ * @sa add_symbol()
+ */
+static void add_symbol_impl( char const *sym_name, char const *sym_key,
+                             CXFile sym_file, symbols_visit_data *svd ) {
+  assert( sym_name != NULL );
+  assert( sym_key != NULL );
+  assert( svd != NULL );
+
+  tidy_symbol new_sym = { .key = sym_key, .name = sym_name };
   ht_insert_rv_t const hti =
     ht_table_insert( &symbol_set, &new_sym, sizeof new_sym );
   tidy_symbol *const sym = HT_DINT( hti.entry );
@@ -314,10 +335,10 @@ static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
 
   if ( !hti.inserted ) {
     symbol_cleanup( &new_sym );
-    goto done;
+    return;
   }
   if ( to_include == NULL )
-    goto done;                          // LCOV_EXCL_LINE
+    return;                             // LCOV_EXCL_LINE
 
   if ( IS_VERBOSE( SYMBOLS ) ) {
     if ( verbose_new_section( &svd->printed_symbols_header  ) )
@@ -330,9 +351,6 @@ static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
       sym->name, delims[0], to_include_path, delims[1]
     );
   }
-
-done:
-  free( sym_name );
 }
 
 /**
@@ -640,6 +658,52 @@ CXCursor macro_Token_getScopedNameCursor( CXTranslationUnit tu,
 }
 
 /**
+ * Maybe adds a symbol for a C++ class template specialization to the global
+ * set and marks the header that declares it as necessary.
+ *
+ * @remarks
+ * @parblock
+ * This differs from maybe_add_symbol() in that:
+ *
+ *  + The name is the display name, e.g., `std::less<const char*>`, not
+ *    `std::less`, so a configuration file entry for the primary template
+ *    (e.g., `std::less` &rarr; `<functional>`) doesn't override the header
+ *    that declares the specialization.
+ *
+ *  + The key is the specialization's own USR since tidy_getCursorUSR() maps
+ *    specializations to their primary template.
+ *
+ * @endparblock
+ *
+ * @param spec_csr The cursor for the specialization.
+ * @param svd The symbols_visit_data to use.
+ *
+ * @sa cxx_get_specialization()
+ * @sa maybe_add_symbol()
+ */
+static void maybe_add_cxx_spec_symbol( CXCursor spec_csr,
+                                       symbols_visit_data *svd ) {
+  if ( symbol_is_excluded( spec_csr, svd ) )
+    return;
+  CXFile const spec_file = get_symbol_file( spec_csr, svd );
+  if ( spec_file == NULL )
+    return;
+
+  char *const sym_name = tidy_Cursor_getScopedDisplayName( spec_csr );
+  if ( cfg_symbol_is_ignored( sym_name ) ) {
+    free( sym_name );
+    return;
+  }
+
+  CXCursor const canon_csr = clang_getCanonicalCursor( spec_csr );
+  char *sym_key = tidy_dupCString( clang_getCursorUSR( canon_csr ) );
+  if ( sym_key == NULL )
+    sym_key = tidy_getCursorUSR( spec_csr );  // LCOV_EXCL_LINE
+
+  add_symbol_impl( sym_name, sym_key, spec_file, svd );
+}
+
+/**
  * Maybe adds a symbol to the global set and marks the header that declares is
  * as necessary.
  *
@@ -650,6 +714,8 @@ CXCursor macro_Token_getScopedNameCursor( CXTranslationUnit tu,
  * (and often is) the same as \a sym_csr.
  * @param sym_csr The cursor for the symbol to add.
  * @param svd The symbols_visit_data to use.
+ *
+ * @sa maybe_add_cxx_spec_symbol()
  */
 static void maybe_add_symbol( CXCursor name_csr, CXCursor sym_csr,
                               symbols_visit_data *svd ) {
@@ -1170,6 +1236,23 @@ static void visit_most_kinds( CXCursor cursor, CXCursor parent_csr,
           return;
         if ( is_cxx_mbr_or_base_iwyu_exc( dec_csr, scope_csr ) )
           return;
+
+        enum CXCursorKind const kind = clang_getCursorKind( cursor );
+        if ( kind == CXCursor_TemplateRef ) {
+          //
+          // If the TemplateRef resolves to a specialization declared in some
+          // other header, that header (not the primary template's) is the one
+          // needed.  The specialization is necessarily a definition (or at
+          // least a declaration), so there's no need for the "definition
+          // needed" check below.
+          //
+          CXCursor const spec_csr =
+            cxx_get_specialization( parent_csr, dec_csr );
+          if ( !clang_Cursor_isNull( spec_csr ) ) {
+            maybe_add_cxx_spec_symbol( spec_csr, svd );
+            return;
+          }
+        }
       }
       add_symbol( dec_csr, dec_csr, dec_file, svd );
     }
