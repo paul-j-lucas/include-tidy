@@ -374,6 +374,8 @@ static void         cfg_source_cleanup( cfg_source* );
 
 static void         cfg_symbol_cleanup( cfg_symbol* );
 static void         cfg_symbol_init( cfg_symbol*, char const*, unsigned );
+static void         declares_symbols_parse( cfg_parse_fn_args const* );
+static void         declares_symbols_parse_string( cfg_parse_fn_args const* );
 static void         elide_includes_parse( cfg_parse_fn_args const* );
 static void         elide_include_parse_string( cfg_parse_fn_args const* );
 static void         error_parse( cfg_parse_fn_args const* );
@@ -401,8 +403,6 @@ static void         proxy_parse_string( cfg_parse_fn_args const* );
 static void         stats_print( verbose_stat_ctx* );
 static void         std_c_includes_parse( cfg_parse_fn_args const* );
 static void         std_cxx_includes_parse( cfg_parse_fn_args const* );
-static void         symbols_parse( cfg_parse_fn_args const* );
-static void         symbols_parse_string( cfg_parse_fn_args const* );
 static void         toml_value_print( toml_value const*, FILE* );
 
 ////////// local constants ////////////////////////////////////////////////////
@@ -449,6 +449,11 @@ static cfg_key const CFG_KEYS[] = {
   { "comment-symbols",
     TABLE_TIDY,
     &comment_symbols_parse
+  },
+
+  { "declares-symbols",
+    TABLE_HEADER,
+    &declares_symbols_parse
   },
 
   { "elide-includes",
@@ -519,11 +524,6 @@ static cfg_key const CFG_KEYS[] = {
   { "std-cxx-includes",
     TABLE_TIDY,
     &std_cxx_includes_parse
-  },
-
-  { "symbols",
-    TABLE_HEADER,
-    &symbols_parse
   },
 };
 
@@ -2101,6 +2101,34 @@ static void comment_symbols_parse( cfg_parse_fn_args const *cfg ) {
 }
 
 /**
+ * Parses the value of a `"declares-symbols"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa declares_symbols_parse_string()
+ */
+static void declares_symbols_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &declares_symbols_parse_string );
+}
+
+/**
+ * Parses a single string value of a `"declares-symbols"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa includes_parse_string()
+ * @sa declares_symbols_parse()
+ */
+static void declares_symbols_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
+  cfg_symbol_header_add(
+    cfg, cfg->value->s,  &cfg->value->loc,
+    path_no_dot_slash( cfg->table->key.name )
+  );
+}
+
+/**
  * Parses the value of an `"elide-includes"` key.
  *
  * @param cfg The cfg_parse_fn_args to use.
@@ -2251,7 +2279,7 @@ static void includes_parse( cfg_parse_fn_args const *cfg ) {
  * @param cfg The cfg_parse_fn_args to use.
  *
  * @sa includes_parse()
- * @sa symbols_parse_string()
+ * @sa declares_symbols_parse_string()
  */
 static void includes_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
@@ -2439,34 +2467,6 @@ static void std_includes_dump( char const *lang_name,
   } // for
 
   array_cleanup( &includes_copy, /*free_fn=*/NULL );
-}
-
-/**
- * Parses the value of a `"symbols"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa symbols_parse_string()
- */
-static void symbols_parse( cfg_parse_fn_args const *cfg ) {
-  toml_string_or_string_array_parse( cfg, &symbols_parse_string );
-}
-
-/**
- * Parses a single string value of a `"symbols"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa includes_parse_string()
- * @sa symbols_parse()
- */
-static void symbols_parse_string( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-  assert( cfg->value->type == TOML_STRING );
-  cfg_symbol_header_add(
-    cfg, cfg->value->s,  &cfg->value->loc,
-    path_no_dot_slash( cfg->table->key.name )
-  );
 }
 
 ////////// extern functions ///////////////////////////////////////////////////

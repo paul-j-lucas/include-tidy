@@ -26,6 +26,9 @@ The `ignore-as-argument` key has been renamed to `ignore-path`.
 ** Renamed `ignore` to `ignore-symbol`
 The `ignore` key has been renamed to `ignore-symbol`.
 
+** Renamed `symbols` to `declares-symbols`
+The `symbols` key has been renamed to `declares-symbols`.
+
 
 * Changes in Include-tidy 3.1.1
 

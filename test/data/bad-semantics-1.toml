@@ -20,11 +20,11 @@ unknown = 0
 align-column = 43
 
 [header-2.h]
+declares-symbols = 0
 first = 0
 keep = 0
 ignore-symbols = 0
 proxy = 0
-symbols = 0
 
 [source-1.c]
 associated-header = 0

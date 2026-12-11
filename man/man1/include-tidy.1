@@ -35,7 +35,7 @@
 .if !'\\$1'0' .sp
 ..
 .\" ---------------------------------------------------------------------------
-.TH \f3include-tidy\fP 1 "December 10, 2026" "PJL TOOLS"
+.TH \f3include-tidy\fP 1 "December 11, 2026" "PJL TOOLS"
 .SH NAME
 include-tidy \(em \f(CW#include\fP tidier
 .SH SYNOPSIS
@@ -895,6 +895,17 @@ e.g.,
 or
 \f(CWsys/wait.h\fP.
 .TP 6
+.BR declares-symbols " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
+Specifies that the include file
+given for the name table
+is to be considered
+to declare the symbol
+(that can be specified as a single string)
+or one or more symbols
+(that are specified as a bracket-enclosed,
+comma-separated
+array of strings).
+.TP
 .BI elide-includes " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
 When included by the file given for the table name,
 the one other include file
@@ -995,12 +1006,6 @@ Therefore,
 if a source file includes \f(CWpjl_config.h\fP,
 it does not need to include either of the files
 for which it is a proxy.
-.TP
-.BR symbols " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
-Specifies that the include file
-given for the name table
-is to be considered
-to declare the given symbols.
 .SS Source Tables
 This type of table specifies a source file,
 either a \f(CW.c\fP or \f(CW.cpp\fP
@@ -1126,7 +1131,7 @@ is equivalent to:
 .RS 5
 .cS
 [\f2header.h\fP]
-symbols = [ "\f2symbol\fP" ]
+declares-symbols = [ "\f2symbol\fP" ]
 .cE 0
 .RE
 .IP

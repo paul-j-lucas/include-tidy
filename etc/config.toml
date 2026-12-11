@@ -239,7 +239,7 @@ std-cxx-includes = [
 ########## C/Unix #############################################################
 
 ["arpa/inet.h"]
-symbols = [
+declares-symbols = [
   "htonl",
   "htonll",
   "htons",
@@ -303,7 +303,7 @@ includes = [
 
 # Some platforms have these in sys/types.h, but POSIX says they're in stdint.h.
 [stdint.h]
-symbols = [
+declares-symbols = [
   "int8_t",
   "int16_t",
   "int32_t",
@@ -326,7 +326,7 @@ includes = [
 # Some platforms still use the legacy includes for these, but POSIX says
 # they're in sys/select.h.
 ["sys/select.h"]
-symbols = [
+declares-symbols = [
   "FD_CLR",
   "FD_ISSET",
   "FD_SET",
@@ -336,12 +336,12 @@ symbols = [
 ]
 
 ["sys/time.h"]
-symbols = [
+declares-symbols = [
   "timeval"
 ]
 
 ["sys/types.h"]
-symbols = [
+declares-symbols = [
   "off_t",
   "pid_t",
   "uid_t"
@@ -371,7 +371,7 @@ includes = [
 ########## C++ ################################################################
 
 [algorithm]
-symbols = [
+declares-symbols = [
   "std::copy",
   "std::max",
   "std::min",
@@ -379,7 +379,7 @@ symbols = [
 
 # Some platforms have these in clocale, but they're in cctype.
 [cctype]
-symbols = [
+declares-symbols = [
   "isalnum",
   "isalpha",
   "isascii",
@@ -397,58 +397,58 @@ symbols = [
 ]
 
 [fstream]
-symbols = [
+declares-symbols = [
   "std::ifstream",
   "std::ofstream"
 ]
 
 [functional]
-symbols = [
+declares-symbols = [
   "std::less"
 ]
 
 [ios]
-symbols = [
+declares-symbols = [
   "std::ios",
   "std::streampos"
 ]
 
 [iostream]
-symbols = [
+declares-symbols = [
   "std::endl",
   "std::flush"
 ]
 
 [iterator]
-symbols = [
+declares-symbols = [
   "std::back_inserter",
   "std::random_access_iterator_tag",
   "std::reverse_iterator",
 ]
 
 [memory]
-symbols = [
+declares-symbols = [
   "std::unique_ptr"
 ]
 
 [ostream]
-symbols = [
+declares-symbols = [
   "std::operator<<",
   "std::ostream"
 ]
 
 [sstream]
-symbols = [
+declares-symbols = [
   "std::istringstream"
 ]
 
 [string]
-symbols = [
+declares-symbols = [
   "std::string"
 ]
 
 [utility]
-symbols = [
+declares-symbols = [
   "std::exchange",
   "std::make_pair",
   "std::pair",

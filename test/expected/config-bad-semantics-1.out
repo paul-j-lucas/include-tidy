@@ -14,11 +14,11 @@ $ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config
 "bad-semantics-1.toml":15,1: error: "unknown": unknown key
 "bad-semantics-1.toml":17: warning: "empty": empty table
 "bad-semantics-1.toml":20,1: error: "align-column": key allowed only in include-tidy table
-"bad-semantics-1.toml":23,9: error: "0": invalid value for "first"; expected boolean
-"bad-semantics-1.toml":24,8: error: "0": invalid value for "keep"; expected boolean
-"bad-semantics-1.toml":25,18: error: "0": invalid value for "ignore-symbols"; expected string or array
-"bad-semantics-1.toml":26,9: error: "0": invalid value for "proxy"; expected string or array
-"bad-semantics-1.toml":27,11: error: "0": invalid value for "symbols"; expected string or array
+"bad-semantics-1.toml":23,20: error: "0": invalid value for "declares-symbols"; expected string or array
+"bad-semantics-1.toml":24,9: error: "0": invalid value for "first"; expected boolean
+"bad-semantics-1.toml":25,8: error: "0": invalid value for "keep"; expected boolean
+"bad-semantics-1.toml":26,18: error: "0": invalid value for "ignore-symbols"; expected string or array
+"bad-semantics-1.toml":27,9: error: "0": invalid value for "proxy"; expected string or array
 "bad-semantics-1.toml":30,21: error: "0": invalid value for "associated-header"; expected string
 "bad-semantics-1.toml":31,18: error: "0": invalid value for "elide-includes"; expected string or array
 "bad-semantics-1.toml":32,17: error: "0": invalid value for "keep-includes"; expected string or array
