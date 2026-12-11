@@ -203,8 +203,8 @@ static tidy_include* get_associated_header( tidy_source const *source ) {
   assert( source != NULL );
 
   tidy_include *assoc_include = NULL;
-  char *const source_rel_path = ipath_relativize( source->path );
-  char *const source_path_no_ext = path_no_ext_if( source_rel_path, 'c' );
+  char *const   source_rel_path = ipath_relativize( source->path );
+  char *const   source_path_no_ext = path_no_ext_if( source_rel_path, 'c' );
 
   if ( source_path_no_ext != NULL ) {
     ht_iterator_t it;
