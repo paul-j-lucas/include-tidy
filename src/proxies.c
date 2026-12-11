@@ -41,6 +41,7 @@
 
 // standard
 #include <assert.h>
+#include <stdbool.h>
 #include <stdlib.h>                     /* for atexit(3) */
 #include <string.h>
 
