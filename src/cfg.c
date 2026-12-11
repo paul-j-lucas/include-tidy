@@ -1152,45 +1152,45 @@ static bool cfg_read_files( void ) {
 }
 
 /**
- * Merges \a attr into \a *pcur_attr.  A conflict is an error or a duplicate a
- * warning only if \a *pcur_attr was set in the same layer; across layers, the
- * current (higher-priority) layer wins.
+ * Merges \a attr into \a *pdst_attr.
+ *
+ * @remarks Conflicts matter only within the same layer, where a warning is
+ * printed.  Across layers, the current (higher-priority) layer wins: the
+ * lower-priority setting is discarded.
  *
  * @param cfg The cfg_parse_fn_args to use.
  * @param rel_path The relative path of the file being modified.
  * @param rel_path_loc The location of \a rel_path.
- * @param pcur_attr A pointer to the current attribute(s) to merge into.
+ * @param pdst_attr A pointer to the attribute(s) to merge into.
  * @param plast_mod_layer_id A pointer to the layer that last modified \a
- * *pcur_attr.  It's updated only if the merge happens.
+ * *pdst_attr.  It's updated only if the merge happens.
  * @param attr The attribute to merge.
  * @param is_header If `true`, the file is a header.
  */
 static void cfg_source_attr_merge( cfg_parse_fn_args const *cfg,
                                    char const *rel_path,
                                    toml_loc const *rel_path_loc,
-                                   cfg_source_attr *pcur_attr,
+                                   cfg_source_attr *pdst_attr,
                                    unsigned *plast_mod_layer_id,
                                    cfg_source_attr attr, bool is_header ) {
   assert( cfg != NULL );
   assert( rel_path != NULL );
   assert( rel_path_loc != NULL );
-  assert( pcur_attr != NULL );
+  assert( pdst_attr != NULL );
   assert( plast_mod_layer_id != NULL );
 
   if ( *plast_mod_layer_id == cfg->layer_id ) {
-    // Conflicts matter only within the same layer.
-
-    if ( !cfg_source_attr_combine( *pcur_attr, attr, is_header ) ) {
+    if ( !cfg_source_attr_combine( *pdst_attr, attr, is_header ) ) {
       print_file_error(
         cfg->cfg_path, rel_path_loc->line, rel_path_loc->col,
         "\"%s\" for \"%s\" incompatible with previous \"%s\"\n",
-        cfg->key->name, rel_path, cfg_source_attr_str( *pcur_attr )
+        cfg->key->name, rel_path, cfg_source_attr_str( *pdst_attr )
       );
       ++error_count;
       return;
     }
 
-    if ( (*pcur_attr & attr) == attr ) {
+    if ( (*pdst_attr & attr) == attr ) {
       print_file_warning(
         cfg->cfg_path, rel_path_loc->line, rel_path_loc->col,
         "\"%s\": \"%s\" specified more than once\n",
@@ -1205,10 +1205,10 @@ static void cfg_source_attr_merge( cfg_parse_fn_args const *cfg,
   // Across layers, the current (higher-priority) layer wins: keep the old
   // attributes only if they can coexist with the new one.
   //
-  if ( cfg_source_attr_combine( *pcur_attr, attr, is_header ) )
-    *pcur_attr |= attr;
+  if ( cfg_source_attr_combine( *pdst_attr, attr, is_header ) )
+    *pdst_attr |= attr;
   else
-    *pcur_attr = attr;
+    *pdst_attr = attr;
   *plast_mod_layer_id = cfg->layer_id;
 }
 
@@ -1700,8 +1700,6 @@ static void cfg_symbol_ignore( cfg_parse_fn_args const *cfg,
     return;
 
   if ( csym->last_mod_layer_id == cfg->layer_id ) {
-    // Conflicts matter only within the same layer.
-
     if ( csym->is_ignored ) {
       print_file_warning(
         cfg->cfg_path, sym_loc->line, sym_loc->col,
