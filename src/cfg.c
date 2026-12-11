@@ -1223,13 +1223,13 @@ static void cfg_source_attr_merge( cfg_parse_fn_args const *cfg,
 NODISCARD
 static bool cfg_source_attr_combine( cfg_source_attr i_sa, cfg_source_attr j_sa,
                                      bool is_header ) {
-  unsigned const both = i_sa | j_sa;
-  if ( is_01_bit( both ) )
+  unsigned const both_sa = i_sa | j_sa;
+  if ( is_01_bit( both_sa ) )
     return true;
-  if ( (both & ATTR_HEADER_ELIDE) != 0 )
+  if ( (both_sa & ATTR_HEADER_ELIDE) != 0 )
     return false;                       // elide is exclusive
   // What remains is some combination of IGNORE, FIRST, and KEEP.
-  return (both & ATTR_IGNORE) == 0 || is_header;
+  return (both_sa & ATTR_IGNORE) == 0 || is_header;
 }
 
 /**
