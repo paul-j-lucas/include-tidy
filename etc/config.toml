@@ -372,7 +372,9 @@ includes = [
 
 [algorithm]
 symbols = [
-  "std::copy"
+  "std::copy",
+  "std::max",
+  "std::min",
 ]
 
 # Some platforms have these in clocale, but they're in cctype.
@@ -400,6 +402,11 @@ symbols = [
   "std::ofstream"
 ]
 
+[functional]
+symbols = [
+  "std::less"
+]
+
 [ios]
 symbols = [
   "std::ios",
@@ -414,6 +421,7 @@ symbols = [
 
 [iterator]
 symbols = [
+  "std::back_inserter",
   "std::random_access_iterator_tag",
   "std::reverse_iterator",
 ]
