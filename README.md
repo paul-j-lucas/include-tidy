@@ -15,7 +15,7 @@ That means **Tidy** will print the `#include` directives
 for every header your source file:
 
 1. Is missing (and so should be added).
-2. Is unnecessary (and so should be deleted).
+2. Is unneeded (and so should be deleted).
 
 **Tidy** has the same purpose as
 [**include-what-you-use**](https://include-what-you-use.org) (IWYU),

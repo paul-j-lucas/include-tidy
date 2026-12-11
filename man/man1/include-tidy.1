@@ -35,7 +35,7 @@
 .if !'\\$1'0' .sp
 ..
 .\" ---------------------------------------------------------------------------
-.TH \f3include-tidy\fP 1 "December 6, 2026" "PJL TOOLS"
+.TH \f3include-tidy\fP 1 "December 10, 2026" "PJL TOOLS"
 .SH NAME
 include-tidy \(em \f(CW#include\fP tidier
 .SH SYNOPSIS
@@ -68,7 +68,7 @@ from which it does not reference symbols.
 .PP
 A source file that is either
 missing a direct
-or has an unnecessary
+or has an unneeded
 \f(CW#include\fP
 is in ``violation.''
 .PP
@@ -99,7 +99,7 @@ or
 options
 that control comments.)
 .PP
-An unnecessary \f(CW#include\fP is printed
+An unneeded \f(CW#include\fP is printed
 followed by a comment
 containing a recommendation
 to delete the line number.
@@ -436,7 +436,7 @@ The default is \f(CW//\fP.
 (Note that \f(CW/*\fP
 may need to be quoted
 to prevent shell expansion.)
-Comments for unnecessary headers
+Comments for unneeded headers
 are always printed.
 This option implies
 .BR \-\-all-includes .
@@ -946,7 +946,7 @@ the include file given for the table name
 is to be ``kept,''
 that is,
 even if no symbols from it are referenced
-and so is apparently unnecessary,
+and so is apparently unneeded,
 it will not be reported as a violation
 when included into other files.
 .TP
@@ -961,7 +961,7 @@ array of strings)
 are to be ``kept,''
 that is,
 even if no symbols from them are referenced
-and so are apparently unnecessary,
+and so are apparently unneeded,
 they will not be reported as a violation.
 .TP
 .BI proxy " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
@@ -1470,7 +1470,7 @@ will create \f(CWRL_PROMPT_START_IGNORE\fP
 that's declared in \f(CWreadline.h\fP.
 If no other symbols from it are referenced,
 .B include-tidy
-will incorrectly think the header is unnecessary.
+will incorrectly think the header is unneeded.
 .PP
 As an alternative to not using \f(CW##\fP here,
 you can add dummy code

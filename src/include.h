@@ -56,8 +56,8 @@
  */
 enum tidy_handling {
   TIDY_HANDLE_DEFAULT,                  ///< Default handling.
-  TIDY_HANDLE_ELIDE,                    ///< Elide even if necessary.
-  TIDY_HANDLE_KEEP                      ///< Keep even if unnecessary.
+  TIDY_HANDLE_ELIDE,                    ///< Elide even if needed.
+  TIDY_HANDLE_KEEP                      ///< Keep even if unneeded.
 };
 
 /**
