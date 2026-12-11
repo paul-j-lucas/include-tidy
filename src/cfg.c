@@ -2407,6 +2407,38 @@ static void std_cxx_includes_parse( cfg_parse_fn_args const *cfg ) {
 }
 
 /**
+ * Dumps the array of standard includes.
+ *
+ * @param lang_name The name for the language whose includes to dump.
+ * @param std_includes The array of includes to dump.
+ */
+static void std_includes_dump( char const *lang_name,
+                               array_t const *std_includes ) {
+  assert( std_includes != NULL );
+
+  if ( std_includes->len == 0 )
+    return;
+
+  array_t includes_copy = ARRAY_INIT( sizeof(char*) );
+  array_reserve( &includes_copy, std_includes->len );
+  for ( unsigned i = 0; i < std_includes->len; ++i ) {
+    char const *const path = *(char const**)array_at_nc( std_includes, i );
+    *(char const**)array_push_back( &includes_copy ) = path;
+  } // for
+
+  array_qsort( &includes_copy, POINTER_CAST( array_cmp_fn_t, &str_ptr_cmp ) );
+
+  verbose_new_section( /*printed_header=*/NULL );
+  verbose_printf( "standard %s headers:\n", lang_name );
+  for ( unsigned i = 0; i < includes_copy.len; ++i ) {
+    char const *const path = *(char const**)array_at_nc( &includes_copy, i );
+    verbose_printf( "  <%s>\n", path );
+  } // for
+
+  array_cleanup( &includes_copy, /*free_fn=*/NULL );
+}
+
+/**
  * Parses the value of a `"symbols"` key.
  *
  * @param cfg The cfg_parse_fn_args to use.
@@ -2509,6 +2541,8 @@ void cfg_init( void ) {
 
   if ( IS_VERBOSE( CFG_SETTINGS ) ) {
     // LCOV_EXCL_START
+    std_includes_dump( "C", &std_c_includes );
+    std_includes_dump( "C++", &std_cxx_includes );
     cfg_symbol_set_dump();
     cfg_source_set_dump();
     fflush( stdout );
