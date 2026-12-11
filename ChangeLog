@@ -1,5 +1,14 @@
 2026-12-10  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * derived_conf_string.hpp: Updated test.
+   * clang_util.c, clang_util.h: tidy_Cursor_getUnderlyingType() now works for
+     arrays.
+   * test/Makefile.am, less.cpp, less.out, less.test: Template specialization
+     test.
+   * cxx.c, cxx.h, symbol.c, less.hpp: Fixed headers for template
+     specializations.
+   * proxies.c: #include fix.
+   * etc/config.toml: Additions.
    * proxies.c: Added vector.h -> vector proxy heuristic.
    * lang.c, lang.h: Added is_header member.
    * path_util.c, path_util.h: path_exi() no longer considers .x to have an
