@@ -362,11 +362,8 @@ static int include_cmp_for_print( void const *i_pp, void const *j_pp ) {
   tidy_include const *const j_include =
     *POINTER_CAST( tidy_include const**, j_pp );
 
-  if ( i_include->sort_rank < j_include->sort_rank )
-    return -1;
-  if ( i_include->sort_rank > j_include->sort_rank )
-    return 1;
-  return strcmp( i_include->rel_path, j_include->rel_path );
+  int const cmp = CMP_3WAY( i_include->sort_rank, j_include->sort_rank );
+  return cmp != 0 ? cmp : strcmp( i_include->rel_path, j_include->rel_path );
 }
 
 /**
@@ -1119,10 +1116,10 @@ static int symbol_cmp_by_name_length( tidy_symbol const *i_sym,
   assert( i_sym != NULL );
   assert( j_sym != NULL );
 
-  int const cmp =
-    STATIC_CAST( int, strlen( i_sym->name ) ) -
-    STATIC_CAST( int, strlen( j_sym->name ) );
+  size_t const i_len = strlen( i_sym->name );
+  size_t const j_len = strlen( j_sym->name );
 
+  int const cmp = CMP_3WAY( i_len, j_len );
   return cmp != 0 ? cmp : strcmp( i_sym->name, j_sym->name );
 }
 
@@ -1145,10 +1142,8 @@ static int symbol_cmp_by_ref_count( tidy_symbol const *i_sym,
   assert( i_sym != NULL );
   assert( j_sym != NULL );
 
-  int const cmp =                       // descending, so j_sym is first
-    STATIC_CAST( int, j_sym->ref_count ) -
-    STATIC_CAST( int, i_sym->ref_count );
-
+  // Descending, so j_sym is first.
+  int const cmp = CMP_3WAY( j_sym->ref_count, i_sym->ref_count );
   return cmp != 0 ? cmp : strcmp( i_sym->name, j_sym->name );
 }
 

@@ -552,15 +552,13 @@ static CXCursor tidy_getCursorByNameToken( CXTranslationUnit tu, CXToken token,
 ////////// extern functions ///////////////////////////////////////////////////
 
 int tidy_Cursor_cmp( CXCursor i_csr, CXCursor j_csr ) {
-  if ( i_csr.kind < j_csr.kind )
-    return -1;
-  if ( i_csr.kind > j_csr.kind )
-    return 1;
+  int cmp = CMP_3WAY( i_csr.kind, j_csr.kind );
+  if ( cmp != 0 )
+    return cmp;
 
-  if ( i_csr.xdata < j_csr.xdata )
-    return -1;                          // LCOV_EXCL_LINE
-  if ( i_csr.xdata > j_csr.xdata )
-    return 1;                           // LCOV_EXCL_LINE
+  cmp = CMP_3WAY( i_csr.xdata, j_csr.xdata );
+  if ( cmp != 0 )
+    return cmp;
 
   // See <https://github.com/llvm/llvm-project/blob/4f5675a0500f9ccc60dcbabb57e1c4dc88c40a84/clang/tools/libclang/CIndex.cpp#L6706>.
   if ( clang_isDeclaration( i_csr.kind ) )
@@ -569,10 +567,9 @@ int tidy_Cursor_cmp( CXCursor i_csr, CXCursor j_csr ) {
   for ( unsigned i = 0; i < ARRAY_SIZE( ((CXCursor*)0)->data ); ++i ) {
     uintptr_t const i_uint = STATIC_CAST( uintptr_t, i_csr.data[i] );
     uintptr_t const j_uint = STATIC_CAST( uintptr_t, j_csr.data[i] );
-    if ( i_uint < j_uint )
-      return -1;
-    if ( i_uint > j_uint )
-      return 1;
+    cmp = CMP_3WAY( i_uint, j_uint );
+    if ( cmp != 0 )
+      return cmp;
   } // for
 
   return 0;
