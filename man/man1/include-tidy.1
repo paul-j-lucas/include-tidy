@@ -583,7 +583,9 @@ and
 Configuration files read or attempted.
 .TP
 .B C
-Libclang cursors.
+Libclang cursors
+.RI ( extremely
+verbose).
 .TP
 .B d
 Directory changing to from the
@@ -834,7 +836,7 @@ Same as the
 .B \-\-error
 command-line option.
 .TP
-.BI ignore-paths " \f1=\fP f" "\f1 | \fP[" f " \f1[,\fP " f "\f1]*\fP ]"
+.BI ignore-paths "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
 The path
 (that is specified as a single path)
 or one or more paths
@@ -903,7 +905,7 @@ e.g.,
 or
 \f(CWsys/wait.h\fP.
 .TP 6
-.BR declares-symbols " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
+.BR declares-symbols "" " = " s "\f1 | \fP[" s " \f1[\fP, " s "\f1]*\fP " \f1[\fP , \f1]\fP ]
 Specifies that the include file
 given for the name table
 is to be considered
@@ -914,7 +916,7 @@ or one or more symbols
 comma-separated
 array of strings).
 .TP
-.BI elide-includes " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
+.BI elide-includes "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
 When included by the file given for the table name,
 the one other include file
 (that can be specified as a single string)
@@ -943,7 +945,7 @@ this is like
 .BR ignore-paths ,
 but for the path given by the table name.
 .TP
-.BI ignore-symbols " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
+.BI ignore-symbols "" " = " s "\f1 | \fP[" s " \f1[\fP, " s "\f1]*\fP " \f1[\fP , \f1]\fP ]
 When referenced by the file given for the table name,
 the symbol name
 (that can be specified as a single string)
@@ -969,7 +971,7 @@ and so is apparently unneeded,
 it will not be reported as a violation
 when included into other files.
 .TP
-.BI keep-includes " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
+.BI keep-includes "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
 When included by the file given for the table name,
 the one other include file
 (that can be specified as a single string)
@@ -983,7 +985,7 @@ even if no symbols from them are referenced
 and so are apparently unneeded,
 they will not be reported as a violation.
 .TP
-.BI proxy " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
+.BI proxy "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
 Specifies that the include file
 given for the table name
 is a proxy
@@ -1032,7 +1034,7 @@ e.g.,
 \f(CWfoo_api.h\fP
 instead of \f(CWfoo.h\fP.
 .TP
-.BI elide-includes " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
+.BI elide-includes "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
 Same as in
 .BR "Header Tables" ,
 but for a source file.
@@ -1042,12 +1044,12 @@ Same as in
 .BR "Header Tables" ,
 but for a source file.
 .TP
-.BI ignore-symbols " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
+.BI ignore-symbols "" " = " s "\f1 | \fP[" s " \f1[\fP, " s "\f1]*\fP " \f1[\fP , \f1]\fP ]
 Same as in
 .BR "Header Tables" ,
 but for a source file.
 .TP
-.BI keep-includes " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
+.BI keep-includes "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
 Same as in
 .BR "Header Tables" ,
 but for a source file.
@@ -1096,7 +1098,7 @@ ignores
 only in
 .IR header.h .
 .TP
-.BR includes " \f1=\fP s" "\f1 | \fP[" s " \f1[,\fP " s "\f1]*\fP ]"
+.BR includes "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
 Specifies that the symbol
 given for the table name
 is to be considered declared
