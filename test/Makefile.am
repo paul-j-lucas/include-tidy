@@ -99,6 +99,7 @@ TESTS+=	tests/cxx.test \
 	tests/file_info_hpp.test \
 	tests/has_cxx_qualifier_proxy.test \
 	tests/hash_hpp.test \
+	tests/less.test \
 	tests/macro.test \
 	tests/namespace_type.test \
 	tests/query_node_cpp.test \
