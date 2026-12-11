@@ -405,32 +405,6 @@ static void         symbols_parse( cfg_parse_fn_args const* );
 static void         symbols_parse_string( cfg_parse_fn_args const* );
 static void         toml_value_print( toml_value const*, FILE* );
 
-////////// inline constants ///////////////////////////////////////////////////
-
-/**
- * Gets whether \a table_name is #TABLE_TIDY_NAME.
- *
- * @param table_name A table's name.
- * @return Returns `true` only if \a table_name is #TABLE_TIDY_NAME.
- */
-NODISCARD
-static bool is_include_tidy_table( char const *table_name ) {
-  return strcmp( table_name, TABLE_TIDY_NAME ) == 0;
-}
-
-/**
- * Gets whether \a path has an extension and its first character is _not_ \a c.
- *
- * @param path The path to check.
- * @param c The character to check for.
- * @return Returns `true` only if \a path has an extension and its first
- * character is _not_ \a c.
- */
-static inline bool path_ext0_is_not( char const *path, char c ) {
-  char const *const ext = path_ext( path );
-  return ext != NULL && ext[0] != c;
-}
-
 ////////// local constants ////////////////////////////////////////////////////
 
 /**
@@ -582,6 +556,32 @@ static array_t      std_c_includes = ARRAY_INIT( sizeof(char*) );
  * Standard C++ include files.
  */
 static array_t      std_cxx_includes = ARRAY_INIT( sizeof(char*) );
+
+////////// inline functions ///////////////////////////////////////////////////
+
+/**
+ * Gets whether \a table_name is #TABLE_TIDY_NAME.
+ *
+ * @param table_name A table's name.
+ * @return Returns `true` only if \a table_name is #TABLE_TIDY_NAME.
+ */
+NODISCARD
+static bool is_include_tidy_table( char const *table_name ) {
+  return strcmp( table_name, TABLE_TIDY_NAME ) == 0;
+}
+
+/**
+ * Gets whether \a path has an extension and its first character is _not_ \a c.
+ *
+ * @param path The path to check.
+ * @param c The character to check for.
+ * @return Returns `true` only if \a path has an extension and its first
+ * character is _not_ \a c.
+ */
+static inline bool path_ext0_is_not( char const *path, char c ) {
+  char const *const ext = path_ext( path );
+  return ext != NULL && ext[0] != c;
+}
 
 ////////// local TOML type parsing functions //////////////////////////////////
 
