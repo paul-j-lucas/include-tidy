@@ -1,0 +1,5 @@
+[include-tidy]
+keep-includes = "x.h"
+
+[x.h]
+keep = false
