@@ -47,14 +47,15 @@ TESTS+=	tests/config.test \
 	tests/config-bad-semantics-2.test \
 	tests/config-bad-toml.test \
 	tests/config-default.test \
-	tests/config-proxy-cycle.test \
 	tests/config-elide-includes.test \
 	tests/config-enoent.test \
 	tests/config-first.test \
 	tests/config-handling-error.test \
-	tests/config-ignore.test \
 	tests/config-ignore-symbols.test \
-	tests/config-keep.test
+	tests/config-ignore.test \
+	tests/config-keep.test \
+	tests/config-more-than-once.test \
+	tests/config-proxy-cycle.test
 
 # Error tests.
 TESTS+=	tests/dup-include.test \

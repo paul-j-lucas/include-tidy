@@ -1,0 +1,22 @@
+[include-tidy]
+elide-includes = [
+  "elide.h",
+  "elide.h"
+]
+keep-includes = [
+  "keep.h",
+  "keep.h"
+]
+ignore-paths = "ignore.h"
+
+[ignore.h]
+ignore-path = true
+
+[source.c]
+keep-includes = [
+  "keep.h",
+  "keep.h"
+]
+
+[keep.h]
+keep = true

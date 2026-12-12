@@ -1,0 +1,8 @@
+$ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config=more-than-once.toml -Xtidy --dry-run hello.c
+"more-than-once.toml":4,3: warning: "elide-includes": "elide.h" specified more than once
+"more-than-once.toml":8,3: warning: "keep-includes": "keep.h" specified more than once
+"more-than-once.toml":13,15: warning: "ignore-path": "ignore.h" specified more than once
+"more-than-once.toml":18,3: warning: "keep-includes": "keep.h" specified more than once
+"more-than-once.toml":22,8: warning: "keep": "keep.h" specified more than once
+include-tidy: 5 warnings generated
+
