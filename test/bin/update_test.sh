@@ -100,8 +100,6 @@ export INCLUDE_TIDY_TEST=eh
 TIDY_TEST_CXXFLAGS="-std=c++20"
 TIDY_TEST_CONFIG="-Xtidy --config=../$TOP_SRCDIR/etc/config.toml"
 TIDY_TEST_OPTIONS="-Xtidy --directory=data -Xtidy --no-config-layers"
-unset XDG_CONFIG_HOME
-unset XDG_CONFIG_DIRS
 
 ##
 # Must put $ABS_TOP_BUILDDIR/src first in PATH so we get the correct version of
@@ -117,6 +115,12 @@ ulimit -c 0
 
 ########## Update tests #######################################################
 
+reset_test_env() {
+  # If you update any of this, update the same in run_test.sh also.
+  unset XDG_CONFIG_HOME
+  unset XDG_CONFIG_DIRS
+}
+
 update_include_tidy_test() {
   TEST_PATH="$1"
   TEST_NAME=$(local_basename "$TEST_PATH")
@@ -125,6 +129,7 @@ update_include_tidy_test() {
   echo $TEST_NAME
 
   # Dot-execute the test so we get its value of EXPECTED_EXIT.
+  reset_test_env
   . $TEST > $ACTUAL_OUTPUT 2>&1
 
   ACTUAL_EXIT=$?
