@@ -1,5 +1,22 @@
+2026-12-12  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * cfg.c: Added cfg_source_alog to keep better track of attribute settings.
+   * run_test.sh, update_test.sh, config-more-than-once-layers.test: Added
+     TIDY_TEST_BASE_OPTIONS.
+   * test/Makefile.am, more-than-once-layers.toml,
+     xdg-more-than-once/include-tidy/config.toml,
+     config-more-than-once-layers.out, config-more-than-once-layers.test: Added
+     configuration more-than-once layers test.
+   * xdg_config_dirs-1.test, xdg_config_home.test: s/xdg_config_home/xdg/
+   * run_test.sh, update_test.sh, xdg_config_dirs-1.test,
+     xdg_config_dirs-2.test, xdg_config_home.test: Added reset_test_env.
+   * cfg.c: Eliminated toml_loc parameters.
+
 2026-12-11  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * test/Makefile.am, more-than-once.toml, config-more-than-once.out,
+     config-more-than-once.test: Testing setting more-than-once.
+   * cfg.c: Now always using cfg->value->loc.
    * cli_options.c: Simplified lang_name_parse().
    * src/Makefile.am, cfg.c, cli_options.c, include.c, proxies.c: lang.[ch] ->
      ext.[ch].
