@@ -23,7 +23,7 @@
 
 /**
  * @file
- * Declares data structres and functions for source filename extensions and
+ * Declares a data structre and function for source filename extensions and
  * languages.
  */
 
@@ -37,8 +37,8 @@
 #include <stdbool.h>
 
 /**
- * @defgroup tidy-ext-lang-group Extensions & Languages
- * Data structres and functions for source filename extensions and languages.
+ * @defgroup tidy-ext-group Filename Extensions & Languages
+ * Data structre and function for source filename extensions and languages.
  * @{
  */
 
@@ -68,16 +68,6 @@ struct tidy_ext {
  */
 NODISCARD
 tidy_ext const* ext_find( char const *ext );
-
-/**
- * Gets the language corresponding to \a name.
- *
- * @param name The language name.  Must be one of `"c"`, `"c++"`, or `"none"`.
- * @param rv_lang If not NULL, receives the language corresponding to \a name.
- * @return Returns `true` only if \a name is valid.
- */
-NODISCARD
-bool lang_parse_name( char const *name, enum CXLanguageKind *rv_lang );
 
 ///////////////////////////////////////////////////////////////////////////////
 

@@ -85,6 +85,20 @@
  */
 #define COMPILER_SEARCH_END    "End of search list."
 
+////////// typedefs ///////////////////////////////////////////////////////////
+
+typedef struct lang_name_kind lang_name_kind;
+
+////////// structs ////////////////////////////////////////////////////////////
+
+/**
+ * Mapping from a language name to its corresponding `CXLanguageKind`.
+ */
+struct lang_name_kind {
+  char const           *name;           ///< Name: `"c"`, `"c++"`, or `"none"`.
+  enum CXLanguageKind   lang;           ///< Language for \ref name.
+};
+
 ////////// local constants ////////////////////////////////////////////////////
 
 /**
@@ -549,6 +563,33 @@ error:
 }
 
 /**
+ * Gets the language corresponding to \a name.
+ *
+ * @param name The language name.  Must be one of `"c"`, `"c++"`, or `"none"`.
+ * @param rv_lang If not NULL, receives the language corresponding to \a name.
+ * @return Returns `true` only if \a name is valid.
+ */
+static bool lang_name_parse( char const *name, enum CXLanguageKind *rv_lang ) {
+  assert( name != NULL );
+
+  static lang_name_kind const LANG_NAME_KIND_MAP[] = {
+    { .name = "c",    CXLanguage_C          },
+    { .name = "c++",  CXLanguage_CPlusPlus  },
+    { .name = "none", CXLanguage_Invalid    }
+  };
+
+  FOREACH_ARRAY_ELEMENT( lang_name_kind, map, LANG_NAME_KIND_MAP ) {
+    if ( strcmp( name, map->name ) == 0 ) {
+      if ( rv_lang != NULL )
+        *rv_lang = map->lang;
+      return true;
+    }
+  } // for
+
+  return false;
+}
+
+/**
  * Moves **include-tidy** specific command-line options to a separate array.
  *
  * @remarks
@@ -682,7 +723,7 @@ static enum CXLanguageKind move_tidy_args( int *pargc, char const *argv[],
     if ( lang_value == NULL )
       lang_value = argv_get_long_value( argc, argv, "language", &i_copy );
     if ( lang_value != NULL ) {
-      if ( !lang_parse_name( lang_value, &x_lang ) ) {
+      if ( !lang_name_parse( lang_value, &x_lang ) ) {
         fatal_error( EX_USAGE,
           "\"%s\": invalid value for -x/--language;"
           " must be one of \"c\", \"c++\", or \"none\"\n",
@@ -881,7 +922,7 @@ static int sources_from_argv( int argc, char const *argv[],
       lang_value = argv_get_long_value( argc, argv, "language", &i );
     if ( lang_value != NULL ) {
       MAYBE_UNUSED bool const is_lang_valid =
-        lang_parse_name( lang_value, &x_lang );
+        lang_name_parse( lang_value, &x_lang );
       // Value of -x/--language was checked in move_tidy_args().
       assert( is_lang_valid );
       prev_arg = NULL;
