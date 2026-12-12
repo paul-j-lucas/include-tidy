@@ -1,6 +1,6 @@
 EXPECTED_EXIT=0
 
-export XDG_CONFIG_HOME="$PWD/data/xdg_config_home"
+export XDG_CONFIG_HOME="$PWD/data/xdg"
 
 test_include_tidy $TIDY_TEST_OPTIONS \
   hello.c
