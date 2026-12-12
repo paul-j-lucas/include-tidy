@@ -20,7 +20,7 @@
 
 /**
  * @file
- * Defines a data structre and function for source filename extensions and
+ * Defines a data structure and function for source filename extensions and
  * languages.
  */
 
