@@ -1563,7 +1563,7 @@ static void cfg_source_set_dump( void ) {
   } // for
 
   if ( cfg_source_array.len == 0 )
-    goto done;
+    goto done;                          // LCOV_EXCL_LINE
 
   array_qsort(
     &cfg_source_array, POINTER_CAST( array_cmp_fn_t, &str_ptr_cmp )
