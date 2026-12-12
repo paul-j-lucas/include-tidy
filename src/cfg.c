@@ -1509,9 +1509,11 @@ static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
     // layer.
     //
     if ( (csrc->attr_log.set_attr & attr) != 0 ) {
+      assert( cfg->value->type == TOML_BOOL );
       print_file_error(
         cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
-        "\"%s\" for \"%s\" conflicts with previous setting of \"%s\"\n",
+        "\"%s\" value \"false\" for \"%s\""
+        " conflicts with previous setting of \"%s\"\n",
         cfg->key->name, rel_path,
         cfg_source_attr_str( csrc->attr_log.set_attr & attr )
       );
