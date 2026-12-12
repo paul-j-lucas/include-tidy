@@ -1,0 +1,11 @@
+EXPECTED_EXIT=0
+
+export XDG_CONFIG_HOME="$PWD/data/xdg-more-than-once"
+
+test_include_tidy \
+  -Xtidy --directory=data \
+  -Xtidy --config=more-than-once-layers.toml \
+  -Xtidy --dry-run \
+  hello.c
+
+# vim:set syntax=bash et sw=2 ts=2:
