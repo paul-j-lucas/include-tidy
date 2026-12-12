@@ -1,5 +1,6 @@
 2026-12-12  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * cfg.c: Now including "value of false" in error message.
    * cfg.c: Added cfg_source_alog to keep better track of attribute settings.
    * run_test.sh, update_test.sh, config-more-than-once-layers.test: Added
      TIDY_TEST_BASE_OPTIONS.
