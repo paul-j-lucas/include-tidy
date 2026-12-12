@@ -35,6 +35,7 @@
 #include "hash_table.h"
 #include "include-tidy.h"
 #include "include.h"
+#include "lang.h"
 #include "options.h"
 #include "path_util.h"
 #include "print.h"
@@ -1491,7 +1492,8 @@ static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
   }
   else {
     char const *const ext = path_ext( rel_path );
-    is_header = ext == NULL || ext[0] == 'h';
+    tidy_ext const *const text = ext_find( ext );
+    is_header = ext == NULL || text->is_header;
   }
 
   cfg_source_attr_merge(
