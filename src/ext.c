@@ -53,18 +53,18 @@ tidy_ext const* ext_find( char const *ext ) {
   assert( ext != NULL );
 
   static tidy_ext const EXT_MAP[] = {
-    { .ext = "c",   CXLanguage_C,         false },
-    { .ext = "c++", CXLanguage_CPlusPlus, false },
-    { .ext = "cc",  CXLanguage_CPlusPlus, false },
-    { .ext = "cp",  CXLanguage_CPlusPlus, false },
-    { .ext = "cpp", CXLanguage_CPlusPlus, false },
-    { .ext = "cxx", CXLanguage_CPlusPlus, false },
-    { .ext = "h",   CXLanguage_C,         true  },
-    { .ext = "h++", CXLanguage_CPlusPlus, true  },
-    { .ext = "hh",  CXLanguage_CPlusPlus, true  },
-    { .ext = "hp",  CXLanguage_CPlusPlus, true  },
-    { .ext = "hpp", CXLanguage_CPlusPlus, true  },
-    { .ext = "hxx", CXLanguage_CPlusPlus, true  },
+    { "c",   CXLanguage_C,         false },
+    { "c++", CXLanguage_CPlusPlus, false },
+    { "cc",  CXLanguage_CPlusPlus, false },
+    { "cp",  CXLanguage_CPlusPlus, false },
+    { "cpp", CXLanguage_CPlusPlus, false },
+    { "cxx", CXLanguage_CPlusPlus, false },
+    { "h",   CXLanguage_C,         true  },
+    { "h++", CXLanguage_CPlusPlus, true  },
+    { "hh",  CXLanguage_CPlusPlus, true  },
+    { "hp",  CXLanguage_CPlusPlus, true  },
+    { "hpp", CXLanguage_CPlusPlus, true  },
+    { "hxx", CXLanguage_CPlusPlus, true  },
   };
 
   FOREACH_ARRAY_ELEMENT( tidy_ext, text, EXT_MAP ) {
