@@ -135,6 +135,7 @@ typedef enum    cfg_opts          cfg_opts;
 typedef struct  cfg_parse_fn_args cfg_parse_fn_args;
 typedef struct  cfg_path_attr     cfg_path_attr;
 typedef struct  cfg_source        cfg_source;
+typedef struct  cfg_source_alog   cfg_source_alog;
 typedef enum    cfg_source_attr   cfg_source_attr;
 typedef struct  cfg_symbol        cfg_symbol;
 typedef enum    cfg_table_kind    cfg_table_kind;
@@ -172,6 +173,26 @@ struct cfg_parse_fn_args {
 };
 
 /**
+ * A record of what the current configuration layer did to a set of attributes.
+ *
+ * @remarks
+ * @parblock
+ * Within a single configuration file, settings that conflict are an error;
+ * between configuration files, they aren't: the higher-priority file simply
+ * overrides the setting of the lower-priority one.
+ *
+ * A single "last layer that modified" isn't enough to tell the two apart since
+ * the attributes being set may be inherited from a lower-priority layer, so
+ * what the current layer did is recorded per-attribute.
+ * @endparblock
+ */
+struct cfg_source_alog {
+  unsigned        layer_id;           ///< Layer that the masks are for.
+  cfg_source_attr set_attr;           ///< Attributes set by \ref layer_id.
+  cfg_source_attr cleared_attr;       ///< Attributes cleared by \ref layer_id.
+};
+
+/**
  * A relative path (a "scope") for which an attributes applies.
  *
  * @sa cfg_source::rel_path_attr_set
@@ -196,7 +217,7 @@ struct cfg_path_attr {
   char const     *rel_path;
 
   cfg_source_attr attr;                 ///< The attribute that applies.
-  unsigned        last_mod_layer_id;    ///< Layer that modified \ref attr.
+  cfg_source_alog attr_log;             ///< What the layer did to \ref attr.
 };
 
 /**
@@ -293,7 +314,7 @@ struct cfg_source {
   hash_table_t    rel_path_attr_set;
 
   cfg_source_attr attr;                 ///< Attributes, if any.
-  unsigned        last_mod_layer_id;    ///< Layer that modified \ref attr.
+  cfg_source_alog attr_log;             ///< What the layer did to \ref attr.
   unsigned        proxy_layer_id;       ///< Layer that set \a proxy_rel_path.
 };
 
@@ -1154,50 +1175,74 @@ static bool cfg_read_files( void ) {
 }
 
 /**
+ * Starts \a log over if it's for a layer other than \a layer_id.
+ *
+ * @param log The cfg_source_alog to roll.
+ * @param layer_id The current layer.
+ */
+static void cfg_source_alog_roll( cfg_source_alog *log, unsigned layer_id ) {
+  assert( log != NULL );
+  if ( log->layer_id != layer_id )
+    *log = (cfg_source_alog){ .layer_id = layer_id };
+}
+
+/**
  * Merges \a attr into \a *pdst_attr.
  *
- * @remarks Conflicts matter only within the same layer, where a warning is
- * printed.  Across layers, the current (higher-priority) layer wins: the
- * lower-priority setting is discarded.
+ * @remarks Conflicts matter only within the same configuration file where the
+ * first request wins: setting an attribute that the layer has already cleared,
+ * or one that can't coexist with one it has already set, is an error; setting
+ * one more than once is a warning.  Across configuration files, the current
+ * (higher-priority) one wins; the lower-priority setting is discarded.
  *
  * @param cfg The cfg_parse_fn_args to use.
  * @param rel_path The relative path of the file being modified.
- * @param pdst_attr A pointer to the attribute(s) to merge into.
- * @param plast_mod_layer_id A pointer to the layer that last modified \a
- * *pdst_attr.  It's updated only if the merge happens.
- * @param attr The attribute to merge.
  * @param is_header If `true`, the file is a header.
+ * @param pdst_attr A pointer to the attribute(s) to merge into.
+ * @param attr The attribute to merge.
+ * @param log A pointer to what the layer has done to \a *pdst_attr.  It's
+ * updated only if the merge happens.
  */
 static void cfg_source_attr_merge( cfg_parse_fn_args const *cfg,
-                                   char const *rel_path,
+                                   char const *rel_path, bool is_header,
                                    cfg_source_attr *pdst_attr,
-                                   unsigned *plast_mod_layer_id,
-                                   cfg_source_attr attr, bool is_header ) {
+                                   cfg_source_attr attr,
+                                   cfg_source_alog *log ) {
   assert( cfg != NULL );
   assert( rel_path != NULL );
   assert( pdst_attr != NULL );
-  assert( plast_mod_layer_id != NULL );
+  assert( log != NULL );
 
-  if ( *plast_mod_layer_id == cfg->layer_id ) {
-    if ( !cfg_source_attr_combine( *pdst_attr, attr, is_header ) ) {
-      print_file_error(
-        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
-        "\"%s\" for \"%s\" incompatible with previous \"%s\"\n",
-        cfg->key->name, rel_path, cfg_source_attr_str( *pdst_attr )
-      );
-      ++error_count;
-      return;
-    }
+  cfg_source_alog_roll( log, cfg->layer_id );
 
-    if ( (*pdst_attr & attr) == attr ) {
-      print_file_warning(
-        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
-        "\"%s\": \"%s\" specified more than once\n",
-        cfg->key->name, rel_path
-      );
-      ++warning_count;
-      return;
-    }
+  if ( (log->cleared_attr & attr) != 0 ) {
+    print_file_error(
+      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+      "\"%s\" for \"%s\" conflicts with previous removal of \"%s\"\n",
+      cfg->key->name, rel_path, cfg_source_attr_str( log->cleared_attr & attr )
+    );
+    ++error_count;
+    return;
+  }
+
+  if ( !cfg_source_attr_combine( log->set_attr, attr, is_header ) ) {
+    print_file_error(
+      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+      "\"%s\" for \"%s\" incompatible with previous \"%s\"\n",
+      cfg->key->name, rel_path, cfg_source_attr_str( log->set_attr )
+    );
+    ++error_count;
+    return;
+  }
+
+  if ( (log->set_attr & attr) == attr ) {
+    print_file_warning(
+      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+      "\"%s\": \"%s\" specified more than once\n",
+      cfg->key->name, rel_path
+    );
+    ++warning_count;
+    return;
   }
 
   //
@@ -1208,7 +1253,7 @@ static void cfg_source_attr_merge( cfg_parse_fn_args const *cfg,
     *pdst_attr |= attr;
   else
     *pdst_attr = attr;
-  *plast_mod_layer_id = cfg->layer_id;
+  log->set_attr |= attr;
 }
 
 /**
@@ -1361,7 +1406,7 @@ static cfg_source* cfg_source_find_or_add( cfg_parse_fn_args const *cfg,
 
   cfg_source new_source = {
     .rel_path = path_no_dot_slash( rel_path ),
-    .last_mod_layer_id = cfg->layer_id
+    .attr_log = { .layer_id = cfg->layer_id }
   };
   ht_insert_rv_t const hti =
     ht_table_insert( &cfg_source_set, &new_source, sizeof new_source );
@@ -1417,7 +1462,7 @@ static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
   cfg_path_attr new_pa = {
     .rel_path = path_no_dot_slash( scope_rel_path ),
     .attr = attr,
-    .last_mod_layer_id = cfg->layer_id
+    .attr_log = { .layer_id = cfg->layer_id, .set_attr = attr }
   };
   ht_insert_rv_t const hti =
     ht_table_insert( &csrc->rel_path_attr_set, &new_pa, sizeof new_pa );
@@ -1428,8 +1473,7 @@ static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
   }
   else {
     cfg_source_attr_merge(
-      cfg, rel_path, &pa->attr, &pa->last_mod_layer_id, attr,
-      /*is_header=*/true
+      cfg, rel_path, /*is_header=*/true, &pa->attr, attr, &pa->attr_log
     );
   }
 }
@@ -1453,27 +1497,34 @@ static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
 
   rel_path = path_no_dot_slash( rel_path );
 
+  bool inserted;
+  cfg_source *const csrc = cfg_source_find_or_add( cfg, rel_path, &inserted );
+  cfg_source_alog_roll( &csrc->attr_log, cfg->layer_id );
+
   if ( !is_add ) {
-    cfg_source const find_source = { .rel_path = rel_path };
-    ht_entry_t *const entry = ht_table_find( &cfg_source_set, &find_source );
-    if ( entry == NULL )
+    //
+    // Even if there's nothing to remove (or this leaves the cfg_source empty),
+    // the removal is recorded so that a contradictory request later in this
+    // layer is detected.  Empty cfg_sources are deleted at the end of the
+    // layer.
+    //
+    if ( (csrc->attr_log.set_attr & attr) != 0 ) {
+      print_file_error(
+        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+        "\"%s\" for \"%s\" conflicts with previous setting of \"%s\"\n",
+        cfg->key->name, rel_path,
+        cfg_source_attr_str( csrc->attr_log.set_attr & attr )
+      );
+      ++error_count;
       return;
-    cfg_source *const found_source = HT_DINT( entry );
-    found_source->attr &= ~attr;
-    if ( cfg_source_is_empty( found_source ) ) {
-      cfg_source_cleanup( found_source );
-      ht_table_delete( &cfg_source_set, entry );
     }
-    else {
-      found_source->last_mod_layer_id = cfg->layer_id;
-    }
+    csrc->attr &= ~attr;
+    csrc->attr_log.cleared_attr |= attr;
     return;
   }
 
-  bool inserted;
-  cfg_source *const csrc = cfg_source_find_or_add( cfg, rel_path, &inserted );
   if ( inserted ) {
-    csrc->attr = attr;
+    csrc->attr = csrc->attr_log.set_attr = attr;
     return;
   }
 
@@ -1488,7 +1539,7 @@ static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
   }
 
   cfg_source_attr_merge(
-    cfg, rel_path, &csrc->attr, &csrc->last_mod_layer_id, attr, is_header
+    cfg, rel_path, is_header, &csrc->attr, attr, &csrc->attr_log
   );
 }
 
@@ -1504,8 +1555,13 @@ static void cfg_source_set_dump( void ) {
 
   ht_iterator_t it;
   ht_iterator_init( &it, &cfg_source_set );
-  for ( cfg_source const *csrc; (csrc = ht_iterator_next( &it )) != NULL; )
-    *(cfg_source*)array_push_back( &cfg_source_array ) = *csrc;
+  for ( cfg_source const *csrc; (csrc = ht_iterator_next( &it )) != NULL; ) {
+    if ( !cfg_source_is_empty( csrc ) )
+      *(cfg_source*)array_push_back( &cfg_source_array ) = *csrc;
+  } // for
+
+  if ( cfg_source_array.len == 0 )
+    goto done;
 
   array_qsort(
     &cfg_source_array, POINTER_CAST( array_cmp_fn_t, &str_ptr_cmp )
@@ -1518,6 +1574,7 @@ static void cfg_source_set_dump( void ) {
     cfg_source_dump( csrc );
   } // for
 
+done:
   array_cleanup( &cfg_source_array, /*free_fn=*/NULL );
 }
 
