@@ -1573,7 +1573,6 @@ static void cfg_symbol_dump( cfg_symbol const *csym ) {
  *
  * @param cfg The cfg_parse_fn_args to use.
  * @param sym_name The name of the symbol.
- * @param loc The location of the setting being applied.
  * @param is_ignoring If `true`, the caller is about to ignore the symbol; if
  * `false`, it's about to add a header to it.
  * @return Returns the cfg_symbol or NULL if the request conflicts with a
@@ -1581,11 +1580,9 @@ static void cfg_symbol_dump( cfg_symbol const *csym ) {
  */
 static cfg_symbol* cfg_symbol_find_or_add( cfg_parse_fn_args const *cfg,
                                            char const *sym_name,
-                                           toml_loc const *loc,
                                            bool is_ignoring ) {
   assert( cfg != NULL );
   assert( sym_name != NULL );
-  assert( loc != NULL );
 
   cfg_symbol new_csym = { .sym_name = sym_name };
   ht_insert_rv_t const hti =
@@ -1601,7 +1598,7 @@ static cfg_symbol* cfg_symbol_find_or_add( cfg_parse_fn_args const *cfg,
 
   if ( csym->last_mod_layer_id == cfg->layer_id ) {
     print_file_warning(
-      cfg->cfg_path, loc->line, loc->col,
+      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
       "\"%s\": \"%s\" conflicts with previous \"%s\"\n",
       sym_name,
       is_ignoring ? "ignore" : "header",
@@ -1625,19 +1622,17 @@ static cfg_symbol* cfg_symbol_find_or_add( cfg_parse_fn_args const *cfg,
  *
  * @param cfg The cfg_parse_fn_args to use.
  * @param sym_name The name of the symbol.
- * @param loc The location of the header in the configuration file.
  * @param header_rel_path The header file that supposedly declares it.
  */
 static void cfg_symbol_header_add( cfg_parse_fn_args const *cfg,
-                                   char const *sym_name, toml_loc const *loc,
+                                   char const *sym_name,
                                    char const *header_rel_path ) {
   assert( cfg != NULL );
   assert( sym_name != NULL );
-  assert( loc != NULL );
   assert( header_rel_path != NULL );
 
   cfg_symbol *const csym =
-    cfg_symbol_find_or_add( cfg, sym_name, loc, /*ignoring=*/false );
+    cfg_symbol_find_or_add( cfg, sym_name, /*ignoring=*/false );
   if ( csym == NULL )
     return;
 
@@ -1659,15 +1654,12 @@ static void cfg_symbol_header_add( cfg_parse_fn_args const *cfg,
  *
  * @param cfg The cfg_parse_fn_args to use.
  * @param sym_name The name of the symbol to ignore.
- * @param sym_loc The location of \a sym_name in the configuration file.
  * @param ignore If `true`, ignore the symbol; if `false`, don't.
  */
 static void cfg_symbol_ignore( cfg_parse_fn_args const *cfg,
-                               char const *sym_name, toml_loc const *sym_loc,
-                               bool ignore ) {
+                               char const *sym_name, bool ignore ) {
   assert( cfg != NULL );
   assert( sym_name != NULL );
-  assert( sym_loc != NULL );
 
   if ( !ignore ) {
     cfg_symbol const find_csym = { .sym_name = sym_name };
@@ -1687,14 +1679,14 @@ static void cfg_symbol_ignore( cfg_parse_fn_args const *cfg,
   }
 
   cfg_symbol *const csym =
-    cfg_symbol_find_or_add( cfg, sym_name, sym_loc, /*ignoring=*/true );
+    cfg_symbol_find_or_add( cfg, sym_name, /*ignoring=*/true );
   if ( csym == NULL )
     return;
 
   if ( csym->last_mod_layer_id == cfg->layer_id ) {
     if ( csym->is_ignored ) {
       print_file_warning(
-        cfg->cfg_path, sym_loc->line, sym_loc->col,
+        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
         "\"%s\": already ignored\n", sym_name
       );
       ++warning_count;
@@ -2112,8 +2104,7 @@ static void declares_symbols_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
   cfg_symbol_header_add(
-    cfg, cfg->value->s,  &cfg->value->loc,
-    path_no_dot_slash( cfg->table->key.name )
+    cfg, cfg->value->s, path_no_dot_slash( cfg->table->key.name )
   );
 }
 
@@ -2220,7 +2211,7 @@ static void ignore_symbol_parse( cfg_parse_fn_args const *cfg ) {
   bool ignore;
   if ( !toml_bool_parse( cfg, &ignore ) )
     return;
-  cfg_symbol_ignore( cfg, cfg->table->key.name, &cfg->value->loc, ignore );
+  cfg_symbol_ignore( cfg, cfg->table->key.name, ignore );
 }
 
 /**
@@ -2245,7 +2236,7 @@ static void ignore_symbols_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
 
-  cfg_symbol_ignore( cfg, cfg->value->s, &cfg->value->loc, /*ignore=*/true );
+  cfg_symbol_ignore( cfg, cfg->value->s, /*ignore=*/true );
 }
 
 /**
@@ -2271,8 +2262,7 @@ static void includes_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
   cfg_symbol_header_add(
-    cfg, cfg->table->key.name, &cfg->value->loc,
-    path_no_dot_slash( cfg->value->s )
+    cfg, cfg->table->key.name, path_no_dot_slash( cfg->value->s )
   );
 }
 
