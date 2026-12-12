@@ -2,8 +2,7 @@ EXPECTED_EXIT=0
 
 export XDG_CONFIG_HOME="$PWD/data/xdg-more-than-once"
 
-test_include_tidy \
-  -Xtidy --directory=data \
+test_include_tidy $TIDY_TEST_BASE_OPTIONS \
   -Xtidy --config=more-than-once-layers.toml \
   -Xtidy --dry-run \
   hello.c

@@ -207,8 +207,9 @@ EXPECTED_DIR="$srcdir/expected"
 # If you update any of this, update the same in update_test.sh also.
 export INCLUDE_TIDY_TEST=eh
 TIDY_TEST_CXXFLAGS="-std=c++20"
+TIDY_TEST_BASE_OPTIONS="-Xtidy --directory=data"
 TIDY_TEST_CONFIG="-Xtidy --config=../$TOP_SRCDIR/etc/config.toml"
-TIDY_TEST_OPTIONS="-Xtidy --directory=data -Xtidy --no-config-layers"
+TIDY_TEST_OPTIONS="$TIDY_TEST_BASE_OPTIONS -Xtidy --no-config-layers"
 
 ##
 # Must put $ABS_TOP_BUILDDIR/src first in PATH so we get the correct version of
