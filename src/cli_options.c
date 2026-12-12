@@ -85,20 +85,6 @@
  */
 #define COMPILER_SEARCH_END    "End of search list."
 
-////////// typedefs ///////////////////////////////////////////////////////////
-
-typedef struct lang_name_kind lang_name_kind;
-
-////////// structs ////////////////////////////////////////////////////////////
-
-/**
- * Mapping from a language name to its corresponding `CXLanguageKind`.
- */
-struct lang_name_kind {
-  char const           *name;           ///< Name: `"c"`, `"c++"`, or `"none"`.
-  enum CXLanguageKind   lang;           ///< Language for \ref name.
-};
-
 ////////// local constants ////////////////////////////////////////////////////
 
 /**
@@ -572,18 +558,19 @@ error:
 static bool lang_name_parse( char const *name, enum CXLanguageKind *rv_lang ) {
   assert( name != NULL );
 
-  static lang_name_kind const LANG_NAME_KIND_MAP[] = {
-    { "c",    CXLanguage_C          },
-    { "c++",  CXLanguage_CPlusPlus  },
-    { "none", CXLanguage_Invalid    }
-  };
+  static char const *const LANG_NAMES[] = { "c", "c++", "none" };
 
-  FOREACH_ARRAY_ELEMENT( lang_name_kind, map, LANG_NAME_KIND_MAP ) {
-    if ( strcmp( name, map->name ) == 0 ) {
-      if ( rv_lang != NULL )
-        *rv_lang = map->lang;
-      return true;
+  FOREACH_ARRAY_ELEMENT( char const*, pname, LANG_NAMES ) {
+    if ( strcmp( name, *pname ) != 0 )
+      continue;
+    if ( rv_lang != NULL ) {
+      switch ( (*pname)[1] ) {
+        case '\0': *rv_lang = CXLanguage_C;         break;
+        case '+' : *rv_lang = CXLanguage_CPlusPlus; break;
+        case 'o' : *rv_lang = CXLanguage_Invalid;   break;
+      } // switch
     }
+    return true;
   } // for
 
   return false;
