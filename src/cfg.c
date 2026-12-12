@@ -43,6 +43,7 @@
 #include "str_util.h"
 #include "strbuf.h"
 #include "toml_lite.h"
+#include "type_traits.h"
 #include "util.h"
 #include "verbose.h"
 

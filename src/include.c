@@ -52,7 +52,6 @@
 // standard
 #include <assert.h>
 #include <ctype.h>
-#include <errno.h>
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
 #include <stdalign.h>
 #endif /* NEED_II_MATRIX */
@@ -61,7 +60,6 @@
 #include <stdio.h>
 #include <stdlib.h>                     /* atexit() */
 #include <string.h>
-#include <sysexits.h>
 
 /// @endcond
 
