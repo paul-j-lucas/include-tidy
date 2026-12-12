@@ -1,5 +1,17 @@
 2026-12-11  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * cli_options.c: Simplified lang_name_parse().
+   * src/Makefile.am, cfg.c, cli_options.c, include.c, proxies.c: lang.[ch] ->
+     ext.[ch].
+   * cfg.c, include.c: #incldue fixes.
+   * cli_options.c, lang.c, lang.h: Moved lang_name_parse.
+   * cfg.c: Now using ext_find.
+   * etc/config.toml, man/man1/include-tidy.1, cfg.c, bad-semantics-1.toml,
+     config-bad-semantics-1.out: s/symbols/declares-symbols/
+   * include.c: Added coverage exclusion comment.
+   * cfg.c: Now using TO_UNSIGNED_EXPR.
+   * bad-semantics-1.toml, config-bad-semantics-1.out: Added "key allowed only
+     in include-tidy table test.
    * include.c: include_file can no longer be NULL since diagnostics are
      checked before this function is called.
    * clang_util.c, include.c, util.h: Added CMP_3WAY.
