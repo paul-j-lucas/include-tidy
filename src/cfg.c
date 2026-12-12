@@ -1162,7 +1162,6 @@ static bool cfg_read_files( void ) {
  *
  * @param cfg The cfg_parse_fn_args to use.
  * @param rel_path The relative path of the file being modified.
- * @param rel_path_loc The location of \a rel_path.
  * @param pdst_attr A pointer to the attribute(s) to merge into.
  * @param plast_mod_layer_id A pointer to the layer that last modified \a
  * *pdst_attr.  It's updated only if the merge happens.
@@ -1171,20 +1170,18 @@ static bool cfg_read_files( void ) {
  */
 static void cfg_source_attr_merge( cfg_parse_fn_args const *cfg,
                                    char const *rel_path,
-                                   toml_loc const *rel_path_loc,
                                    cfg_source_attr *pdst_attr,
                                    unsigned *plast_mod_layer_id,
                                    cfg_source_attr attr, bool is_header ) {
   assert( cfg != NULL );
   assert( rel_path != NULL );
-  assert( rel_path_loc != NULL );
   assert( pdst_attr != NULL );
   assert( plast_mod_layer_id != NULL );
 
   if ( *plast_mod_layer_id == cfg->layer_id ) {
     if ( !cfg_source_attr_combine( *pdst_attr, attr, is_header ) ) {
       print_file_error(
-        cfg->cfg_path, rel_path_loc->line, rel_path_loc->col,
+        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
         "\"%s\" for \"%s\" incompatible with previous \"%s\"\n",
         cfg->key->name, rel_path, cfg_source_attr_str( *pdst_attr )
       );
@@ -1194,7 +1191,7 @@ static void cfg_source_attr_merge( cfg_parse_fn_args const *cfg,
 
     if ( (*pdst_attr & attr) == attr ) {
       print_file_warning(
-        cfg->cfg_path, rel_path_loc->line, rel_path_loc->col,
+        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
         "\"%s\": \"%s\" specified more than once\n",
         cfg->key->name, rel_path
       );
@@ -1402,18 +1399,15 @@ static bool cfg_source_is_empty( cfg_source const *csrc ) {
  *
  * @param cfg The cfg_parse_fn_args to use.
  * @param rel_path The relative path of the file to add \a attr to.
- * @param rel_path_loc The location of \a rel_path.
  * @param scope_rel_path The relative path of the scope to limit \a attr to.
  * @param attr The attribute to add.
  */
 static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
                                    char const *rel_path,
-                                   toml_loc const *rel_path_loc,
                                    char const *scope_rel_path,
                                    cfg_source_attr attr ) {
   assert( cfg != NULL );
   assert( rel_path != NULL );
-  assert( rel_path_loc != NULL );
   assert( scope_rel_path != NULL );
   assert( attr != ATTR_NONE );
 
@@ -1434,7 +1428,7 @@ static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
   }
   else {
     cfg_source_attr_merge(
-      cfg, rel_path, rel_path_loc, &pa->attr, &pa->last_mod_layer_id, attr,
+      cfg, rel_path, &pa->attr, &pa->last_mod_layer_id, attr,
       /*is_header=*/true
     );
   }
@@ -1445,20 +1439,16 @@ static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
  *
  * @param cfg The cfg_parse_fn_args to use.
  * @param rel_path The relative path of the include file to use.
- * @param rel_path_loc The location of \a rel_path.
  * @param attr The attribute to add or remove.
  * @param is_add If `true`, add \a attr; if `false`, remove it.
  * @param as_header If `true`, treat \a rel_path as a header even if it doesn't
  * have an extension of `.h*`.
  */
 static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
-                                  char const *rel_path,
-                                  toml_loc const *rel_path_loc,
-                                  cfg_source_attr attr, bool is_add,
-                                  bool as_header ) {
+                                 char const *rel_path, cfg_source_attr attr,
+                                 bool is_add, bool as_header ) {
   assert( cfg != NULL );
   assert( rel_path != NULL );
-  assert( rel_path_loc != NULL );
   assert( attr != ATTR_NONE );
 
   rel_path = path_no_dot_slash( rel_path );
@@ -1498,8 +1488,7 @@ static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
   }
 
   cfg_source_attr_merge(
-    cfg, rel_path, rel_path_loc, &csrc->attr, &csrc->last_mod_layer_id, attr,
-    is_header
+    cfg, rel_path, &csrc->attr, &csrc->last_mod_layer_id, attr, is_header
   );
 }
 
@@ -1814,14 +1803,11 @@ static void include_attr_parse_string( cfg_parse_fn_args const *cfg,
 
   if ( is_include_tidy_table( cfg->table->key.name ) ) {
     cfg_source_set_attr(
-      cfg, cfg->value->s, &cfg->value->loc, attr, /*is_add=*/true,
-      /*as_header=*/true
+      cfg, cfg->value->s, attr, /*is_add=*/true, /*as_header=*/true
     );
   }
   else {
-    cfg_source_scope_attr(
-      cfg, cfg->value->s, &cfg->value->loc, cfg->table->key.name, attr
-    );
+    cfg_source_scope_attr( cfg, cfg->value->s, cfg->table->key.name, attr );
   }
 }
 
@@ -2180,8 +2166,7 @@ static void first_parse( cfg_parse_fn_args const *cfg ) {
   bool first;
   if ( toml_bool_parse( cfg, &first ) ) {
     cfg_source_set_attr(
-      cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_HEADER_FIRST, first,
-      /*as_header=*/true
+      cfg, cfg->table->key.name, ATTR_HEADER_FIRST, first, /*as_header=*/true
     );
   }
 }
@@ -2196,8 +2181,7 @@ static void ignore_path_parse( cfg_parse_fn_args const *cfg ) {
   if ( !toml_bool_parse( cfg, &ignore ) )
     return;
   cfg_source_set_attr(
-    cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_IGNORE, ignore,
-    /*as_header=*/false
+    cfg, cfg->table->key.name, ATTR_IGNORE, ignore, /*as_header=*/false
   );
 }
 
@@ -2223,8 +2207,7 @@ static void ignore_paths_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
   cfg_source_set_attr(
-    cfg, cfg->value->s, &cfg->value->loc, ATTR_IGNORE, /*add=*/true,
-    /*as_header=*/false
+    cfg, cfg->value->s, ATTR_IGNORE, /*add=*/true, /*as_header=*/false
   );
 }
 
@@ -2237,7 +2220,7 @@ static void ignore_symbol_parse( cfg_parse_fn_args const *cfg ) {
   bool ignore;
   if ( !toml_bool_parse( cfg, &ignore ) )
     return;
-  cfg_symbol_ignore( cfg, cfg->table->key.name, &cfg->table->key.loc, ignore );
+  cfg_symbol_ignore( cfg, cfg->table->key.name, &cfg->value->loc, ignore );
 }
 
 /**
@@ -2324,8 +2307,7 @@ static void keep_parse( cfg_parse_fn_args const *cfg ) {
   bool keep;
   if ( toml_bool_parse( cfg, &keep ) ) {
     cfg_source_set_attr(
-      cfg, cfg->table->key.name, &cfg->table->key.loc, ATTR_HEADER_KEEP, keep,
-      /*as_header=*/true
+      cfg, cfg->table->key.name, ATTR_HEADER_KEEP, keep, /*as_header=*/true
     );
   }
 }
