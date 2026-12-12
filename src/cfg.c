@@ -534,9 +534,9 @@ static char const *const TABLE_KINDS[] = {
   [ TABLE_NONE ]                  = "none",
   [ TABLE_TIDY ]                  = TABLE_TIDY_NAME,
   [ TABLE_HEADER ]                = "header",
-  [ TABLE_HEADER_OR_SOURCE ]      = "source or header",
+  [ TABLE_HEADER_OR_SOURCE ]      = "header or source",
   [ TABLE_SOURCE ]                = "source",
-  [ TABLE_TIDY_HEADER_OR_SOURCE ] = TABLE_TIDY_NAME ", source, or header",
+  [ TABLE_TIDY_HEADER_OR_SOURCE ] = TABLE_TIDY_NAME ", heeader, or source",
   [ TABLE_SYMBOL ]                = "symbol"
 };
 
