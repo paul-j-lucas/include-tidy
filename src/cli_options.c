@@ -573,9 +573,9 @@ static bool lang_name_parse( char const *name, enum CXLanguageKind *rv_lang ) {
   assert( name != NULL );
 
   static lang_name_kind const LANG_NAME_KIND_MAP[] = {
-    { .name = "c",    CXLanguage_C          },
-    { .name = "c++",  CXLanguage_CPlusPlus  },
-    { .name = "none", CXLanguage_Invalid    }
+    { "c",    CXLanguage_C          },
+    { "c++",  CXLanguage_CPlusPlus  },
+    { "none", CXLanguage_Invalid    }
   };
 
   FOREACH_ARRAY_ELEMENT( lang_name_kind, map, LANG_NAME_KIND_MAP ) {
