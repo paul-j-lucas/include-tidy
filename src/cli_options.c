@@ -552,24 +552,24 @@ error:
  * Gets the language corresponding to \a name.
  *
  * @param name The language name.  Must be one of `"c"`, `"c++"`, or `"none"`.
- * @param rv_lang If not NULL, receives the language corresponding to \a name.
+ * @param rv_lang Receives the language corresponding to \a name.
  * @return Returns `true` only if \a name is valid.
  */
-static bool lang_name_parse( char const *name, enum CXLanguageKind *rv_lang ) {
+static bool lang_name_find( char const *name, enum CXLanguageKind *rv_lang ) {
   assert( name != NULL );
+  assert( rv_lang != NULL );
 
   static char const *const LANG_NAMES[] = { "c", "c++", "none" };
 
   FOREACH_ARRAY_ELEMENT( char const*, pname, LANG_NAMES ) {
     if ( strcmp( name, *pname ) != 0 )
       continue;
-    if ( rv_lang != NULL ) {
-      switch ( (*pname)[1] ) {
-        case '\0': *rv_lang = CXLanguage_C;         break;
-        case '+' : *rv_lang = CXLanguage_CPlusPlus; break;
-        case 'o' : *rv_lang = CXLanguage_Invalid;   break;
-      } // switch
-    }
+    switch ( (*pname)[1] ) {
+      case '\0': *rv_lang = CXLanguage_C;         break;
+      case '+' : *rv_lang = CXLanguage_CPlusPlus; break;
+      case 'o' : *rv_lang = CXLanguage_Invalid;   break;
+      default  : UNEXPECTED_INT_VALUE( (*pname)[1] );
+    } // switch
     return true;
   } // for
 
@@ -710,7 +710,7 @@ static enum CXLanguageKind move_tidy_args( int *pargc, char const *argv[],
     if ( lang_value == NULL )
       lang_value = argv_get_long_value( argc, argv, "language", &i_copy );
     if ( lang_value != NULL ) {
-      if ( !lang_name_parse( lang_value, &x_lang ) ) {
+      if ( !lang_name_find( lang_value, &x_lang ) ) {
         fatal_error( EX_USAGE,
           "\"%s\": invalid value for -x/--language;"
           " must be one of \"c\", \"c++\", or \"none\"\n",
@@ -909,7 +909,7 @@ static int sources_from_argv( int argc, char const *argv[],
       lang_value = argv_get_long_value( argc, argv, "language", &i );
     if ( lang_value != NULL ) {
       MAYBE_UNUSED bool const is_lang_valid =
-        lang_name_parse( lang_value, &x_lang );
+        lang_name_find( lang_value, &x_lang );
       // Value of -x/--language was checked in move_tidy_args().
       assert( is_lang_valid );
       prev_arg = NULL;
