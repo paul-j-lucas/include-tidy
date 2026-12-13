@@ -1314,8 +1314,7 @@ static void visit_MemberRefExpr( CXCursor mbr_ref_csr, CXCursor parent_csr,
       //      // foo.c
       //      #include "types.h"
       //      void f( timespec_t *time ) {
-      //        time_t t = time->tv_sec;
-      //        // ...
+      //        printf( "%ld\n", (long)time->tv_sec );
       //      }
       //
       // Since types.h includes time.h, timespec_t is an alias for a complete
