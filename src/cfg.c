@@ -2163,7 +2163,7 @@ static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
   //
   if ( csrc->proxy_rel_path != NULL ) {
     print_file_error(
-      cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
+      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
       "\"%s\": a proxied path can not have an associated header\n",
       cfg->table->key.name
     );
