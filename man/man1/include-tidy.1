@@ -35,7 +35,7 @@
 .if !'\\$1'0' .sp
 ..
 .\" ---------------------------------------------------------------------------
-.TH \f3include-tidy\fP 1 "December 11, 2026" "PJL TOOLS"
+.TH \f3include-tidy\fP 1 "December 13, 2026" "PJL TOOLS"
 .SH NAME
 include-tidy \(em \f(CW#include\fP tidier
 .SH SYNOPSIS
@@ -781,7 +781,7 @@ but without having to specify them
 via the command-line
 every time.
 .TP 6
-.BI add-c-includes " \f1=\fP " [ s " \f1[,\fP " s "\f1]*\fP ]"
+.BI add-c-includes "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
 Like
 .BR std-c-includes ,
 but these are
@@ -795,7 +795,7 @@ are
 .I cumulative
 from all configuration files.
 .TP
-.BI add-cxx-includes " \f1=\fP " [ s " \f1[,\fP " s "\f1]*\fP ]"
+.BI add-cxx-includes "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
 Like
 .BR std-cxx-includes ,
 but these are
@@ -872,7 +872,7 @@ Same as the
 .B \-\-line-length
 command-line option.
 .TP
-.BI std-c-includes " \f1=\fP " [ s " \f1[,\fP " s "\f1]*\fP ]"
+.BI std-c-includes "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
 One or more include files,
 that are specified as a bracket-enclosed,
 comma-separated
@@ -893,7 +893,7 @@ that matches within
 .I any
 subdirectory.
 .TP
-.BI std-cxx-includes " \f1=\fP " [ s " \f1[,\fP " s "\f1]*\fP ]"
+.BI std-cxx-includes "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
 Like
 .BR std-c-includes ,
 but only for C++ include files.
