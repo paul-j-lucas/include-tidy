@@ -18,6 +18,7 @@ unknown = 0
 
 [header-1.h]
 align-column = 43
+ignore-path = 0
 
 [header-2.h]
 declares-symbols = 0
