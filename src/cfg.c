@@ -1761,7 +1761,7 @@ static void cfg_symbol_header_add( cfg_parse_fn_args const *cfg,
     char const *const rel_path =
       *(char const**)array_at_nc( &csym->header_rel_paths, i );
     if ( strcmp( header_rel_path, rel_path ) == 0 )
-      return;
+      return;                           // LCOV_EXCL_LINE
   } // for
 
   *(char**)array_push_back( &csym->header_rel_paths ) =
@@ -1867,9 +1867,6 @@ static cfg_symbol* cfg_symbol_insert( cfg_parse_fn_args const *cfg,
   return csym;
 }
 
-// LCOV_EXCL_START: even though a symbol specifies a fixed set of headers it's
-// declared it, an actual dump is the subset of those headers that are actually
-// used.
 /**
  * Dumps all symbol includes.
  */
@@ -1888,8 +1885,10 @@ static void cfg_symbol_set_dump( void ) {
   } // for
 
   if ( cfg_symbol_array.len == 0 ) {
+    // LCOV_EXCL_START
     array_cleanup( &cfg_symbol_array, /*free_fn=*/NULL );
     return;
+    // LCOV_EXCL_STOP
   }
 
   array_qsort(
@@ -1905,7 +1904,6 @@ static void cfg_symbol_set_dump( void ) {
 
   array_cleanup( &cfg_symbol_array, /*free_fn=*/NULL );
 }
-// LCOV_EXCL_STOP
 
 /**
  * Gets the full path of the user's home directory.
@@ -2158,9 +2156,11 @@ static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
   cfg_source *const csrc =
     cfg_source_find_or_add( cfg, cfg->table->key.name, /*pinserted=*/NULL );
 
+  //
   // A path can have either an associated header or a proxy, but never both.
   // This is an error regardless of layer.  (A newly added cfg_source has no
   // proxy.)
+  //
   if ( csrc->proxy_rel_path != NULL ) {
     print_file_error(
       cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
