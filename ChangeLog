@@ -1,5 +1,6 @@
 2026-12-12  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * cfg.c: Now using != ATTR_NONE.
    * cfg.c, test/Makefile.am, ignore-symbols-error.toml, ignore-symbols.toml,
      config-ignore-symbols-error.out, config-ignore-symbols-error.test: Added
      logging to cfg_symbol.
