@@ -1731,7 +1731,7 @@ static void cfg_symbol_ignore( cfg_parse_fn_args const *cfg,
       ht_table_delete( &cfg_symbol_set, entry );
     }
     else {
-      found_csym->is_ignored = false;
+      assert( !found_csym->is_ignored );
       found_csym->last_mod_layer_id = cfg->layer_id;
     }
     return;
