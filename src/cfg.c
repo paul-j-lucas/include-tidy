@@ -2712,8 +2712,6 @@ CXFile cfg_symbol_get_include( tidy_source const *source,
   if ( entry == NULL )
     return NULL;
   cfg_symbol const *const found_csym = HT_DINT( entry );
-  if ( found_csym->header_rel_paths.len == 0 )
-    return NULL;                        // ignored or emptied
 
   tidy_include const *best_include = NULL;
 
@@ -2723,7 +2721,7 @@ CXFile cfg_symbol_get_include( tidy_source const *source,
 
     tidy_include *include = include_find_or_add_by_rel_path( source, rel_path );
     if ( include == NULL )
-      continue;
+      continue;                         // LCOV_EXCL_LINE
     include = include_get_proxy( include );
 
     if ( best_include == NULL || include->depth < best_include->depth ) {
