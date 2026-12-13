@@ -955,7 +955,7 @@ static FILE* cfg_file_find( char const *cfg_path, strbuf_t *rv_path_buf ) {
       ++case_num;
       char const *cfg_dirs = null_if_empty( getenv( "XDG_CONFIG_DIRS" ) );
       if ( cfg_dirs == NULL ) {
-        if ( (opt_test & TIDY_TEST_NO_ETC_XDG) == 1 )
+        if ( (opt_test & TIDY_TEST_NO_ETC_XDG) != TIDY_TEST_NONE )
           break;
         cfg_dirs = "/etc/xdg";          // LCOV_EXCL_LINE
       }
@@ -1915,7 +1915,7 @@ static char const* home_dir( void ) {
   static char const *home;
 
   RUN_ONCE {
-    if ( (opt_test & TIDY_TEST_NO_HOME) == 0 ) {
+    if ( (opt_test & TIDY_TEST_NO_HOME) == TIDY_TEST_NONE ) {
       home = null_if_empty( getenv( "HOME" ) );
 #if HAVE_GETEUID && HAVE_GETPWUID && HAVE_STRUCT_PASSWD_PW_DIR
       if ( home == NULL ) {
