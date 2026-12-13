@@ -1020,8 +1020,14 @@ if a source file includes \f(CWpjl_config.h\fP,
 it does not need to include either of the files
 for which it is a proxy.
 .SS Source Tables
-This type of table specifies a source file,
-either a \f(CW.c\fP or \f(CW.cpp\fP
+This type of table specifies a source file, one of
+\f(CW.c\fP
+\f(CW.c++\fP,
+\f(CW.cc\fP,
+\f(CW.cp\fP,
+\f(CW.cpp\fP,
+or
+\f(CW.cxx\fP
 file.
 .TP 6
 .BI associated-header " \f1=\fP s"
@@ -1062,7 +1068,7 @@ e.g.,
 \f(CWNULL\fP
 or
 \f(CWsize_t\fP,
-is declared in multiple include files
+that is declared in multiple include files
 so including any one of them
 meets the
 .I include-what-you-use
@@ -1080,7 +1086,7 @@ will not be reported as a violation.
 Note that:
 .RS 5
 .cS
-[\f2symbol\fP]
+[\f2\s+1symbol\s-1\fP]
 ignore-symbol = true
 .cE 0
 .RE
@@ -1091,8 +1097,8 @@ in all files
 whereas:
 .RS 5
 .cS
-[\f2header.h\fP]
-ignore-symbols = "\f2symbol\fP"
+[\f2\s+1header.h\s-1\fP]
+ignore-symbols = "\f2\s+1symbol\s-1\fP"
 .cE 0
 .RE
 .IP
@@ -1135,8 +1141,8 @@ of them is sufficient.
 Note that:
 .RS 5
 .cS
-[\f2symbol\fP]
-includes = [ "\f2header-1.h\fP", "\f2header-2.h\fP" ]
+[\f2\s+1symbol\s-1\fP]
+includes = [ "\f2\s+1header-1.h\s-1\fP", "\f2\s+1header-2.h\s-1\fP" ]
 .cE 0
 .RE
 .IP
@@ -1144,11 +1150,11 @@ is equivalent to
 (in this order):
 .RS 5
 .cS
-[\f2header-1.h\fP]
-declares-symbols = [ "\f2symbol\fP" ]
+[\f2\s+1header-1.h\s-1\fP]
+declares-symbols = [ "\f2\s+1symbol\s-1\fP" ]
 
-[\f2header-2.h\fP]
-declares-symbols = [ "\f2symbol\fP" ]
+[\f2\s+1header-2.h\s-1\fP]
+declares-symbols = [ "\f2\s+1symbol\s-1\fP" ]
 .cE 0
 .RE
 .IP
