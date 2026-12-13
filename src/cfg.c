@@ -2156,12 +2156,11 @@ static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
   cfg_source *const csrc =
     cfg_source_find_or_add( cfg, cfg->table->key.name, /*pinserted=*/NULL );
 
-  //
-  // A path can have either an associated header or a proxy, but never both.
-  // This is an error regardless of layer.  (A newly added cfg_source has no
-  // proxy.)
-  //
   if ( csrc->proxy_rel_path != NULL ) {
+    //
+    // A cfg_source can have either an associated header or a proxy, but not
+    // both.  This is an error regardless of layer.
+    //
     print_file_error(
       cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
       "\"%s\": a proxied path can not have an associated header\n",
