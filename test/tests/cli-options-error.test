@@ -51,6 +51,9 @@ test_include_tidy -Xtidy --error=X
 test_include_tidy -Xtidy -e
 test_include_tidy -Xtidy -eX
 
+test_include_tidy --language= hello.c
+test_include_tidy hello.c --language
+
 test_include_tidy -Xtidy --line-length
 test_include_tidy -Xtidy --line-length=
 test_include_tidy -Xtidy --line-length=X

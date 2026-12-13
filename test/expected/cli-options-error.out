@@ -121,6 +121,12 @@ include-tidy: error: "-e" requires an argument
 $ include-tidy -Xtidy -eX
 include-tidy: error: "X": invalid value for --error/-e; must be one of "violations", "always", or "never"
 
+$ include-tidy --language= hello.c
+include-tidy: error: "--language" requires an argument
+
+$ include-tidy hello.c --language
+include-tidy: error: "--language" requires an argument
+
 $ include-tidy -Xtidy --line-length
 include-tidy: error: "--line-length" requires an argument
 
