@@ -1265,7 +1265,7 @@ static void cfg_source_attr_merge( cfg_parse_fn_args const *cfg,
 
   cfg_source_log_roll( log, cfg->layer_id );
 
-  if ( (log->cleared_attr & attr) != 0 ) {
+  if ( (log->cleared_attr & attr) != ATTR_NONE ) {
     print_file_error(
       cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
       "\"%s\" for \"%s\" conflicts with previous removal of \"%s\"\n",
@@ -1320,7 +1320,7 @@ static bool cfg_source_attr_combine( cfg_source_attr i_sa, cfg_source_attr j_sa,
   unsigned const combined_sa = i_sa | j_sa;
   if ( is_01_bit( combined_sa ) )
     return true;
-  if ( (combined_sa & ATTR_HEADER_ELIDE) != 0 )
+  if ( (combined_sa & ATTR_HEADER_ELIDE) != ATTR_NONE )
     return false;                       // elide is exclusive
   // What remains is some combination of IGNORE, FIRST, and KEEP.
   return (combined_sa & ATTR_IGNORE) == 0 || is_header;
@@ -1402,7 +1402,7 @@ static void cfg_source_dump( cfg_source const *csrc ) {
   verbose_printf( "  \"%s\"", csrc->rel_path );
 
   FOREACH_ARRAY_ELEMENT( source_attr_map, map, SOURCE_ATTR_MAP ) {
-    if ( (csrc->attr & map->attr) != 0 )
+    if ( (csrc->attr & map->attr) != ATTR_NONE )
       printf( " +%s", map->attr_str );
   } // for
 
@@ -1558,7 +1558,7 @@ static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
     // layer is detected.  Empty cfg_sources are deleted at the end of the
     // layer.
     //
-    if ( (csrc->log.set_attr & attr) != 0 ) {
+    if ( (csrc->log.set_attr & attr) != ATTR_NONE ) {
       assert( cfg->value->type == TOML_BOOL );
       print_file_error(
         cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
@@ -2646,11 +2646,11 @@ void cfg_include_set_attr( tidy_include *include ) {
   // Test bits rather than switch on the value since several can be set (ELIDE
   // and KEEP never are).  ATTR_IGNORE is handled by cfg_path_is_ignored().
   //
-  if ( (attr & ATTR_HEADER_FIRST) != 0 )
+  if ( (attr & ATTR_HEADER_FIRST) != ATTR_NONE )
     include->sort_rank = TIDY_SORT_FIRST;
-  if ( (attr & ATTR_HEADER_ELIDE) != 0 )
+  if ( (attr & ATTR_HEADER_ELIDE) != ATTR_NONE )
     include->handling = TIDY_HANDLE_ELIDE;
-  if ( (attr & ATTR_HEADER_KEEP) != 0 )
+  if ( (attr & ATTR_HEADER_KEEP) != ATTR_NONE )
     include->handling = TIDY_HANDLE_KEEP;
 }
 
@@ -2738,7 +2738,7 @@ bool cfg_path_is_ignored( char const *path, char const **passoc_rel_path ) {
   if ( entry == NULL )
     return false;
   cfg_source const *const found_source = HT_DINT( entry );
-  bool const is_ignored = (found_source->attr & ATTR_IGNORE) != 0;
+  bool const is_ignored = (found_source->attr & ATTR_IGNORE) != ATTR_NONE;
   if ( !is_ignored )
     *passoc_rel_path = found_source->assoc_rel_path;
   return is_ignored;
