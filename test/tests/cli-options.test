@@ -33,6 +33,28 @@ test_include_tidy $TIDY_TEST_CXXFLAGS $TIDY_TEST_OPTIONS \
   -xc++ \
   hello.cpp
 
+test_include_tidy $TIDY_TEST_CXXFLAGS $TIDY_TEST_OPTIONS \
+  $TIDY_TEST_CONFIG \
+  -Xtidy -A \
+  -Xtidy -a35 \
+  -x c++ \
+  hello.cpp
+
+test_include_tidy $TIDY_TEST_CXXFLAGS $TIDY_TEST_OPTIONS \
+  $TIDY_TEST_CONFIG \
+  -Xtidy -A \
+  -Xtidy -a35 \
+  --language c++ \
+  hello.cpp
+
+test_include_tidy $TIDY_TEST_OPTIONS \
+test_include_tidy $TIDY_TEST_CXXFLAGS $TIDY_TEST_OPTIONS \
+  $TIDY_TEST_CONFIG \
+  -Xtidy -A \
+  -Xtidy -a35 \
+  --language=c++ \
+  hello.cpp
+
 test_include_tidy $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
   -Xtidy -Aa35 \
