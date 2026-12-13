@@ -655,19 +655,6 @@ static bool is_include_tidy_table( char const *table_name ) {
   return strcmp( table_name, TABLE_TIDY_NAME ) == 0;
 }
 
-/**
- * Gets whether \a path has an extension and its first character is _not_ \a c.
- *
- * @param path The path to check.
- * @param c The character to check for.
- * @return Returns `true` only if \a path has an extension and its first
- * character is _not_ \a c.
- */
-static inline bool path_ext0_is_not( char const *path, char c ) {
-  char const *const ext = path_ext( path );
-  return ext != NULL && ext[0] != c;
-}
-
 ////////// local TOML type parsing functions //////////////////////////////////
 
 /**
@@ -1995,6 +1982,39 @@ static bool is_standard_include( char const *rel_path,
 }
 
 /**
+ * Gets whether \a path is a header file.
+ *
+ * @param path The path to check.
+ * @return Returns `true` if either \a path has no extension or its extension
+ * is of a header file.
+ *
+ * @sa path_is_source_file()
+ */
+static bool path_is_header_file( char const *path ) {
+  char const *const ext = path_ext( path );
+  if ( ext == NULL )
+    return true;
+  tidy_ext const *const text = ext_find( ext );
+  return text != NULL && text->is_header;
+}
+
+/**
+ * Gets whether \a path is a source (non-header) file.
+ *
+ * @param path The path to check.
+ * @return Returns `true` only if \a path's extension is of a source file.
+ *
+ * @sa path_is_header_file()
+ */
+static bool path_is_source_file( char const *path ) {
+  char const *const ext = path_ext( path );
+  if ( ext == NULL )
+    return false;
+  tidy_ext const *const text = ext_find( ext );
+  return text != NULL && !text->is_header;
+}
+
+/**
  * Prints an error message saying that \a value is invalid.
  *
  * @param cfg The cfg_parse_fn_args to use.
@@ -2139,7 +2159,7 @@ static void all_includes_parse( cfg_parse_fn_args const *cfg ) {
 static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
 
-  if ( path_ext0_is_not( cfg->table->key.name, 'c' ) ) {
+  if ( !path_is_source_file( cfg->table->key.name ) ) {
     print_file_error(
       cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
       "\"%s\": only non-header files may have an associated header\n",
@@ -2493,7 +2513,7 @@ static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
 
-  if ( path_ext0_is_not( cfg->table->key.name, 'h' ) ) {
+  if ( !path_is_header_file( cfg->table->key.name ) ) {
     print_file_error(
       cfg->cfg_path, cfg->key->loc.line, cfg->key->loc.col,
       "\"%s\": only header files may be a proxy\n",
@@ -2503,9 +2523,11 @@ static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
     return;
   }
 
-  // The proxied path must be a header, too.  This is what prevents a
-  // non-header (that may have an associated header) from having a proxy.
-  if ( path_ext0_is_not( cfg->value->s, 'h' ) ) {
+  if ( !path_is_header_file( cfg->value->s ) ) {
+    //
+    // The proxied path must also be a header.  This is what prevents a non-
+    // header (that may have an associated header) from having a proxy.
+    //
     print_file_error(
       cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
       "\"%s\": only header files may be proxied\n", cfg->value->s
@@ -2517,12 +2539,11 @@ static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
   cfg_source *const csrc =
     cfg_source_find_or_add( cfg, cfg->value->s, /*pinserted=*/NULL );
 
-  //
-  // A path can have either an associated header or a proxy, but never both.
-  // This is an error regardless of layer.  (A newly added cfg_source has no
-  // associated header.)
-  //
   if ( csrc->assoc_rel_path != NULL ) {
+    //
+    // A cfg_source can have either an associated header or a proxy, but not
+    // both.  This is an error regardless of layer.
+    //
     print_file_error(
       cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
       "\"%s\": a path having an associated header can not be proxied\n",
