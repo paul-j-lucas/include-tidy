@@ -110,8 +110,11 @@ only on valid C or C++ files,
 i.e., files should compile successfully
 with a C or C++ compiler first.
 .PP
+Unlike a C or C++ compiler,
 .B include-tidy
-should be used on both header (\f(CW.h\fP, \f(CW.hpp\fP, etc.)
+should be used on
+.I both
+header (\f(CW.h\fP, \f(CW.hpp\fP, etc.)
 and source (\f(CW.c\fP, \f(CW.cpp\fP, etc.)
 files
 since both should include what they use.
@@ -130,7 +133,7 @@ on the source file.
 .SS Use with Make
 While
 .B include-tidy
-can be run on a per-file basis,
+can be run standalone,
 it can alternatively be used with
 .BR make (1)
 in place of either your C
@@ -571,7 +574,7 @@ The choices for
 .I s
 are:
 .RS 6
-.TP 3
+.TP 4
 .PD 0
 .B a
 Command-line arguments given to
