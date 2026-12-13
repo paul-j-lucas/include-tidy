@@ -1,3 +1,27 @@
+2026-12-13  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * bad-semantics-1.toml, config-bad-semantics-1.out: Added negative test for
+     ignore-path.
+   * cfg.c, test/Makefile.am, associated-proxy-error.toml,
+     xdg-assoc-proxy/include-tidy/config.toml,
+     config-associated-proxy-error.out: Better associated-header and proxy
+     tests.
+   * cfg.c: Using new path_is_header_file and path_is_source_file functions.
+   * test/Makefile.am, proxy-error.toml, config-proxy-error.out,
+     config-proxy-error.test: A proxy error test.
+   * cfg.c: Now using TIDY_TEST_NONE.
+   * test/Makefile.am, associated-header-error.toml,
+     config-associated-header-error.out, config-associated-header-error.test:
+     Another associated header test.
+   * cfg.c: Now using value->loc rather than key->loc.
+   * cfg.c: Adjusted code coverage exclusion lines.
+   * test/Makefile.am, ignore-symbols.toml,
+     xdg-ignore-symbols/include-tidy/config.toml, config-ignore-symbols.out,
+     config-ignore-symbols.test: Layered symbol ignore test.
+   * test/Makefile.am, ignore-keep.toml,
+     xdg-ignore-keep/include-tidy/config.toml, config-ignore-keep.out,
+     config-ignore-keep.test: Another layering test.
+
 2026-12-12  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * cfg.c: Now using != ATTR_NONE.
