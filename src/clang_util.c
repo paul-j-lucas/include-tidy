@@ -876,7 +876,7 @@ bool tidy_Cursor_isTemplateSpecializationOf( CXCursor cursor,
 bool tidy_Cursor_isTypeComplete( CXCursor cursor ) {
   CXType type = clang_getCursorType( cursor );
   type = clang_getCanonicalType( type );
-  return clang_Type_getSizeOf( type ) > 0;
+  return clang_Type_getSizeOf( type ) >= 0;
 }
 
 bool tidy_Cursor_isTypeAliasOf( CXCursor alias_csr, CXCursor underlying_csr ) {
