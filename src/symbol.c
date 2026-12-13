@@ -1416,7 +1416,7 @@ void symbols_init( tidy_source const *source ) {
   clang_visitChildren( cursor, &symbols_init_visitor, &svd );
 
   if ( IS_VERBOSE( STATISTICS ) )
-    stats_collect();
+    stats_collect();                    // LCOV_EXCL_LINE
 }
 
 ///////////////////////////////////////////////////////////////////////////////
