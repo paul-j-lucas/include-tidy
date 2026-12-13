@@ -1,5 +1,8 @@
 2026-12-13  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * cfg.c, cli_options.c: Now setting opt_all_includes = true in cfg.c for
+     comment-style and comment-symbols. Also calling option_mark_set(
+     COPT(ALL_INCLUDES) ).
    * bad-semantics-1.toml, config-bad-semantics-1.out: Added negative test for
      ignore-path.
    * cfg.c, test/Makefile.am, associated-proxy-error.toml,
