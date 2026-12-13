@@ -135,8 +135,8 @@ typedef enum    cfg_opts          cfg_opts;
 typedef struct  cfg_parse_fn_args cfg_parse_fn_args;
 typedef struct  cfg_path_attr     cfg_path_attr;
 typedef struct  cfg_source        cfg_source;
-typedef struct  cfg_source_alog   cfg_source_alog;
 typedef enum    cfg_source_attr   cfg_source_attr;
+typedef struct  cfg_source_log    cfg_source_log;
 typedef struct  cfg_symbol        cfg_symbol;
 typedef struct  cfg_symbol_log    cfg_symbol_log;
 typedef enum    cfg_table_kind    cfg_table_kind;
@@ -187,7 +187,7 @@ struct cfg_parse_fn_args {
  * what the current layer did is recorded per-attribute.
  * @endparblock
  */
-struct cfg_source_alog {
+struct cfg_source_log {
   unsigned        layer_id;           ///< Layer that the masks are for.
   cfg_source_attr set_attr;           ///< Attributes set by \ref layer_id.
   cfg_source_attr cleared_attr;       ///< Attributes cleared by \ref layer_id.
@@ -218,7 +218,7 @@ struct cfg_path_attr {
   char const     *rel_path;
 
   cfg_source_attr attr;                 ///< The attribute that applies.
-  cfg_source_alog attr_log;             ///< What the layer did to \ref attr.
+  cfg_source_log  log;                  ///< What the layer did to \ref attr.
 };
 
 /**
@@ -315,7 +315,7 @@ struct cfg_source {
   hash_table_t    rel_path_attr_set;
 
   cfg_source_attr attr;                 ///< Attributes, if any.
-  cfg_source_alog attr_log;             ///< What the layer did to \ref attr.
+  cfg_source_log  log;                  ///< What the layer did to \ref attr.
   unsigned        proxy_layer_id;       ///< Layer that set \a proxy_rel_path.
 };
 
@@ -611,6 +611,18 @@ static array_t      std_cxx_includes = ARRAY_INIT( sizeof(char*) );
 ////////// inline functions ///////////////////////////////////////////////////
 
 /**
+ * Starts \a log over if it's for a layer other than \a layer_id.
+ *
+ * @param log The cfg_source_log to roll.
+ * @param layer_id The current layer.
+ */
+static inline void cfg_source_log_roll( cfg_source_log *log,
+                                        unsigned layer_id ) {
+  if ( log->layer_id != layer_id )
+    *log = (cfg_source_log){ .layer_id = layer_id };
+}
+
+/**
  * Gets whether \a csym is neither ignored nor has any headers, i.e.,
  * equivalent to there being no cfg_symbol at all.
  *
@@ -620,6 +632,18 @@ static array_t      std_cxx_includes = ARRAY_INIT( sizeof(char*) );
 NODISCARD
 static inline bool cfg_symbol_is_empty( cfg_symbol const *csym ) {
   return !csym->is_ignored && csym->header_rel_paths.len == 0;
+}
+
+/**
+ * Starts \a log over if it's for a layer other than \a layer_id.
+ *
+ * @param log The cfg_symbol_log to roll.
+ * @param layer_id The current layer.
+ */
+static inline void cfg_symbol_log_roll( cfg_symbol_log *log,
+                                        unsigned layer_id ) {
+  if ( log->layer_id != layer_id )
+    *log = (cfg_symbol_log){ .layer_id = layer_id };
 }
 
 /**
@@ -1215,18 +1239,6 @@ static bool cfg_read_files( void ) {
 }
 
 /**
- * Starts \a log over if it's for a layer other than \a layer_id.
- *
- * @param log The cfg_source_alog to roll.
- * @param layer_id The current layer.
- */
-static void cfg_source_alog_roll( cfg_source_alog *log, unsigned layer_id ) {
-  assert( log != NULL );
-  if ( log->layer_id != layer_id )
-    *log = (cfg_source_alog){ .layer_id = layer_id };
-}
-
-/**
  * Merges \a attr into \a *pdst_attr.
  *
  * @remarks Conflicts matter only within the same configuration file where the
@@ -1247,13 +1259,13 @@ static void cfg_source_attr_merge( cfg_parse_fn_args const *cfg,
                                    char const *rel_path, bool is_header,
                                    cfg_source_attr *pdst_attr,
                                    cfg_source_attr attr,
-                                   cfg_source_alog *log ) {
+                                   cfg_source_log *log ) {
   assert( cfg != NULL );
   assert( rel_path != NULL );
   assert( pdst_attr != NULL );
   assert( log != NULL );
 
-  cfg_source_alog_roll( log, cfg->layer_id );
+  cfg_source_log_roll( log, cfg->layer_id );
 
   if ( (log->cleared_attr & attr) != 0 ) {
     print_file_error(
@@ -1446,7 +1458,7 @@ static cfg_source* cfg_source_find_or_add( cfg_parse_fn_args const *cfg,
 
   cfg_source new_source = {
     .rel_path = path_no_dot_slash( rel_path ),
-    .attr_log = { .layer_id = cfg->layer_id }
+    .log = { .layer_id = cfg->layer_id }
   };
   ht_insert_rv_t const hti =
     ht_table_insert( &cfg_source_set, &new_source, sizeof new_source );
@@ -1502,7 +1514,7 @@ static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
   cfg_path_attr new_pa = {
     .rel_path = path_no_dot_slash( scope_rel_path ),
     .attr = attr,
-    .attr_log = { .layer_id = cfg->layer_id, .set_attr = attr }
+    .log = { .layer_id = cfg->layer_id, .set_attr = attr }
   };
   ht_insert_rv_t const hti =
     ht_table_insert( &csrc->rel_path_attr_set, &new_pa, sizeof new_pa );
@@ -1513,7 +1525,7 @@ static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
   }
   else {
     cfg_source_attr_merge(
-      cfg, rel_path, /*is_header=*/true, &pa->attr, attr, &pa->attr_log
+      cfg, rel_path, /*is_header=*/true, &pa->attr, attr, &pa->log
     );
   }
 }
@@ -1539,7 +1551,7 @@ static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
 
   bool inserted;
   cfg_source *const csrc = cfg_source_find_or_add( cfg, rel_path, &inserted );
-  cfg_source_alog_roll( &csrc->attr_log, cfg->layer_id );
+  cfg_source_log_roll( &csrc->log, cfg->layer_id );
 
   if ( !is_add ) {
     //
@@ -1548,25 +1560,25 @@ static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
     // layer is detected.  Empty cfg_sources are deleted at the end of the
     // layer.
     //
-    if ( (csrc->attr_log.set_attr & attr) != 0 ) {
+    if ( (csrc->log.set_attr & attr) != 0 ) {
       assert( cfg->value->type == TOML_BOOL );
       print_file_error(
         cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
         "\"%s\" value \"false\" for \"%s\""
         " conflicts with previous setting of \"%s\"\n",
         cfg->key->name, rel_path,
-        cfg_source_attr_str( csrc->attr_log.set_attr & attr )
+        cfg_source_attr_str( csrc->log.set_attr & attr )
       );
       ++error_count;
       return;
     }
     csrc->attr &= ~attr;
-    csrc->attr_log.cleared_attr |= attr;
+    csrc->log.cleared_attr |= attr;
     return;
   }
 
   if ( inserted ) {
-    csrc->attr = csrc->attr_log.set_attr = attr;
+    csrc->attr = csrc->log.set_attr = attr;
     return;
   }
 
@@ -1581,7 +1593,7 @@ static void cfg_source_set_attr( cfg_parse_fn_args const *cfg,
   }
 
   cfg_source_attr_merge(
-    cfg, rel_path, is_header, &csrc->attr, attr, &csrc->attr_log
+    cfg, rel_path, is_header, &csrc->attr, attr, &csrc->log
   );
 }
 
@@ -1855,18 +1867,6 @@ static cfg_symbol* cfg_symbol_insert( cfg_parse_fn_args const *cfg,
   else
     cfg_symbol_log_roll( &csym->log, cfg->layer_id );
   return csym;
-}
-
-/**
- * Starts \a log over if it's for a layer other than \a layer_id.
- *
- * @param log The cfg_symbol_log to roll.
- * @param layer_id The current layer.
- */
-static void cfg_symbol_log_roll( cfg_symbol_log *log, unsigned layer_id ) {
-  assert( log != NULL );
-  if ( log->layer_id != layer_id )
-    *log = (cfg_symbol_log){ .layer_id = layer_id };
 }
 
 // LCOV_EXCL_START: even though a symbol specifies a fixed set of headers it's
