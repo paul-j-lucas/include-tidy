@@ -1,5 +1,0 @@
-[pjl_config.h]
-proxy = "vector"
-
-[vector]
-associated-header = "vector.h"

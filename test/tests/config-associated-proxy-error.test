@@ -1,7 +1,9 @@
 EXPECTED_EXIT=78
 
+export XDG_CONFIG_HOME="$PWD/data/xdg-assoc-proxy"
+
 test_include_tidy $TIDY_TEST_OPTIONS \
-  -Xtidy --config=associated-header-error.toml \
+  -Xtidy --config=associated-proxy-error.toml \
   hello.c
 
 # vim:set syntax=bash et sw=2 ts=2:

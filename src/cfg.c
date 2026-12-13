@@ -2176,19 +2176,12 @@ static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
   cfg_source *const csrc =
     cfg_source_find_or_add( cfg, cfg->table->key.name, /*pinserted=*/NULL );
 
-  if ( csrc->proxy_rel_path != NULL ) {
-    //
-    // A cfg_source can have either an associated header or a proxy, but not
-    // both.  This is an error regardless of layer.
-    //
-    print_file_error(
-      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
-      "\"%s\": a proxied path can not have an associated header\n",
-      cfg->table->key.name
-    );
-    ++error_count;
-    return;
-  }
+  //
+  // A cfg_source can have either an associated header or a proxy, but not
+  // both.  Only a source file can have an associated header (checked above)
+  // and only a header file can be proxied (see proxy_parse_string()).
+  //
+  assert( csrc->proxy_rel_path == NULL );
 
   assoc_rel_path = path_no_dot_slash( assoc_rel_path );
   FREE( csrc->assoc_rel_path );
@@ -2539,19 +2532,12 @@ static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
   cfg_source *const csrc =
     cfg_source_find_or_add( cfg, cfg->value->s, /*pinserted=*/NULL );
 
-  if ( csrc->assoc_rel_path != NULL ) {
-    //
-    // A cfg_source can have either an associated header or a proxy, but not
-    // both.  This is an error regardless of layer.
-    //
-    print_file_error(
-      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
-      "\"%s\": a path having an associated header can not be proxied\n",
-      cfg->value->s
-     );
-    ++error_count;
-    return;
-  }
+  //
+  // A cfg_source can have either an associated header or a proxy, but not
+  // both.  Only a header file can be proxied (checked above) and only a source
+  // file can have an associated header (see associated_header_parse()).
+  //
+  assert( csrc->assoc_rel_path == NULL );
 
   if ( csrc->proxy_rel_path != NULL ) {
     if ( csrc->proxy_layer_id == cfg->layer_id ) {

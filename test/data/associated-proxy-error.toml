@@ -1,0 +1,32 @@
+[bad_assoc.h]
+associated-header = "x.h"
+
+[vector]
+associated-header = "vector.h"
+
+[bad_type.c]
+associated-header = 42
+
+[good.c]
+associated-header = "good.h"
+
+[foo.c]
+associated-header = "b.h"
+
+[proxy.c]
+proxy = "x.h"
+
+[proxy_ok.h]
+proxy = "src.c"
+
+[p.h]
+proxy = "dup.h"
+
+[q.h]
+proxy = [
+  "dup.h",
+  "over.h"
+]
+
+[r.h]
+proxy = "vector"

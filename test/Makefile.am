@@ -43,7 +43,7 @@ TESTS+=	tests/cli-compiler-no-exists.test \
 # Configuration file tests.
 TESTS+=	tests/config.test \
 	tests/config-associated-header.test \
-	tests/config-associated-header-error.test \
+	tests/config-associated-proxy-error.test \
 	tests/config-bad-semantics-1.test \
 	tests/config-bad-semantics-2.test \
 	tests/config-bad-toml.test \
