@@ -418,13 +418,11 @@ static char const*  cfg_source_attr_str( cfg_source_attr );
 static void         cfg_source_cleanup( cfg_source* );
 
 static void         cfg_symbol_cleanup( cfg_symbol* );
-static void         cfg_symbol_init( cfg_symbol*, char const*, unsigned );
 
 NODISCARD
 static cfg_symbol*  cfg_symbol_insert( cfg_parse_fn_args const*, char const*,
                                        bool* );
 
-static void         cfg_symbol_log_roll( cfg_symbol_log*, unsigned );
 static void         declares_symbols_parse( cfg_parse_fn_args const* );
 static void         declares_symbols_parse_string( cfg_parse_fn_args const* );
 static void         elide_includes_parse( cfg_parse_fn_args const* );
