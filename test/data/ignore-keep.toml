@@ -1,0 +1,21 @@
+[c.h]
+keep = false
+
+[d.h]
+keep = false
+
+[e.h]
+first = true
+
+[g.h]
+ignore-path = true
+
+[include-tidy]
+elide-includes = "a.h"
+keep-includes = [
+  "d.h",
+  "e.h",
+  "f.c",
+  "g.h"
+]
+ignore-paths = "f.c"

@@ -52,6 +52,7 @@ TESTS+=	tests/config.test \
 	tests/config-enoent.test \
 	tests/config-first.test \
 	tests/config-handling-error.test \
+	tests/config-ignore-keep.test \
 	tests/config-ignore-symbols.test \
 	tests/config-ignore-symbols-error.test \
 	tests/config-ignore.test \

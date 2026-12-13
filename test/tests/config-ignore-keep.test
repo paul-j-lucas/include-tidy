@@ -1,0 +1,10 @@
+EXPECTED_EXIT=78
+
+export XDG_CONFIG_HOME="$PWD/data/xdg-ignore-keep"
+
+test_include_tidy $TIDY_TEST_BASE_OPTIONS \
+  -Xtidy --config=ignore-keep.toml \
+  -Xtidy --dry-run \
+  hello.c
+
+# vim:set syntax=bash et sw=2 ts=2:
