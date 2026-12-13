@@ -1098,6 +1098,7 @@ void cli_options_init( int argc, char const *argv[], array_t *rv_sources ) {
           );
         }
         opt_all_includes = true;
+        option_mark_set( COPT(ALL_INCLUDES) );
         break;
       case COPT(COMMENT_SYMBOLS):
         if ( !opt_comment_symbols_parse( optarg ) ) {
@@ -1107,6 +1108,7 @@ void cli_options_init( int argc, char const *argv[], array_t *rv_sources ) {
           );
         }
         opt_all_includes = true;
+        option_mark_set( COPT(ALL_INCLUDES) );
         break;
       case COPT(COMPILER):              // already handled
         opt_compiler_path = strcmp( optarg, "none" ) == 0 ? NULL : optarg;

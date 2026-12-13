@@ -2228,6 +2228,8 @@ static void comment_style_parse( cfg_parse_fn_args const *cfg ) {
     return;
   }
   option_mark_set( COPT(COMMENT_STYLE) );
+  opt_all_includes = true;
+  option_mark_set( COPT(ALL_INCLUDES) );
 }
 
 /**
@@ -2250,6 +2252,8 @@ static void comment_symbols_parse( cfg_parse_fn_args const *cfg ) {
     return;
   }
   option_mark_set( COPT(COMMENT_SYMBOLS) );
+  opt_all_includes = true;
+  option_mark_set( COPT(ALL_INCLUDES) );
 }
 
 /**
