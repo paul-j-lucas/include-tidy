@@ -1,0 +1,6 @@
+$ include-tidy -Xtidy --directory=data -Xtidy --config=ignore-symbols.toml -Xtidy --dry-run hello.c
+"ignore-symbols.toml":3,17: error: "sym_a": "ignore" conflicts with previous "header"
+"ignore-symbols.toml":9,18: error: "ignore-symbols" for "sym_b" conflicts with previous removal of "+ignore"
+"ignore-symbols.toml":16,12: error: "sym_d": "header" conflicts with previous "ignore"
+include-tidy: 3 errors generated
+

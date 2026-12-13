@@ -1,0 +1,16 @@
+[sym_a]
+includes = "a.h"
+ignore-symbol = true
+
+[sym_b]
+ignore-symbol = false
+
+[x.h]
+ignore-symbols = "sym_b"
+
+[sym_c]
+ignore-symbol = true
+
+[sym_d]
+ignore-symbol = true
+includes = "d.h"
