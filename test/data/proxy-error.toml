@@ -1,0 +1,5 @@
+[bad_proxy.c]
+proxy = "foo.h"
+
+[proxy.h]
+proxy = "bad_proxy.c"
