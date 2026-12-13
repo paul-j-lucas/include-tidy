@@ -53,6 +53,7 @@ TESTS+=	tests/config.test \
 	tests/config-first.test \
 	tests/config-handling-error.test \
 	tests/config-ignore-symbols.test \
+	tests/config-ignore-symbols-error.test \
 	tests/config-ignore.test \
 	tests/config-keep.test \
 	tests/config-more-than-once.test \

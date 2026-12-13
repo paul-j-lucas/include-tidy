@@ -138,6 +138,7 @@ typedef struct  cfg_source        cfg_source;
 typedef struct  cfg_source_alog   cfg_source_alog;
 typedef enum    cfg_source_attr   cfg_source_attr;
 typedef struct  cfg_symbol        cfg_symbol;
+typedef struct  cfg_symbol_log    cfg_symbol_log;
 typedef enum    cfg_table_kind    cfg_table_kind;
 
 /**
@@ -319,6 +320,27 @@ struct cfg_source {
 };
 
 /**
+ * A record of what the current configuration layer did to a cfg_symbol.
+ *
+ * @remarks
+ * @parblock
+ * Within a single configuration file, settings that conflict are an error;
+ * between configuration files, they aren't: the higher-priority file simply
+ * overrides the setting of the lower-priority one.
+ *
+ * Ignoring a symbol conflicts with adding headers to it and with un-ignoring
+ * it.  Whether a symbol is ignored or has headers can be inherited from a
+ * lower-priority layer, so what the current layer did is recorded separately.
+ * @endparblock
+ */
+struct cfg_symbol_log {
+  unsigned  layer_id;                   ///< Layer that the flags are for.
+  bool      ignored;                    ///< Did \ref layer_id ignore it?
+  bool      unignored;                  ///< Did \ref layer_id un-ignore it?
+  bool      has_headers;                ///< Did \ref layer_id add headers?
+};
+
+/**
  * A configuration file symbol.
  *
  * @remarks
@@ -363,17 +385,17 @@ struct cfg_symbol {
    *
    * @endparblock
    */
-  char const *sym_name;
+  char const     *sym_name;
 
   /**
    * An array of header relative paths that declare \ref sym_name.
    *
    * @note An array is used since the order is significant.
    */
-  array_t     header_rel_paths;
+  array_t         header_rel_paths;
 
-  bool        is_ignored;               ///< Is this symbol ignored?
-  unsigned    last_mod_layer_id;        ///< Last modified configuration layer.
+  bool            is_ignored;           ///< Is this symbol ignored?
+  cfg_symbol_log  log;                  ///< What the layer did to the symbol.
 };
 
 ////////// local functions ////////////////////////////////////////////////////
@@ -397,6 +419,12 @@ static void         cfg_source_cleanup( cfg_source* );
 
 static void         cfg_symbol_cleanup( cfg_symbol* );
 static void         cfg_symbol_init( cfg_symbol*, char const*, unsigned );
+
+NODISCARD
+static cfg_symbol*  cfg_symbol_insert( cfg_parse_fn_args const*, char const*,
+                                       bool* );
+
+static void         cfg_symbol_log_roll( cfg_symbol_log*, unsigned );
 static void         declares_symbols_parse( cfg_parse_fn_args const* );
 static void         declares_symbols_parse_string( cfg_parse_fn_args const* );
 static void         elide_includes_parse( cfg_parse_fn_args const* );
@@ -581,6 +609,18 @@ static array_t      std_c_includes = ARRAY_INIT( sizeof(char*) );
 static array_t      std_cxx_includes = ARRAY_INIT( sizeof(char*) );
 
 ////////// inline functions ///////////////////////////////////////////////////
+
+/**
+ * Gets whether \a csym is neither ignored nor has any headers, i.e.,
+ * equivalent to there being no cfg_symbol at all.
+ *
+ * @param csym The cfg_symbol to check.
+ * @return Returns `true` only if \a csym is empty.
+ */
+NODISCARD
+static inline bool cfg_symbol_is_empty( cfg_symbol const *csym ) {
+  return !csym->is_ignored && csym->header_rel_paths.len == 0;
+}
 
 /**
  * Gets whether \a table_name is #TABLE_TIDY_NAME.
@@ -1623,19 +1663,18 @@ static void cfg_symbol_dump( cfg_symbol const *csym ) {
  * ignoring it or adding a header to it, resolving any conflict between the
  * two.
  *
- * @remarks Conflicts matter only within the same layer, where a warning is
- * printed.  Across layers, the current (higher-priority) layer wins: the
- * lower-priority setting is discarded.
- *
- * @note This function does _not_ update \ref cfg_symbol::last_mod_layer_id
- * for an existing symbol; the caller must do so once it has made its change.
+ * @remarks Conflicts matter only within the same configuration file where the
+ * first request wins and an error is printed. Ignoring a symbol that the file
+ * has already added a header to, or un-ignored, or adding a header to one that
+ * the file has already ignored.  Across files, the current (higher-priority)
+ * one wins: the lower-priority setting is discarded.
  *
  * @param cfg The cfg_parse_fn_args to use.
  * @param sym_name The name of the symbol.
  * @param is_ignoring If `true`, the caller is about to ignore the symbol; if
  * `false`, it's about to add a header to it.
  * @return Returns the cfg_symbol or NULL if the request conflicts with a
- * previous one in the same layer (a warning is printed).
+ * previous one in the same configuration file.
  */
 static cfg_symbol* cfg_symbol_find_or_add( cfg_parse_fn_args const *cfg,
                                            char const *sym_name,
@@ -1643,34 +1682,45 @@ static cfg_symbol* cfg_symbol_find_or_add( cfg_parse_fn_args const *cfg,
   assert( cfg != NULL );
   assert( sym_name != NULL );
 
-  cfg_symbol new_csym = { .sym_name = sym_name };
-  ht_insert_rv_t const hti =
-    ht_table_insert( &cfg_symbol_set, &new_csym, sizeof new_csym );
-  cfg_symbol *const csym = HT_DINT( hti.entry );
-  if ( hti.inserted ) {
-    cfg_symbol_init( csym, sym_name, cfg->layer_id );
-    return csym;
-  }
-
-  if ( is_ignoring ? csym->header_rel_paths.len == 0 : !csym->is_ignored )
+  bool inserted;
+  cfg_symbol *const csym = cfg_symbol_insert( cfg, sym_name, &inserted );
+  if ( inserted )
     return csym;
 
-  if ( csym->last_mod_layer_id == cfg->layer_id ) {
-    print_file_warning(
-      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
-      "\"%s\": \"%s\" conflicts with previous \"%s\"\n",
-      sym_name,
-      is_ignoring ? "ignore" : "header",
-      is_ignoring ? "header" : "ignore"
-    );
-    ++warning_count;
-    return NULL;
+  if ( is_ignoring ) {
+    if ( csym->log.has_headers ) {
+      print_file_error(
+        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+        "\"%s\": \"ignore\" conflicts with previous \"header\"\n", sym_name
+      );
+      ++error_count;
+      return NULL;
+    }
+    if ( csym->log.unignored ) {
+      print_file_error(
+        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+        "\"%s\" for \"%s\" conflicts with previous removal of \"%s\"\n",
+        cfg->key->name, sym_name, cfg_source_attr_str( ATTR_IGNORE )
+      );
+      ++error_count;
+      return NULL;
+    }
+    // Any headers are from a lower-priority layer.
+    if ( csym->header_rel_paths.len > 0 )
+      array_clear( &csym->header_rel_paths, &free_pptr );
   }
-
-  if ( is_ignoring )
-    array_clear( &csym->header_rel_paths, &free_pptr );
-  else
+  else {
+    if ( csym->log.ignored ) {
+      print_file_error(
+        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+        "\"%s\": \"header\" conflicts with previous \"ignore\"\n", sym_name
+      );
+      ++error_count;
+      return NULL;
+    }
+    // Any ignoring is from a lower-priority layer.
     csym->is_ignored = false;
+  }
 
   return csym;
 }
@@ -1695,6 +1745,8 @@ static void cfg_symbol_header_add( cfg_parse_fn_args const *cfg,
   if ( csym == NULL )
     return;
 
+  csym->log.has_headers = true;
+
   for ( size_t i = 0; i < csym->header_rel_paths.len; ++i ) {
     char const *const rel_path =
       *(char const**)array_at_nc( &csym->header_rel_paths, i );
@@ -1704,8 +1756,6 @@ static void cfg_symbol_header_add( cfg_parse_fn_args const *cfg,
 
   *(char**)array_push_back( &csym->header_rel_paths ) =
     strdup_or_exit( header_rel_path );
-
-  csym->last_mod_layer_id = cfg->layer_id;
 }
 
 /**
@@ -1721,19 +1771,25 @@ static void cfg_symbol_ignore( cfg_parse_fn_args const *cfg,
   assert( sym_name != NULL );
 
   if ( !ignore ) {
-    cfg_symbol const find_csym = { .sym_name = sym_name };
-    ht_entry_t *const entry = ht_table_find( &cfg_symbol_set, &find_csym );
-    if ( entry == NULL )
+    //
+    // Even if there's nothing to un-ignore, the request is recorded so that a
+    // conflicting setting later in this configuration file is detected.
+    //
+    bool inserted;
+    cfg_symbol *const csym = cfg_symbol_insert( cfg, sym_name, &inserted );
+    if ( csym->log.ignored ) {
+      assert( cfg->value->type == TOML_BOOL );
+      print_file_error(
+        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+        "\"%s\" value \"false\" for \"%s\""
+        " conflicts with previous setting of \"%s\"\n",
+        cfg->key->name, sym_name, cfg_source_attr_str( ATTR_IGNORE )
+      );
+      ++error_count;
       return;
-    cfg_symbol *const found_csym = HT_DINT( entry );
-    if ( found_csym->header_rel_paths.len == 0 ) {
-      cfg_symbol_cleanup( found_csym );
-      ht_table_delete( &cfg_symbol_set, entry );
     }
-    else {
-      assert( !found_csym->is_ignored );
-      found_csym->last_mod_layer_id = cfg->layer_id;
-    }
+    csym->is_ignored = false;
+    csym->log.unignored = true;
     return;
   }
 
@@ -1742,19 +1798,17 @@ static void cfg_symbol_ignore( cfg_parse_fn_args const *cfg,
   if ( csym == NULL )
     return;
 
-  if ( csym->last_mod_layer_id == cfg->layer_id ) {
-    if ( csym->is_ignored ) {
-      print_file_warning(
-        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
-        "\"%s\": already ignored\n", sym_name
-      );
-      ++warning_count;
-      return;
-    }
+  if ( csym->log.ignored ) {
+    print_file_warning(
+      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+      "\"%s\": already ignored\n", sym_name
+    );
+    ++warning_count;
+    return;
   }
 
   csym->is_ignored = true;
-  csym->last_mod_layer_id = cfg->layer_id;
+  csym->log.ignored = true;
 }
 
 /**
@@ -1771,7 +1825,48 @@ static void cfg_symbol_init( cfg_symbol *csym, char const *sym_name,
 
   csym->sym_name = strdup_or_exit( sym_name );
   array_init( &csym->header_rel_paths, sizeof( char* ) );
-  csym->last_mod_layer_id = layer_id;
+  csym->log.layer_id = layer_id;
+}
+
+/**
+ * Finds or creates the cfg_symbol for \a sym_name and starts its log over if
+ * it's for a different layer.
+ *
+ * @note Unlike cfg_symbol_find_or_add(), it doesn't resolve any conflicts.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param sym_name The name of the symbol.
+ * @param pinserted A pointer to receive `true` only if the cfg_symbol is new.
+ * @return Returns the cfg_symbol.
+ */
+static cfg_symbol* cfg_symbol_insert( cfg_parse_fn_args const *cfg,
+                                      char const *sym_name, bool *pinserted ) {
+  assert( cfg != NULL );
+  assert( sym_name != NULL );
+  assert( pinserted != NULL );
+
+  cfg_symbol new_csym = { .sym_name = sym_name };
+  ht_insert_rv_t const hti =
+    ht_table_insert( &cfg_symbol_set, &new_csym, sizeof new_csym );
+  cfg_symbol *const csym = HT_DINT( hti.entry );
+  *pinserted = hti.inserted;
+  if ( hti.inserted )
+    cfg_symbol_init( csym, sym_name, cfg->layer_id );
+  else
+    cfg_symbol_log_roll( &csym->log, cfg->layer_id );
+  return csym;
+}
+
+/**
+ * Starts \a log over if it's for a layer other than \a layer_id.
+ *
+ * @param log The cfg_symbol_log to roll.
+ * @param layer_id The current layer.
+ */
+static void cfg_symbol_log_roll( cfg_symbol_log *log, unsigned layer_id ) {
+  assert( log != NULL );
+  if ( log->layer_id != layer_id )
+    *log = (cfg_symbol_log){ .layer_id = layer_id };
 }
 
 // LCOV_EXCL_START: even though a symbol specifies a fixed set of headers it's
@@ -1789,8 +1884,15 @@ static void cfg_symbol_set_dump( void ) {
 
   ht_iterator_t it;
   ht_iterator_init( &it, &cfg_symbol_set );
-  for ( cfg_symbol const *csym; (csym = ht_iterator_next( &it )) != NULL; )
-    *(cfg_symbol*)array_push_back( &cfg_symbol_array ) = *csym;
+  for ( cfg_symbol const *csym; (csym = ht_iterator_next( &it )) != NULL; ) {
+    if ( !cfg_symbol_is_empty( csym ) )
+      *(cfg_symbol*)array_push_back( &cfg_symbol_array ) = *csym;
+  } // for
+
+  if ( cfg_symbol_array.len == 0 ) {
+    array_cleanup( &cfg_symbol_array, /*free_fn=*/NULL );
+    return;
+  }
 
   array_qsort(
     &cfg_symbol_array, POINTER_CAST( array_cmp_fn_t, &str_ptr_cmp )
@@ -2606,7 +2708,8 @@ CXFile cfg_symbol_get_include( tidy_source const *source,
   if ( entry == NULL )
     return NULL;
   cfg_symbol const *const found_csym = HT_DINT( entry );
-  assert( found_csym->header_rel_paths.len > 0 );
+  if ( found_csym->header_rel_paths.len == 0 )
+    return NULL;                        // ignored or emptied
 
   tidy_include const *best_include = NULL;
 

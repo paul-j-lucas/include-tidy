@@ -4,13 +4,4 @@ ignore-symbols = [
   "printf"
 ]
 
-[does_not_exist]
-ignore-symbol = false
-
-[header.h]
-ignore-symbols = "symbol_in_header"
-
-[symbol_in_header]
-ignore-symbol = false
-
 # vim:se et sw=2 ts=2:
