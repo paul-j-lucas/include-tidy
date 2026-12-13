@@ -1,5 +1,13 @@
 2026-12-12  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * cfg.c, test/Makefile.am, ignore-symbols-error.toml, ignore-symbols.toml,
+     config-ignore-symbols-error.out, config-ignore-symbols-error.test: Added
+     logging to cfg_symbol.
+   * cfg.c: Replaced assignment with assert().
+   * ignore-symbols.toml: More ignore tests.
+   * cfg.c: Added coverage exclusion comment.
+   * test/Makefile.am, attr-conflict.toml, config-conflict.out,
+     config-conflict.test: Added attribute conflict test.
    * cfg.c: Now including "value of false" in error message.
    * cfg.c: Added cfg_source_alog to keep better track of attribute settings.
    * run_test.sh, update_test.sh, config-more-than-once-layers.test: Added
