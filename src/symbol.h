@@ -69,6 +69,13 @@ struct tidy_symbol {
 ////////// extern functions ///////////////////////////////////////////////////
 
 /**
+ * Initializes the internal set of all symbols in the translation unit.
+ *
+ * @param source The source file being tidied.
+ */
+void source_symbols( tidy_source const *source );
+
+/**
  * Compares two \ref tidy_symbol objects by \ref tidy_symbol::key "key".
  *
  * @param i_sym The first symbol.
@@ -92,9 +99,9 @@ ht_hash_val_t symbol_hash( tidy_symbol const *sym );
 /**
  * Initializes the internal set of all symbols in the translation unit.
  *
- * @param source The source file being tidied.
+ * @note This function must be called exactly once.
  */
-void symbols_init( tidy_source const *source );
+void symbols_init( void );
 
 ///////////////////////////////////////////////////////////////////////////////
 

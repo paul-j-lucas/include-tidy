@@ -123,6 +123,7 @@ int main( int argc, char const *argv[] ) {
   cfg_init();
   sources_init();
   includes_init();
+  symbols_init();
 
   unsigned includes_missing = 0;
   unsigned includes_unneeded = 0;
@@ -152,7 +153,7 @@ int main( int argc, char const *argv[] ) {
       source_parse( source );
       source_includes( source );
       implicit_proxies_init( source );
-      symbols_init( source );
+      source_symbols( source );
 
       if ( IS_VERBOSE( PROXIES_EXPLICIT ) )
         include_proxies_dump( /*want_explicit=*/true );

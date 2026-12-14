@@ -1379,27 +1379,8 @@ static void visit_OverloadedDeclRef( CXCursor overloaded_csr,
 
 ////////// extern functions ///////////////////////////////////////////////////
 
-int symbol_cmp_by_key( tidy_symbol const *i_sym, tidy_symbol const *j_sym ) {
-  assert( i_sym != NULL );
-  assert( j_sym != NULL );
-  return strcmp( i_sym->key, j_sym->key );
-}
-
-ht_hash_val_t symbol_hash( tidy_symbol const *sym ) {
-  return STATIC_CAST( ht_hash_val_t, fnv1a_str( sym->key ) );
-}
-
-void symbols_init( tidy_source const *source ) {
+void source_symbols( tidy_source const *source ) {
   assert( source != NULL );
-
-  RUN_ONCE {
-    ht_table_init(
-      &symbol_set, HT_DINT, 2.0, 128,
-      POINTER_CAST( ht_cmp_fn_t, &symbol_cmp_by_key ),
-      POINTER_CAST( ht_hash_fn_t, &symbol_hash )
-    );
-    ATEXIT( &symbols_cleanup );
-  }
 
   ht_table_clear( &symbol_set, POINTER_CAST( ht_free_fn_t, &symbol_cleanup ) );
   typedefs_init();
@@ -1416,6 +1397,27 @@ void symbols_init( tidy_source const *source ) {
 
   if ( IS_VERBOSE( STATISTICS ) )
     stats_collect();                    // LCOV_EXCL_LINE
+}
+
+int symbol_cmp_by_key( tidy_symbol const *i_sym, tidy_symbol const *j_sym ) {
+  assert( i_sym != NULL );
+  assert( j_sym != NULL );
+  return strcmp( i_sym->key, j_sym->key );
+}
+
+ht_hash_val_t symbol_hash( tidy_symbol const *sym ) {
+  return STATIC_CAST( ht_hash_val_t, fnv1a_str( sym->key ) );
+}
+
+void symbols_init( void ) {
+  ASSERT_RUN_ONCE();
+
+  ht_table_init(
+    &symbol_set, HT_DINT, 2.0, 128,
+    POINTER_CAST( ht_cmp_fn_t, &symbol_cmp_by_key ),
+    POINTER_CAST( ht_hash_fn_t, &symbol_hash )
+  );
+  ATEXIT( &symbols_cleanup );
 }
 
 ///////////////////////////////////////////////////////////////////////////////
