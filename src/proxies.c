@@ -73,6 +73,7 @@ static bool get_cxx_header( char const *c_name, strbuf_t *rv_path_buf ) {
 
   char const *const dot = c_ext - 1;
   size_t const base_len = STATIC_CAST( size_t, dot - c_name );
+  assert( base_len > 0 );
 
   strbuf_putc( rv_path_buf, 'c' );
   strbuf_putsn( rv_path_buf, c_name, base_len );

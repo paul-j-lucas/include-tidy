@@ -37,6 +37,7 @@
 #include "options.h"
 #include "path_util.h"
 #include "print.h"
+#include "proxies.h"
 #include "source.h"
 #include "str_util.h"
 #include "strbuf.h"
@@ -1402,6 +1403,8 @@ void source_includes( tidy_source const *source ) {
 
   if ( IS_VERBOSE( STATISTICS ) )
     stats_collect();                    // LCOV_EXCL_LINE
+
+  source_implicit_proxies( source );
 }
 
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */

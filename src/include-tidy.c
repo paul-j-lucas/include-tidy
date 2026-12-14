@@ -34,7 +34,6 @@
 #include "ipath.h"
 #include "options.h"
 #include "path_util.h"
-#include "proxies.h"
 #include "source.h"
 #include "str_util.h"
 #include "symbol.h"
@@ -152,7 +151,6 @@ int main( int argc, char const *argv[] ) {
 
       source_parse( source );
       source_includes( source );
-      source_implicit_proxies( source );
       source_symbols( source );
 
       if ( IS_VERBOSE( PROXIES_EXPLICIT ) )
