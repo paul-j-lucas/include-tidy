@@ -170,10 +170,10 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
     // This must precede the !is_included_std check below that would
     // otherwise make the includer the proxy.
     //
-    strbuf_t std_path_buf = STRBUF_INIT();
-    if ( get_std_header( included->basename, &std_path_buf ) )
-      proxy = include_find_or_add_by_rel_path( source, std_path_buf.str );
-    strbuf_cleanup( &std_path_buf );
+    strbuf_t std_header_buf = STRBUF_INIT();
+    if ( get_std_header( included->basename, &std_header_buf ) )
+      proxy = include_find_or_add_by_rel_path( source, std_header_buf.str );
+    strbuf_cleanup( &std_header_buf );
     if ( proxy != NULL )
       goto done;
   }
