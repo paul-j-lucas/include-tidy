@@ -288,3 +288,9 @@ Report bugs to: https://github.com/paul-j-lucas/include-tidy/issues
 $ include-tidy --version=X
 include-tidy: error: "version=X": invalid -Xtidy option; use --help or -h for help
 
+$ include-tidy -- foo
+include-tidy: error: "foo": can't deduce language without extension; use -x/--language
+
+$ include-tidy -- foo.bar
+include-tidy: error: "foo.bar": can't deduce language from extension; use -x/--language
+

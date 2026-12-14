@@ -104,4 +104,7 @@ test_include_tidy hello.c -x
 test_include_tidy --version X
 test_include_tidy --version=X
 
+test_include_tidy -- foo
+test_include_tidy -- foo.bar
+
 # vim:set syntax=bash et sw=2 ts=2:
