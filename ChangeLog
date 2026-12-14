@@ -1,3 +1,17 @@
+2026-12-14  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * cli_options.c: Now checking for -- in move_tidy_args().
+   * cli-options-error.out, cli-options-error.test: Added CLI -- tests.
+   * cli-options-error.out, cli-options-error.test: Added -x test.
+   * cli_options.c: Added "const".
+   * proxies.c: Now using single, static strbuf.
+   * include-tidy.c, include.c, proxies.c: Now calling source_implicit_proxies
+     from source_includes().
+   * include-tidy.c, symbol.c, symbol.h: More conventional initialization for
+     symbols.
+   * test/Makefile.am, incomplete_type.c, incomplete_type.h,
+     incomplete_type.out, incomplete_type.test: An incomplete type test.
+
 2026-12-13  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * clang_util.c: In tidy_Cursor_isTypeComplete(), changed
