@@ -152,7 +152,7 @@ int main( int argc, char const *argv[] ) {
 
       source_parse( source );
       source_includes( source );
-      implicit_proxies_init( source );
+      source_implicit_proxies( source );
       source_symbols( source );
 
       if ( IS_VERBOSE( PROXIES_EXPLICIT ) )

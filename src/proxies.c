@@ -20,7 +20,7 @@
 
 /**
  * @file
- * Defines functions for include proxies.
+ * Defines functions for implicit include proxies.
  */
 
 // local
@@ -248,7 +248,7 @@ skip:
 
 ////////// extern functions ///////////////////////////////////////////////////
 
-void implicit_proxies_init( tidy_source const *source ) {
+void source_implicit_proxies( tidy_source const *source ) {
   assert( source != NULL );
 
   CXCursor const cursor = clang_getTranslationUnitCursor( source->tu );

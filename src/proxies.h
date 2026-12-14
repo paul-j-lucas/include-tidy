@@ -23,7 +23,7 @@
 
 /**
  * @file
- * Declares functions for include proxies.
+ * Declares functions for implicit include proxies.
  */
 
 // local
@@ -31,21 +31,19 @@
 #include "source.h"
 
 /**
- * @defgroup tidy-proxies-group Include Proxies
- * Functions for include proxies.
+ * @defgroup tidy-proxies-group Implicit Include Proxies
+ * Functions for implicit include proxies.
  * @{
  */
 
 ////////// extern functions ///////////////////////////////////////////////////
 
 /**
- * Initializes the implicit include proxies for the translation unit.
+ * Initializes the implicit include proxies for \a source.
  *
  * @param source The source file being tidied.
- *
- * @sa includes_init()
  */
-void implicit_proxies_init( tidy_source const *source );
+void source_implicit_proxies( tidy_source const *source );
 
 ///////////////////////////////////////////////////////////////////////////////
 

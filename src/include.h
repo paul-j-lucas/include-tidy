@@ -206,7 +206,7 @@ void include_proxies_dump( bool want_explicit );
 /**
  * Initializes the set of files included.
  *
- * @sa implicit_proxies_init()
+ * @note This function must be called exactly once.
  */
 void includes_init( void );
 
