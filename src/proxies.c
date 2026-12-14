@@ -159,6 +159,7 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
   bool const is_included_std =
     cfg_is_standard_include( included->rel_path, source->lang );
 
+  static strbuf_t cxx_header_buf = STRBUF_INIT();
   tidy_include *proxy = NULL;
 
   if ( source->lang == CXLanguage_CPlusPlus && !is_included_std ) {
@@ -177,10 +178,9 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
     // This must precede the !is_included_std check below that would
     // otherwise make the includer the proxy.
     //
-    strbuf_t cxx_std_header_buf = STRBUF_INIT();
-    if ( get_cxx_std_header( included->basename, &cxx_std_header_buf ) )
-      proxy = include_find_or_add_by_rel_path( source, cxx_std_header_buf.str );
-    strbuf_cleanup( &cxx_std_header_buf );
+    strbuf_reset( &cxx_header_buf );
+    if ( get_cxx_std_header( included->basename, &cxx_header_buf ) )
+      proxy = include_find_or_add_by_rel_path( source, cxx_header_buf.str );
     if ( proxy != NULL )
       goto done;
   }
@@ -219,9 +219,9 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
   if ( !path_is_filename( included->rel_path ) )
     goto skip;
 
-  strbuf_t cxx_path_buf = STRBUF_INIT();
-  if ( get_c_cxx_header( included->rel_path, &cxx_path_buf ) ) {
-    if ( strcmp( includer->rel_path, cxx_path_buf.str ) == 0 ) {
+  strbuf_reset( &cxx_header_buf );
+  if ( get_c_cxx_header( included->rel_path, &cxx_header_buf ) ) {
+    if ( strcmp( includer->rel_path, cxx_header_buf.str ) == 0 ) {
       //
       // This handles a case like:
       //
@@ -238,10 +238,9 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
       // This handles a case similar to the above except check to see if the
       // standard C++ wrapper has been included at all.
       //
-      proxy = include_find_by_rel_path( source, cxx_path_buf.str );
+      proxy = include_find_by_rel_path( source, cxx_header_buf.str );
     }
   }
-  strbuf_cleanup( &cxx_path_buf );
 
 done:
   if ( proxy != NULL ) {
