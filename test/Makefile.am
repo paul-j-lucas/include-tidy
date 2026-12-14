@@ -120,6 +120,7 @@ TESTS+=	tests/c-cxx-1.test \
 	tests/c-cxx-2.test \
 	tests/dup-source.test \
 	tests/home.test \
+	tests/incomplete_type.test \
 	tests/ipaths.test \
 	tests/merge_ref_count.test \
 	tests/no-config.test \
