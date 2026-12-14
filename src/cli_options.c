@@ -660,6 +660,12 @@ static enum CXLanguageKind move_tidy_args( int *pargc, char const *argv[],
 
   for ( int i = 1; i < argc; ++i ) {
 
+    if ( strcmp( argv[i], "--" ) == 0 ) {
+      while ( i < argc )                    // keep "--" and all that follows
+        argv[ new_argc++ ] = argv[i++];
+      break;
+    }
+
     if ( is_Xtidy_opt( argc, argv, &i ) ) {
       tidy_argv[ tidy_argc++ ] = argv[i];
       if ( isalnum( argv[i][1] ) ) {            // short opt
