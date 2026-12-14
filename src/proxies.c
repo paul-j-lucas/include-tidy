@@ -55,8 +55,8 @@
 ////////// local functions ////////////////////////////////////////////////////
 
 /**
- * Gets the corresponding C++ header name of \a c_name, e.g., given `string.h`,
- * returns `cstring`.
+ * Given a C header \a c_name, e.g., `string.h`, gets its corresponding C++
+ * header name, e.g., `cstring`.
  *
  * @param c_name The C header name.
  * @param rv_path_buf A path buffer to receive the C++ header name, if any.
@@ -64,14 +64,21 @@
  * `.h`.
  */
 NODISCARD
-static bool get_cxx_header( char const *c_name, strbuf_t *rv_path_buf ) {
+static bool get_c_cxx_header( char const *c_name, strbuf_t *rv_path_buf ) {
   assert( c_name != NULL );
 
-  char const *const c_ext = path_ext( c_name );
-  if ( c_ext == NULL || strcmp( c_ext, "h" ) != 0 )
-    return false;
+  char const *const ext = path_ext( c_name );
+  if ( ext == NULL )
+    return false;                       // LCOV_EXCL_LINE
+  tidy_ext const *const text = ext_find( ext );
+  if ( text == NULL )
+    return false;                       // LCOV_EXCL_LINE
+  if ( text->lang != CXLanguage_C )
+    return false;                       // LCOV_EXCL_LINE
+  if ( !text->is_header )
+    return false;                       // LCOV_EXCL_LINE
 
-  char const *const dot = c_ext - 1;
+  char const *const dot = ext - 1;
   size_t const base_len = STATIC_CAST( size_t, dot - c_name );
   assert( base_len > 0 );
 
@@ -92,7 +99,7 @@ static bool get_cxx_header( char const *c_name, strbuf_t *rv_path_buf ) {
  * name without that extension is a standard header.
  */
 NODISCARD
-static bool get_std_header( char const *basename, strbuf_t *rv_path_buf ) {
+static bool get_cxx_std_header( char const *basename, strbuf_t *rv_path_buf ) {
   assert( basename != NULL );
   assert( rv_path_buf != NULL );
 
@@ -170,10 +177,10 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
     // This must precede the !is_included_std check below that would
     // otherwise make the includer the proxy.
     //
-    strbuf_t std_header_buf = STRBUF_INIT();
-    if ( get_std_header( included->basename, &std_header_buf ) )
-      proxy = include_find_or_add_by_rel_path( source, std_header_buf.str );
-    strbuf_cleanup( &std_header_buf );
+    strbuf_t cxx_std_header_buf = STRBUF_INIT();
+    if ( get_cxx_std_header( included->basename, &cxx_std_header_buf ) )
+      proxy = include_find_or_add_by_rel_path( source, cxx_std_header_buf.str );
+    strbuf_cleanup( &cxx_std_header_buf );
     if ( proxy != NULL )
       goto done;
   }
@@ -213,7 +220,7 @@ static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
     goto skip;
 
   strbuf_t cxx_path_buf = STRBUF_INIT();
-  if ( get_cxx_header( included->rel_path, &cxx_path_buf ) ) {
+  if ( get_c_cxx_header( included->rel_path, &cxx_path_buf ) ) {
     if ( strcmp( includer->rel_path, cxx_path_buf.str ) == 0 ) {
       //
       // This handles a case like:
