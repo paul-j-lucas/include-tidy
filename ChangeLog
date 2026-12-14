@@ -1,5 +1,10 @@
 2026-12-13  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * clang_util.c: In tidy_Cursor_isTypeComplete(), changed
+     clang_Type_getSizeOf to be >= 0.
+   * symbol.c: Coverage exclusion comments.
+   * cli-options-error.out, cli-options-error.test: More CLI error tests.
+   * cli-options.out, cli-options.test: More command-line option tests.
    * cfg.c, cli_options.c: Now setting opt_all_includes = true in cfg.c for
      comment-style and comment-symbols. Also calling option_mark_set(
      COPT(ALL_INCLUDES) ).
