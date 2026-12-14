@@ -254,6 +254,9 @@ include-tidy: error: "-x" requires an argument
 $ include-tidy -xX
 include-tidy: error: "X": invalid value for -x/--language; must be one of "c", "c++", or "none"
 
+$ include-tidy hello.c -x
+include-tidy: error: "-x" requires an argument
+
 $ include-tidy --version X
 usage: include-tidy [-Xtidy tidy-option]... [compiler-option]... source-file
        include-tidy other-option
