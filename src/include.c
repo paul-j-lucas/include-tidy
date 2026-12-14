@@ -406,9 +406,9 @@ static tidy_include* include_find_by_rel_path_impl( tidy_source const *source,
         tidy_include find_include = {
           .fuid = tidy_getFileUniqueID( include_file )
         };
-        ht_entry_t const *const found_ht =
+        ht_entry_t const *const entry =
           ht_table_find( &include_set, &find_include );
-        include = found_ht != NULL ? HT_DINT( found_ht ) : NULL;
+        include = entry != NULL ? HT_DINT( entry ) : NULL;
       }
     }
   }
@@ -1224,9 +1224,9 @@ tidy_include* include_find_by_File( CXFile file ) {
   assert( file != NULL );
 
   tidy_include find_include = { .fuid = tidy_getFileUniqueID( file ) };
-  ht_entry_t const *const found_ht =
+  ht_entry_t const *const entry =
     ht_table_find( &include_set, &find_include );
-  return found_ht != NULL ? HT_DINT( found_ht ) : NULL;
+  return entry != NULL ? HT_DINT( entry ) : NULL;
 }
 
 tidy_include* include_find_by_rel_path( tidy_source const *source,
