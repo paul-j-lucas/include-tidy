@@ -353,7 +353,7 @@ static unsigned argv_get_include_index( array_t *argv ) {
       if ( argv_i[2] == '\0' ) {       // -I <dir>
         if ( ++i >= argc )
           goto short_opt_requires_argument;
-        argv_i = *(char**)array_at_nc( argv, i );
+        argv_i = *(char const**)array_at_nc( argv, i );
         if ( !is_opt_arg( argv_i ) )
           goto short_opt_requires_argument;
       }
@@ -382,7 +382,7 @@ static unsigned argv_get_include_index( array_t *argv ) {
           case '\0':                    // --<long_opt> <dir>
             if ( ++i >= argc )
               goto long_opt_requires_argument;
-            opt_arg = *(char**)array_at_nc( argv, i );
+            opt_arg = *(char const**)array_at_nc( argv, i );
             break;
           case '=':                     // --<long_opt>=<dir>
             opt_arg = argv_rest + 1;
