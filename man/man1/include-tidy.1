@@ -652,13 +652,31 @@ Important C or C++ compiler options:
 .BI \-\-language \f1=\fPs "\f1 | \fP" "" \-x " s"
 Specifies the language
 .I s
-of source files,
-either \f(CWc\fP or \f(CWc++\fP,
-overriding the language indicated
-by their filename extensions,
-if any.
+of subsequent
+source files given on the command-line
+and all source files given via the
+.B \-\-files
+option.
+The choices for
+.I s
+are:
+.RS
+.TP 7
+.PD 0
+.B c
+Force C source files overriding files' extensions.
+.TP
+.B c++
+Force C++ source files overriding files' extensions.
+.TP
+.B none
+Use files' extensions to infer language.
+.RE
+.PD
 .IP
-The extensions of \f(CW.h\fP and \f(CW.c\fP
+By default,
+the extensions of \f(CW.c\fP
+and \f(CW.h\fP
 indicate a C source file;
 the extensions of
 \f(CW.h++\fP,
