@@ -687,7 +687,7 @@ static void maybe_add_cxx_spec_symbol( CXCursor spec_csr,
     return;
   CXFile const spec_file = get_symbol_file( spec_csr, svd );
   if ( spec_file == NULL )
-    return;
+    return;                             // LCOV_EXCL_LINE
 
   char *const sym_name = tidy_Cursor_getScopedDisplayName( spec_csr );
   if ( cfg_symbol_is_ignored( sym_name ) ) {

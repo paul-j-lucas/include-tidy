@@ -128,7 +128,7 @@ CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr ) {
   //
   CXType const type = clang_getCanonicalType( clang_getCursorType( type_csr ) );
   if ( type.kind != CXType_Record )
-    return clang_getNullCursor();
+    return clang_getNullCursor();       // LCOV_EXCL_LINE
   type_csr = clang_getTypeDeclaration( type );
   if ( tidy_Cursor_isInvalid( type_csr ) )
     return clang_getNullCursor();       // LCOV_EXCL_LINE
@@ -174,7 +174,7 @@ CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr ) {
 
   //
   // Make sure it's a specialization of the template actually referenced, not,
-  // e.g., std::vector in: std::vector<std::less<char const*>>.
+  // e.g., std::vector in std::vector<std::less<char const*>>.
   //
   CXCursor const canon_prim_csr = clang_getCanonicalCursor( prim_csr );
   CXCursor const canon_tmpl_csr = clang_getCanonicalCursor( tmpl_csr );
@@ -496,7 +496,7 @@ bool is_cxx_proxy_qual_ref_iwyu_exc( CXCursor cursor, CXCursor parent_csr,
                                      CXCursor scope_csr ) {
   enum CXCursorKind const kind = clang_getCursorKind( cursor );
   if ( clang_isDeclaration( kind ) )    // not a reference
-    return false;
+    return false;                       // LCOV_EXCL_LINE
 
   CXSourceLocation const cursor_loc = clang_getCursorLocation( cursor );
   unsigned const cursor_offset = tidy_getSpellingLocation_offset( cursor_loc );

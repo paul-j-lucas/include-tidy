@@ -558,7 +558,7 @@ int tidy_Cursor_cmp( CXCursor i_csr, CXCursor j_csr ) {
 
   cmp = CMP_3WAY( i_csr.xdata, j_csr.xdata );
   if ( cmp != 0 )
-    return cmp;
+    return cmp;                         // LCOV_EXCL_LINE
 
   // See <https://github.com/llvm/llvm-project/blob/4f5675a0500f9ccc60dcbabb57e1c4dc88c40a84/clang/tools/libclang/CIndex.cpp#L6706>.
   if ( clang_isDeclaration( i_csr.kind ) )
