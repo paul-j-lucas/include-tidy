@@ -30,18 +30,18 @@ PS2PDF_FLAGS =		-dEmbedAllFonts=true \
 			-dPDFSETTINGS=/prepress \
 			-dSubsetFonts=false
 
-pdf-local: include-tidy-1.pdf
+pdf-local: include-tidy.pdf
 
-include-tidy-1.ps: include-tidy.1
+include-tidy.ps: include-tidy.1
 	groff $(GROFF_FLAGS) $< > $@
 
-include-tidy-1.pdf: include-tidy-1.ps
+include-tidy.pdf: include-tidy.ps
 	ps2pdf $(PS2PDF_FLAGS) $<
 
 clean-local:
-	rm -f include-tidy-1.ps
+	rm -f include-tidy.ps
 
 distclean-local:
-	rm -f include-tidy-1.pdf
+	rm -f include-tidy.pdf
 
 # vim:set noet sw=8 ts=8:
