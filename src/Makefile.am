@@ -81,6 +81,7 @@ include_tidy_SOURCES =	array.c array.h \
 			str_util.c str_util.h \
 			strbuf.c strbuf.h \
 			symbol.c symbol.h \
+			test_util.c test_util.h \
 			toml_lite.c toml_lite.h \
 			type_traits.h \
 			typedef.c typedef.h \

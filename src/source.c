@@ -31,6 +31,7 @@
 #include "include-tidy.h"
 #include "print.h"
 #include "str_util.h"
+#include "test_util.h"
 #include "util.h"
 
 // libclang
@@ -184,7 +185,9 @@ void source_parse( tidy_source *source ) {
       // fact), but it's better than nothing.
       //
       if ( access( source->path, R_OK ) == -1 ) {
-        print_file_error( source->path, 0, 0, "%s\n", STRERROR() );
+        print_file_error(
+          source->path, 0, 0, "%s\n", tidy_strerror( "access failed" )
+        );
         exit( EX_NOINPUT );
       }
       // LCOV_EXCL_START

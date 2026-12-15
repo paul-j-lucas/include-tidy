@@ -1,12 +1,12 @@
 $ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config=../../etc/config.toml -Xtidy --compiler=no-exists-cc minimal.c
-include-tidy: error: "no-exists-cc": invocation failed: No such file or directory
+include-tidy: error: "no-exists-cc": invocation failed: process error
 
 $ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config=../../etc/config.toml -Xtidy --compiler no-exists-cc minimal.c
-include-tidy: error: "no-exists-cc": invocation failed: No such file or directory
+include-tidy: error: "no-exists-cc": invocation failed: process error
 
 $ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config=../../etc/config.toml -Xtidy -pno-exists-cc minimal.c
-include-tidy: error: "no-exists-cc": invocation failed: No such file or directory
+include-tidy: error: "no-exists-cc": invocation failed: process error
 
 $ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config=../../etc/config.toml -Xtidy -p no-exists-cc minimal.c
-include-tidy: error: "no-exists-cc": invocation failed: No such file or directory
+include-tidy: error: "no-exists-cc": invocation failed: process error
 

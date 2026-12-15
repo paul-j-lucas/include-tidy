@@ -42,6 +42,7 @@
 #include "source.h"
 #include "str_util.h"
 #include "strbuf.h"
+#include "test_util.h"
 #include "toml_lite.h"
 #include "type_traits.h"
 #include "util.h"
@@ -1006,6 +1007,8 @@ static FILE* cfg_open( char const *cfg_path, cfg_opts opts ) {
   if ( cfg_path == NULL )
     return NULL;
 
+  static char const OPEN_FAILED[] = "fopen failed";
+
   FILE *const cfg_file = fopen( cfg_path, "r" );
   bool const  ok = cfg_file != NULL;
   static bool printed_configuration_header;
@@ -1014,7 +1017,10 @@ static FILE* cfg_open( char const *cfg_path, cfg_opts opts ) {
     // LCOV_EXCL_START: configuration paths are absolute
     if ( verbose_new_section( &printed_configuration_header ) )
       verbose_printf( "configuration files:\n" );
-    verbose_printf( "  \"%s\": %s\n", cfg_path, ok ? "OK" : STRERROR() );
+    verbose_printf(
+      "  \"%s\": %s\n",
+      cfg_path, ok ? "OK" : tidy_strerror( OPEN_FAILED )
+    );
     fflush( stdout );
     // LCOV_EXCL_STOP
   }
@@ -1027,10 +1033,14 @@ static FILE* cfg_open( char const *cfg_path, cfg_opts opts ) {
         FALLTHROUGH;
       default:
         if ( (opts & CFG_OPT_ERROR_IS_FATAL) != 0 ) {
-          print_file_error( cfg_path, 0, 0, "%s\n", STRERROR() );
+          print_file_error( cfg_path, 0, 0,
+            "%s\n", tidy_strerror( OPEN_FAILED )
+          );
           exit( EX_NOINPUT );
         }
-        print_file_warning( cfg_path, 0, 0, "%s\n", STRERROR() );
+        print_file_warning( cfg_path, 0, 0,
+          "%s\n", tidy_strerror( OPEN_FAILED )
+        );
         ++warning_count;
         break;
     } // switch
