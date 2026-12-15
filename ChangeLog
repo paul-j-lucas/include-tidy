@@ -1,5 +1,9 @@
 2026-12-14  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * src/Makefile.am, cfg.c, cli_options.c, include-tidy.c, source.c,
+     test_util.c, test_util.h, cli-compiler-no-exists.out,
+     cli-directory-error.out, config-enoent.out, enoent.out: Added
+     test_util.[ch].
    * cli_options.c: Now checking for -- in move_tidy_args().
    * cli-options-error.out, cli-options-error.test: Added CLI -- tests.
    * cli-options-error.out, cli-options-error.test: Added -x test.
