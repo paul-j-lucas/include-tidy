@@ -19,4 +19,4 @@ keep-includes = [
 ]
 
 [keep.h]
-keep = true
+keep-include = true

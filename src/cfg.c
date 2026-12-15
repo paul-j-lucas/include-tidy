@@ -429,7 +429,7 @@ static void         declares_symbols_parse_string( cfg_parse_fn_args const* );
 static void         elide_includes_parse( cfg_parse_fn_args const* );
 static void         elide_include_parse_string( cfg_parse_fn_args const* );
 static void         error_parse( cfg_parse_fn_args const* );
-static void         first_parse( cfg_parse_fn_args const* );
+static void         first_include_parse( cfg_parse_fn_args const* );
 
 NODISCARD
 static char const*  home_dir( void );
@@ -442,9 +442,9 @@ static void         ignore_symbols_parse( cfg_parse_fn_args const* );
 static void         ignore_symbols_parse_string( cfg_parse_fn_args const* );
 static void         includes_parse( cfg_parse_fn_args const* );
 static void         includes_parse_string( cfg_parse_fn_args const* );
+static void         keep_include_parse( cfg_parse_fn_args const* );
 static void         keep_includes_parse( cfg_parse_fn_args const* );
 static void         keep_includes_parse_string( cfg_parse_fn_args const* );
-static void         keep_parse( cfg_parse_fn_args const* );
 static void         line_length_parse( cfg_parse_fn_args const* );
 static void         print_invalid_value( cfg_parse_fn_args const*,
                                          toml_value const*, toml_type );
@@ -516,9 +516,9 @@ static cfg_key const CFG_KEYS[] = {
     &error_parse
   },
 
-  { "first",
+  { "first-include",
     TABLE_HEADER,
-    &first_parse
+    &first_include_parse
   },
 
   { "ignore-path",
@@ -546,9 +546,9 @@ static cfg_key const CFG_KEYS[] = {
     &includes_parse
   },
 
-  { "keep",
+  { "keep-include",
     TABLE_HEADER,
-    &keep_parse
+    &keep_include_parse
   },
 
   { "keep-includes",
@@ -2334,15 +2334,15 @@ static void error_parse( cfg_parse_fn_args const *cfg ) {
 }
 
 /**
- * Parses the value of an `"first"` key.
+ * Parses the value of an `"first-include"` key.
  *
  * @param cfg The cfg_parse_fn_args to use.
  */
-static void first_parse( cfg_parse_fn_args const *cfg ) {
-  bool first;
-  if ( toml_bool_parse( cfg, &first ) ) {
+static void first_include_parse( cfg_parse_fn_args const *cfg ) {
+  bool is_first;
+  if ( toml_bool_parse( cfg, &is_first ) ) {
     cfg_source_set_attr(
-      cfg, cfg->table->key.name, ATTR_HEADER_FIRST, first, /*as_header=*/true
+      cfg, cfg->table->key.name, ATTR_HEADER_FIRST, is_first, /*as_header=*/true
     );
   }
 }
@@ -2353,11 +2353,11 @@ static void first_parse( cfg_parse_fn_args const *cfg ) {
  * @param cfg The cfg_parse_fn_args to use.
  */
 static void ignore_path_parse( cfg_parse_fn_args const *cfg ) {
-  bool ignore;
-  if ( !toml_bool_parse( cfg, &ignore ) )
+  bool is_ignore;
+  if ( !toml_bool_parse( cfg, &is_ignore ) )
     return;
   cfg_source_set_attr(
-    cfg, cfg->table->key.name, ATTR_IGNORE, ignore, /*as_header=*/false
+    cfg, cfg->table->key.name, ATTR_IGNORE, is_ignore, /*as_header=*/false
   );
 }
 
@@ -2393,10 +2393,10 @@ static void ignore_paths_parse_string( cfg_parse_fn_args const *cfg ) {
  * @param cfg The cfg_parse_fn_args to use.
  */
 static void ignore_symbol_parse( cfg_parse_fn_args const *cfg ) {
-  bool ignore;
-  if ( !toml_bool_parse( cfg, &ignore ) )
+  bool is_ignore;
+  if ( !toml_bool_parse( cfg, &is_ignore ) )
     return;
-  cfg_symbol_ignore( cfg, cfg->table->key.name, ignore );
+  cfg_symbol_ignore( cfg, cfg->table->key.name, is_ignore );
 }
 
 /**
@@ -2452,6 +2452,20 @@ static void includes_parse_string( cfg_parse_fn_args const *cfg ) {
 }
 
 /**
+ * Parses the value of a `"keep-include"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ */
+static void keep_include_parse( cfg_parse_fn_args const *cfg ) {
+  bool keep;
+  if ( toml_bool_parse( cfg, &keep ) ) {
+    cfg_source_set_attr(
+      cfg, cfg->table->key.name, ATTR_HEADER_KEEP, keep, /*as_header=*/true
+    );
+  }
+}
+
+/**
  * Parses the value of an `"keep-includes"` key.
  *
  * @param cfg The cfg_parse_fn_args to use.
@@ -2471,20 +2485,6 @@ static void keep_includes_parse( cfg_parse_fn_args const *cfg ) {
  */
 static void keep_includes_parse_string( cfg_parse_fn_args const *cfg ) {
   include_attr_parse_string( cfg, ATTR_HEADER_KEEP );
-}
-
-/**
- * Parses the value of a `"keep"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- */
-static void keep_parse( cfg_parse_fn_args const *cfg ) {
-  bool keep;
-  if ( toml_bool_parse( cfg, &keep ) ) {
-    cfg_source_set_attr(
-      cfg, cfg->table->key.name, ATTR_HEADER_KEEP, keep, /*as_header=*/true
-    );
-  }
 }
 
 /**

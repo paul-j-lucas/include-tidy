@@ -2,4 +2,4 @@
 keep-includes = "x.h"
 
 [x.h]
-keep = false
+keep-include = false

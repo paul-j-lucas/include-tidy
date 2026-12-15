@@ -1,11 +1,11 @@
 [c.h]
-keep = false
+keep-include = false
 
 [d.h]
-keep = false
+keep-include = false
 
 [e.h]
-first = true
+first-include = true
 
 [g.h]
 ignore-path = true
