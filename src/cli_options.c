@@ -962,7 +962,7 @@ static void sources_from_file( char const *file_path,
   FILE *const fin = is_stdin ? stdin : fopen( file_path, "r" );
   if ( fin == NULL ) {
     fatal_error( EX_NOINPUT,
-      "\"%s\": %s\n", file_path, tidy_strerror( "could not open" )
+      "\"%s\": %s\n", file_path, tidy_strerror( "fopen failed" )
     );
   }
 
@@ -985,7 +985,7 @@ static void sources_from_file( char const *file_path,
     // LCOV_EXCL_START
     fatal_error( EX_IOERR,
       "\"%s\": %s\n", is_stdin ? "<stdin>" : file_path,
-     tidy_strerror( "error reading from file" )
+     tidy_strerror( "getline failed" )
     );
     // LCOV_EXCL_STOP
   }
