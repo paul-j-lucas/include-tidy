@@ -2,4 +2,4 @@
 associated-header = "a.h"
 
 [p.h]
-proxy = "over.h"
+proxy-includes = "over.h"

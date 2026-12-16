@@ -448,8 +448,8 @@ static void         keep_includes_parse_string( cfg_parse_fn_args const* );
 static void         line_length_parse( cfg_parse_fn_args const* );
 static void         print_invalid_value( cfg_parse_fn_args const*,
                                          toml_value const*, toml_type );
-static void         proxy_parse( cfg_parse_fn_args const* );
-static void         proxy_parse_string( cfg_parse_fn_args const* );
+static void         proxy_includes_parse( cfg_parse_fn_args const* );
+static void         proxy_includes_parse_string( cfg_parse_fn_args const* );
 static void         stats_print( verbose_stat_ctx* );
 static void         std_c_includes_parse( cfg_parse_fn_args const* );
 static void         std_cxx_includes_parse( cfg_parse_fn_args const* );
@@ -561,9 +561,9 @@ static cfg_key const CFG_KEYS[] = {
     &line_length_parse
   },
 
-  { "proxy",
+  { "proxy-includes",
     TABLE_HEADER,
-    &proxy_parse
+    &proxy_includes_parse
   },
 
   { "std-c-includes",
@@ -2189,7 +2189,7 @@ static void associated_header_parse( cfg_parse_fn_args const *cfg ) {
   //
   // A cfg_source can have either an associated header or a proxy, but not
   // both.  Only a source file can have an associated header (checked above)
-  // and only a header file can be proxied (see proxy_parse_string()).
+  // and only a header file can be proxied (see proxy_includes_parse_string()).
   //
   assert( csrc->proxy_rel_path == NULL );
 
@@ -2503,20 +2503,20 @@ static void line_length_parse( cfg_parse_fn_args const *cfg ) {
 }
 
 /**
- * Parses the value of a `"proxy"` key.
+ * Parses the value of a `"proxy-includes"` key.
  *
  * @param cfg The cfg_parse_fn_args to use.
  */
-static void proxy_parse( cfg_parse_fn_args const *cfg ) {
-  toml_string_or_string_array_parse( cfg, &proxy_parse_string );
+static void proxy_includes_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &proxy_includes_parse_string );
 }
 
 /**
- * Parses a single string value of a `"proxy"` key.
+ * Parses a single string value of a `"proxy-includes"` key.
  *
  * @param cfg The cfg_parse_fn_args to use.
  */
-static void proxy_parse_string( cfg_parse_fn_args const *cfg ) {
+static void proxy_includes_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
 

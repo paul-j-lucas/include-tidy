@@ -14,19 +14,19 @@ associated-header = "good.h"
 associated-header = "b.h"
 
 [proxy.c]
-proxy = "x.h"
+proxy-includes = "x.h"
 
 [proxy_ok.h]
-proxy = "src.c"
+proxy-includes = "src.c"
 
 [p.h]
-proxy = "dup.h"
+proxy-includes = "dup.h"
 
 [q.h]
-proxy = [
+proxy-includes = [
   "dup.h",
   "over.h"
 ]
 
 [r.h]
-proxy = "vector"
+proxy-includes = "vector"

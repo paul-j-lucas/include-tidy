@@ -25,7 +25,7 @@ declares-symbols = 0
 first-include = 0
 keep-include = 0
 ignore-symbols = 0
-proxy = 0
+proxy-includes = 0
 
 [source-1.c]
 associated-header = 0

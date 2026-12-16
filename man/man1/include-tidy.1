@@ -1006,7 +1006,7 @@ even if no symbols from them are referenced
 and so are apparently unneeded,
 they will not be reported as a violation.
 .TP
-.BI proxy "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
+.BI proxy-includes "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
 Specifies that the include file
 given for the table name
 is a proxy
@@ -1021,7 +1021,7 @@ this:
 .RS 5
 .cS
 [pjl_config.h]
-proxy = [
+proxy-includes = [
     "attribute.h",
     "config.h"
 ]

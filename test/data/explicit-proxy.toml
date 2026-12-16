@@ -1,5 +1,5 @@
 [pjl_config.h]
-proxy = [
+proxy-includes = [
   "config.h"
 ]
 

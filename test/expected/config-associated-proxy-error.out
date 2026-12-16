@@ -3,7 +3,7 @@ $ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config
 "associated-proxy-error.toml":5,1: error: "vector": only non-header files may have an associated header
 "associated-proxy-error.toml":8,21: error: "42": invalid value for "associated-header"; expected string
 "associated-proxy-error.toml":17,1: error: "proxy.c": only header files may be a proxy
-"associated-proxy-error.toml":20,9: error: "src.c": only header files may be proxied
+"associated-proxy-error.toml":20,18: error: "src.c": only header files may be proxied
 "associated-proxy-error.toml":27,3: warning: "dup.h": already proxied by "p.h"
 include-tidy: 1 warning and 5 errors generated
 

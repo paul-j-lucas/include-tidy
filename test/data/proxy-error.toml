@@ -1,5 +1,5 @@
 [bad_proxy.c]
-proxy = "foo.h"
+proxy-includes = "foo.h"
 
 [proxy.h]
-proxy = "bad_proxy.c"
+proxy-includes = "bad_proxy.c"

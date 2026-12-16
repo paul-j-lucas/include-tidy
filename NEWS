@@ -28,6 +28,7 @@ consistency:
     ignore             -> ignore-symbol
     ignore-as-argument -> ignore-path
     keep               -> keep-include
+    proxy              -> proxy-includes
     symbols            -> declares-symbols
 
 

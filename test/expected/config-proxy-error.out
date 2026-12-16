@@ -1,5 +1,5 @@
 $ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config=proxy-error.toml hello.c
 "proxy-error.toml":2,1: error: "bad_proxy.c": only header files may be a proxy
-"proxy-error.toml":5,9: error: "bad_proxy.c": only header files may be proxied
+"proxy-error.toml":5,18: error: "bad_proxy.c": only header files may be proxied
 include-tidy: 2 errors generated
 
