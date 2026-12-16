@@ -352,8 +352,9 @@ void verbose_print_tokens( CXCursor cursor ) {
   CXSourceRange const     range = tidy_getCursorExtent( cursor );
   CXTranslationUnit const tu = clang_Cursor_getTranslationUnit( cursor );
 
-  CXToken *tokens;
-  unsigned tokens_len;
+  char const *sep = "";
+  CXToken    *tokens;
+  unsigned    tokens_len;
   clang_tokenize( tu, range, &tokens, &tokens_len );
 
   verbose_printf( "tokens: [\n" );
@@ -361,8 +362,9 @@ void verbose_print_tokens( CXCursor cursor ) {
   for ( unsigned i = 0; i < tokens_len; ++i ) {
     CXString const    token_cxs = clang_getTokenSpelling( tu, tokens[i] );
     char const *const token_cs = clang_getCString( token_cxs );
-    printf( "%s\"%s\"", i > 0 ? ", " : "", token_cs );
+    printf( "%s\"%s\"", sep, token_cs );
     clang_disposeString( token_cxs );
+    sep = ", ";
   }
   putchar( '\n' );
   verbose_printf( "]\n" );
