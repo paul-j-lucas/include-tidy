@@ -543,14 +543,14 @@ bool is_cxx_proxy_qual_ref_iwyu_exc( CXCursor cursor, CXCursor parent_csr,
   // Scan backwards past template brackets <...> to find the qualifier token.
   int angle_depth = 0;
   while ( (ptoken = tidy_Token_getPrev( tokens, &i )) != NULL ) {
-    int const match =
-      clang_getTokenKind( *ptoken ) == CXToken_Punctuation ?
+    CXTokenKind const kind = clang_getTokenKind( *ptoken );
+    int const match = kind == CXToken_Punctuation ?
       tidy_Token_isSpellingEqualToAny( tu, *ptoken, ">", "<" ) : -1;
     switch ( match ) {
-      case 0:
+      case 0:                           // >
         ++angle_depth;
         continue;
-      case 1:
+      case 1:                           // <
         --angle_depth;
         continue;
       default:
