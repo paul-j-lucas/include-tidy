@@ -1,3 +1,18 @@
+2026-12-15  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * man/man1/include-tidy.1, cfg.c, include-tidy.toml,
+     associated-proxy-error.toml, bad-semantics-1.toml, explicit-proxy.toml,
+     proxy-cycle.toml, proxy-error.toml,
+     xdg-assoc-proxy/include-tidy/config.toml,
+     config-associated-proxy-error.out, config-bad-semantics-1.out,
+     config-proxy-error.out: s/proxy/proxy-includes/
+   * man/man1/include-tidy.1, cfg.c, include-tidy.toml, attr-conflict.toml,
+     bad-semantics-1.toml, first.toml, ignore-keep.toml, keep.toml,
+     more-than-once.toml, xdg-ignore-keep/include-tidy/config.toml,
+     config-bad-semantics-1.out, config-conflict.out,
+     config-more-than-once.out: Renamed first -> first-include, keep ->
+     keep-include.
+
 2026-12-14  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * clang_util.c, cxx.c, symbol.c: Added coverage exclusion comments.
