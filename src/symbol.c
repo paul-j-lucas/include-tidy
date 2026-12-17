@@ -522,7 +522,8 @@ static CXCursor macro_getCursorByNameToken( CXTranslationUnit tu,
                                             hash_table_t const *param_set ) {
   assert( param_set != NULL );
 
-  if ( clang_getTokenKind( token ) != CXToken_Identifier )
+  CXTokenKind const token_kind = clang_getTokenKind( token );
+  if ( token_kind != CXToken_Identifier )
     return clang_getNullCursor();
 
   CXString const    token_cxs = clang_getTokenSpelling( tu, token );
@@ -563,8 +564,8 @@ static unsigned macro_get_params( CXTranslationUnit tu,
 
   // Start at index 2 since tokens[0] is the macro name, tokens[1] is the '('.
   for ( unsigned i = 2; i < token_count; ++i ) {
-    CXTokenKind const kind = clang_getTokenKind( tokens[i] );
-    switch ( kind ) {
+    CXTokenKind const token_kind = clang_getTokenKind( tokens[i] );
+    switch ( token_kind ) {
       case CXToken_Identifier:
       case CXToken_Punctuation:
         break;
@@ -575,7 +576,7 @@ static unsigned macro_get_params( CXTranslationUnit tu,
     CXString const    token_cxs = clang_getTokenSpelling( tu, tokens[i] );
     char const *const token_cs = clang_getCString( token_cxs );
 
-    switch ( kind ) {
+    switch ( token_kind ) {
       case CXToken_Identifier:
         ht_table_insert(
           param_set, CONST_CAST( char*, token_cs ), strlen( token_cs ) + 1/*\0*/
@@ -1126,7 +1127,8 @@ static void visit_FieldDecl( CXCursor field_csr, CXCursor parent_csr,
   char const *const field_name_cs  = clang_getCString( field_name_cxs );
 
   for ( unsigned i = 0; i < token_count; ++i ) {
-    if ( clang_getTokenKind( tokens[i] ) != CXToken_Identifier )
+    CXTokenKind const token_kind = clang_getTokenKind( tokens[i] );
+    if ( token_kind != CXToken_Identifier )
       continue;
     if ( tidy_Token_isSpellingEqualTo( tu, tokens[i], field_name_cs ) )
       continue;

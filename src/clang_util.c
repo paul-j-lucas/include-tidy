@@ -538,7 +538,8 @@ static bool tidy_Cursor_isScopeDecl( CXCursor cursor ) {
 NODISCARD
 static CXCursor tidy_getCursorByNameToken( CXTranslationUnit tu, CXToken token,
                                            CXCursor scope_csr ) {
-  if ( clang_getTokenKind( token ) != CXToken_Identifier )
+  CXTokenKind const token_kind = clang_getTokenKind( token );
+  if ( token_kind != CXToken_Identifier )
     return clang_getNullCursor();       // LCOV_EXCL_LINE
 
   CXString const    token_cxs = clang_getTokenSpelling( tu, token );
@@ -1087,8 +1088,8 @@ CXToken const* tidy_Token_getNext( CXToken const tokens[], unsigned token_count,
   unsigned i;
 
   for ( i = *ptoken_idx + 1; i < token_count; ++i ) {
-    CXTokenKind const kind = clang_getTokenKind( tokens[i] );
-    if ( kind != CXToken_Comment ) {
+    CXTokenKind const token_kind = clang_getTokenKind( tokens[i] );
+    if ( token_kind != CXToken_Comment ) {
       pnext_token = &tokens[i];
       break;
     }
@@ -1105,8 +1106,8 @@ CXToken const* tidy_Token_getPrev( CXToken const tokens[], int *ptoken_idx ) {
   int i;
 
   for ( i = *ptoken_idx - 1; i >= 0; --i ) {
-    CXTokenKind const kind = clang_getTokenKind( tokens[i] );
-    if ( kind != CXToken_Comment ) {
+    CXTokenKind const token_kind = clang_getTokenKind( tokens[i] );
+    if ( token_kind != CXToken_Comment ) {
       pprev_token = &tokens[i];
       break;
     }
@@ -1157,7 +1158,8 @@ CXCursor tidy_Token_getScopedNameCursor( CXTranslationUnit tu,
 }
 
 bool tidy_Token_isScopeQualifier( CXTranslationUnit tu, CXToken token ) {
-  if ( clang_getTokenKind( token ) != CXToken_Punctuation )
+  CXTokenKind const token_kind = clang_getTokenKind( token );
+  if ( token_kind != CXToken_Punctuation )
     return false;
   return tidy_Token_isSpellingEqualTo( tu, token, "::" );
 }
