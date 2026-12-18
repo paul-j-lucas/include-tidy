@@ -32,6 +32,9 @@
 
 /// @cond DOXYGEN_IGNORE
 
+// libclang
+#include <clang-c/Index.h>
+
 // standard
 #include <stdbool.h>
 #include <stddef.h>                     /* for NULL */
@@ -213,6 +216,15 @@ void fl_print_warning( char const *caller_file, int caller_line,
                        unsigned source_col, char const *format, ... );
 
 /**
+ * Maybe prints a diagnostic based on its severity.
+ *
+ * @param diag The diagnostic to print.
+ * @return Returns `true` only if \a diag was printed.
+ */
+NODISCARD
+bool print_diagnostic( CXDiagnostic diag );
+
+/**
  * Prints an `#include` preprocessor directive.
  *
  * @param sgr_color The SGR color to use, if any.
@@ -222,18 +234,6 @@ void fl_print_warning( char const *caller_file, int caller_line,
  */
 void print_include( char const *sgr_color, char const delims[static 2],
                     char const *rel_path, char const *comment );
-
-/**
- * Prints the given \a line of \a path, presumably where an error occurred,
- * followed by a line with a `^` at \a col.
- *
- * @param path The file's path.
- * @param line The line to print.
- * @param col The column to print.
- * @param offset The offset within \a path of the error.
- */
-void print_source_line( char const *path, unsigned line, unsigned col,
-                        unsigned offset );
 
 /**
  * Prints the usage message to standard error and exits.

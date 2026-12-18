@@ -30,7 +30,6 @@
 #include "hash_table.h"
 #include "include-tidy.h"
 #include "print.h"
-#include "str_util.h"
 #include "test_util.h"
 #include "util.h"
 
@@ -78,38 +77,8 @@ static void source_check_diagnostics( tidy_source const *source ) {
 
   for ( unsigned i = 0; i < diag_count; ++i ) {
     CXDiagnostic const diag = clang_getDiagnostic( source->tu, i );
-    enum CXDiagnosticSeverity const sev = clang_getDiagnosticSeverity( diag );
-    switch ( sev ) {
-      case CXDiagnostic_Error:
-      case CXDiagnostic_Fatal:
-        ++error_count;
-        CXSourceLocation const diag_loc = clang_getDiagnosticLocation( diag );
-        CXFile diag_file;
-        unsigned diag_line, diag_col, diag_offset;
-        clang_getSpellingLocation(
-          diag_loc, &diag_file, &diag_line, &diag_col, &diag_offset
-        );
-        CXString const    diag_msg_cxs = clang_getDiagnosticSpelling( diag );
-        char const *const diag_msg_cs = clang_getCString( diag_msg_cxs );
-        CXString const    diag_path_cxs = clang_getFileName( diag_file );
-        char const *const diag_path_cs = clang_getCString( diag_path_cxs );
-
-        if ( !null_or_empty( diag_path_cs ) ) {
-          print_file_error(
-            diag_path_cs, diag_line, diag_col, "%s\n", diag_msg_cs
-          );
-          print_source_line( diag_path_cs, diag_line, diag_col, diag_offset );
-        }
-        else {
-          print_error_from( "libclang", "%s\n", diag_msg_cs );
-        }
-
-        clang_disposeString( diag_msg_cxs );
-        clang_disposeString( diag_path_cxs );
-        break;
-      default:
-        /* suppress warning */;
-    } // switch
+    if ( print_diagnostic( diag ) )
+      ++error_count;
     clang_disposeDiagnostic( diag );
   } // for
 
