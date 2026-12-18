@@ -49,6 +49,30 @@
  * @{
  */
 
+////////// local functions ////////////////////////////////////////////////////
+
+/**
+ * Gets whether \a path is the "dot" path, either `.` or `.` followed by any
+ * number of `/`.
+ *
+ * @param path The path to check.
+ * @return Returns `true` only if \a path is the "dot" path.
+ */
+NODISCARD
+static bool path_is_dot( char const *path ) {
+  assert( path != NULL );
+
+  if ( path[0] != '.' )
+    return false;
+
+  while ( *++path != '\0' ) {
+    if ( *path != '/' )
+      return false;
+  } // while
+
+  return true;
+}
+
 ////////// extern functions ///////////////////////////////////////////////////
 
 char const* path_basename( char const *path ) {
@@ -174,7 +198,7 @@ char* path_no_ext( char const *path ) {
 char* path_normalize( char const *path ) {
   assert( path != NULL );
 
-  if ( path[0] == '.' && path[1] == '\0' )
+  if ( path_is_dot( path ) )
     return strdup_or_exit( path_cwd( /*len=*/NULL ) );
 
   char       *comp_save = NULL;
