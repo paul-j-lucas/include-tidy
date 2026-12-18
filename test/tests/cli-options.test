@@ -174,7 +174,17 @@ test_include_tidy $TIDY_TEST_OPTIONS \
 
 test_include_tidy $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
-  -Xtidy --verbose=dis \
+  -Xtidy --dry-run \
+  -Xtidy --verbose=d
+
+test_include_tidy $TIDY_TEST_OPTIONS \
+  $TIDY_TEST_CONFIG \
+  -Xtidy -n \
+  -Xtidy --verbose=d
+
+test_include_tidy $TIDY_TEST_OPTIONS \
+  $TIDY_TEST_CONFIG \
+  -Xtidy --verbose=is \
   hello.c
 
 test_include_tidy $TIDY_TEST_OPTIONS \
