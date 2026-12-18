@@ -73,7 +73,7 @@ static void ht_table_grow( hash_table_t *table ) {
   assert( table != NULL );
 
   if ( unlikely( table->prime_idx >= ARRAY_SIZE( HT_PRIME ) - 1 ) )
-    return;
+    return;                             // LCOV_EXCL_LINE
 
   unsigned const old_n_buckets = HT_PRIME[ table->prime_idx ];
   unsigned const new_n_buckets = HT_PRIME[ ++table->prime_idx ];
