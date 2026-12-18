@@ -52,8 +52,7 @@
 ////////// local functions ////////////////////////////////////////////////////
 
 /**
- * Gets whether \a path is the "dot" path, either `.` or `.` followed by any
- * number of `/`.
+ * Gets whether \a path is a "dot" path: a dot followed by zero or more `/`.
  *
  * @param path The path to check.
  * @return Returns `true` only if \a path is the "dot" path.
