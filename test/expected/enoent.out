@@ -1,3 +1,21 @@
 $ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config=../../etc/config.toml enoent.c
 "enoent.c": error: access failed
 
+$ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config=enoent.toml hello.c
+"enoent.toml": error: fopen failed
+
+$ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config enoent.toml hello.c
+"enoent.toml": error: fopen failed
+
+$ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --files=enoent.txt
+include-tidy: error: "enoent.txt": fopen failed
+
+$ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --files enoent.txt
+include-tidy: error: "enoent.txt": fopen failed
+
+$ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy -fenoent.txt
+include-tidy: error: "enoent.txt": fopen failed
+
+$ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy -f enoent.txt
+include-tidy: error: "enoent.txt": fopen failed
+

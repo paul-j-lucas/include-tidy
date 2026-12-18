@@ -50,7 +50,6 @@ TESTS+=	tests/config.test \
 	tests/config-conflict.test \
 	tests/config-default.test \
 	tests/config-elide-includes.test \
-	tests/config-enoent.test \
 	tests/config-first.test \
 	tests/config-handling-error.test \
 	tests/config-ignore-keep.test \
