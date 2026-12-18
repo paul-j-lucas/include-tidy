@@ -1,3 +1,7 @@
+2026-12-17  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * path_util.c: Added path_is_dot.
+
 2026-12-15  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * man/man1/include-tidy.1, cfg.c, include-tidy.toml,
