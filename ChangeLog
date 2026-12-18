@@ -1,5 +1,7 @@
 2026-12-17  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * cli_options.c, cli-options.out, cli-options.test: Added --dry-run test;
+     allow no source files if dry-run.
    * path_util.c: Added path_is_dot.
 
 2026-12-15  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
