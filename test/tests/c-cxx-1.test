@@ -1,15 +1,15 @@
 EXPECTED_EXIT=0
 
-test_include_tidy $TIDY_TEST_OPTIONS \
+test_tidy $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
   c-cxx.c c-cxx.cpp c-cxx-main.cpp
 
-test_include_tidy $TIDY_TEST_OPTIONS \
+test_tidy $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
   -Xtidy --files=c-cxx-1.txt
 
 printf '%s\n' c-cxx.c c-cxx.cpp c-cxx-main.cpp | \
-test_include_tidy $TIDY_TEST_OPTIONS \
+test_tidy $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
   -Xtidy -f-
 

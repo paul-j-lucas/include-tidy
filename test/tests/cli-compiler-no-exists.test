@@ -1,21 +1,21 @@
 EXPECTED_EXIT=69
 
-test_include_tidy $TIDY_TEST_OPTIONS \
+test_tidy $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
   -Xtidy --compiler=no-exists-cc \
   minimal.c
 
-test_include_tidy $TIDY_TEST_OPTIONS \
+test_tidy $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
   -Xtidy --compiler no-exists-cc \
   minimal.c
 
-test_include_tidy $TIDY_TEST_OPTIONS \
+test_tidy $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
   -Xtidy -pno-exists-cc \
   minimal.c
 
-test_include_tidy $TIDY_TEST_OPTIONS \
+test_tidy $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
   -Xtidy -p no-exists-cc \
   minimal.c

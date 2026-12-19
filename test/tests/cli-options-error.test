@@ -1,110 +1,110 @@
 EXPECTED_EXIT=64
 
-test_include_tidy -Xtidy
-test_include_tidy -Xtidy X
+test_tidy -Xtidy
+test_tidy -Xtidy X
 
-test_include_tidy -Xtidy --align-column
-test_include_tidy -Xtidy --align-column=
-test_include_tidy -Xtidy --align-column=X
-test_include_tidy -Xtidy --align-column=1000
-test_include_tidy -Xtidy -a
-test_include_tidy -Xtidy -aX
-test_include_tidy -Xtidy -a1000
+test_tidy -Xtidy --align-column
+test_tidy -Xtidy --align-column=
+test_tidy -Xtidy --align-column=X
+test_tidy -Xtidy --align-column=1000
+test_tidy -Xtidy -a
+test_tidy -Xtidy -aX
+test_tidy -Xtidy -a1000
 
-test_include_tidy -Xtidy --bogus
-test_include_tidy -Xtidy -b
-test_include_tidy -Xtidy foo.c
+test_tidy -Xtidy --bogus
+test_tidy -Xtidy -b
+test_tidy -Xtidy foo.c
 
-test_include_tidy -Xtidy --comment-style
-test_include_tidy -Xtidy --comment-style=
-test_include_tidy -Xtidy --comment-style=X
-test_include_tidy -Xtidy -s
-test_include_tidy -Xtidy -sX
+test_tidy -Xtidy --comment-style
+test_tidy -Xtidy --comment-style=
+test_tidy -Xtidy --comment-style=X
+test_tidy -Xtidy -s
+test_tidy -Xtidy -sX
 
-test_include_tidy -Xtidy --comment-symbols
-test_include_tidy -Xtidy --comment-symbols=
-test_include_tidy -Xtidy --comment-symbols=X
-test_include_tidy -Xtidy -S
-test_include_tidy -Xtidy -SX
+test_tidy -Xtidy --comment-symbols
+test_tidy -Xtidy --comment-symbols=
+test_tidy -Xtidy --comment-symbols=X
+test_tidy -Xtidy -S
+test_tidy -Xtidy -SX
 
-test_include_tidy -Xtidy --compiler
-test_include_tidy -Xtidy --compiler=
-test_include_tidy -Xtidy -p
+test_tidy -Xtidy --compiler
+test_tidy -Xtidy --compiler=
+test_tidy -Xtidy -p
 
-test_include_tidy -Xtidy --config
-test_include_tidy -Xtidy --config=
-test_include_tidy -Xtidy -c
+test_tidy -Xtidy --config
+test_tidy -Xtidy --config=
+test_tidy -Xtidy -c
 
-test_include_tidy -Xtidy --directory
-test_include_tidy -Xtidy --directory=
-test_include_tidy -Xtidy -d
+test_tidy -Xtidy --directory
+test_tidy -Xtidy --directory=
+test_tidy -Xtidy -d
 
-test_include_tidy -Xtidy --color
-test_include_tidy -Xtidy --color=
-test_include_tidy -Xtidy --color=X
-test_include_tidy -Xtidy -k
-test_include_tidy -Xtidy -kX
+test_tidy -Xtidy --color
+test_tidy -Xtidy --color=
+test_tidy -Xtidy --color=X
+test_tidy -Xtidy -k
+test_tidy -Xtidy -kX
 
-test_include_tidy -Xtidy --error
-test_include_tidy -Xtidy --error=
-test_include_tidy -Xtidy --error=X
-test_include_tidy -Xtidy -e
-test_include_tidy -Xtidy -eX
+test_tidy -Xtidy --error
+test_tidy -Xtidy --error=
+test_tidy -Xtidy --error=X
+test_tidy -Xtidy -e
+test_tidy -Xtidy -eX
 
-test_include_tidy --language= hello.c
-test_include_tidy hello.c --language
+test_tidy --language= hello.c
+test_tidy hello.c --language
 
-test_include_tidy -Xtidy --line-length
-test_include_tidy -Xtidy --line-length=
-test_include_tidy -Xtidy --line-length=X
-test_include_tidy -Xtidy --line-length=1000
-test_include_tidy -Xtidy -l
-test_include_tidy -Xtidy -lX
-test_include_tidy -Xtidy -l1000
+test_tidy -Xtidy --line-length
+test_tidy -Xtidy --line-length=
+test_tidy -Xtidy --line-length=X
+test_tidy -Xtidy --line-length=1000
+test_tidy -Xtidy -l
+test_tidy -Xtidy -lX
+test_tidy -Xtidy -l1000
 
-test_include_tidy -Xtidy --verbose
-test_include_tidy -Xtidy --verbose=
-test_include_tidy -Xtidy --verbose=X
-test_include_tidy -Xtidy -V
-test_include_tidy -Xtidy -VX
+test_tidy -Xtidy --verbose
+test_tidy -Xtidy --verbose=
+test_tidy -Xtidy --verbose=X
+test_tidy -Xtidy -V
+test_tidy -Xtidy -VX
 
-test_include_tidy --help X
-test_include_tidy --help=X
-test_include_tidy --help --version
+test_tidy --help X
+test_tidy --help=X
+test_tidy --help --version
 
-test_include_tidy -I
-test_include_tidy -I -xc
+test_tidy -I
+test_tidy -I -xc
 
-test_include_tidy --include-directory
-test_include_tidy --include-directory -I../lib
-test_include_tidy --include-directory=
+test_tidy --include-directory
+test_tidy --include-directory -I../lib
+test_tidy --include-directory=
 
-test_include_tidy --include-directory-after
-test_include_tidy --include-directory-after=
+test_tidy --include-directory-after
+test_tidy --include-directory-after=
 
-test_include_tidy -cxx-isystem
-test_include_tidy -cxx-isystem=
+test_tidy -cxx-isystem
+test_tidy -cxx-isystem=
 
-test_include_tidy -idirafter
-test_include_tidy -idirafter=
+test_tidy -idirafter
+test_tidy -idirafter=
 
-test_include_tidy -iquote
-test_include_tidy -iquote=
+test_tidy -iquote
+test_tidy -iquote=
 
-test_include_tidy -isystem
-test_include_tidy -isystem=
+test_tidy -isystem
+test_tidy -isystem=
 
-test_include_tidy -isystem-after
-test_include_tidy -isystem-after=
+test_tidy -isystem-after
+test_tidy -isystem-after=
 
-test_include_tidy -x
-test_include_tidy -xX
-test_include_tidy hello.c -x
+test_tidy -x
+test_tidy -xX
+test_tidy hello.c -x
 
-test_include_tidy --version X
-test_include_tidy --version=X
+test_tidy --version X
+test_tidy --version=X
 
-test_include_tidy -- foo
-test_include_tidy -- foo.bar
+test_tidy -- foo
+test_tidy -- foo.bar
 
 # vim:set syntax=bash et sw=2 ts=2:

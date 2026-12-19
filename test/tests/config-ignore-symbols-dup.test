@@ -1,6 +1,6 @@
 EXPECTED_EXIT=1
 
-test_include_tidy $TIDY_TEST_OPTIONS \
+test_tidy $TIDY_TEST_OPTIONS \
   -Xtidy --config=ignore-symbols-dup.toml \
   hello.c
 

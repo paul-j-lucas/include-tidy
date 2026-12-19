@@ -1,6 +1,6 @@
 EXPECTED_EXIT=0
 
-test_include_tidy \
+test_tidy \
   -Xtidy --directory=data/default \
   -Xtidy --no-config-layers \
   hello.c

@@ -1,10 +1,10 @@
 EXPECTED_EXIT=1
 
-test_include_tidy $TIDY_TEST_OPTIONS \
+test_tidy $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
   reserved.c
 
-test_include_tidy $TIDY_TEST_CXXFLAGS $TIDY_TEST_OPTIONS \
+test_tidy $TIDY_TEST_CXXFLAGS $TIDY_TEST_OPTIONS \
   $TIDY_TEST_CONFIG \
   reserved.cpp
 
