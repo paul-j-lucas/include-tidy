@@ -363,6 +363,38 @@ static bool test_array_sort_unique_bsearch( void ) {
   TEST_FUNC_END();
 }
 
+static bool test_array_unique_trailing_batch( void ) {
+  TEST_FUNC_BEGIN();
+
+  //
+  // A duplicate followed by unique elements through the end of the array
+  // leaves a batch of elements still pending when the loop ends:
+  //
+  //    [1, 1, 2, 3] -> [1, 2, 3]
+  //
+  array_t a = ARRAY_INIT( sizeof(int) );
+  *(int*)array_push_back( &a ) = 1;
+  *(int*)array_push_back( &a ) = 1;
+  *(int*)array_push_back( &a ) = 2;
+  *(int*)array_push_back( &a ) = 3;
+
+  test_cleanup_called = 0;
+  array_unique( &a, &test_int_cmp, &test_cleanup );
+  TEST( test_cleanup_called == 1 );
+  if ( TEST( a.len == 3 ) ) {
+    void *e;
+    if ( TEST( (e = array_at_nc( &a, 0 )) != NULL ) )
+      TEST( *(int*)e == 1 );
+    if ( TEST( (e = array_at_nc( &a, 1 )) != NULL ) )
+      TEST( *(int*)e == 2 );
+    if ( TEST( (e = array_at_nc( &a, 2 )) != NULL ) )
+      TEST( *(int*)e == 3 );
+  }
+
+  array_cleanup( &a, NULL );
+  TEST_FUNC_END();
+}
+
 ////////// main ///////////////////////////////////////////////////////////////
 
 int main( int argc, char const *const argv[] ) {
@@ -374,6 +406,7 @@ int main( int argc, char const *const argv[] ) {
     test_insert();
     test_array_push_array_back();
     test_array_sort_unique_bsearch();
+    test_array_unique_trailing_batch();
   }
 
   return test_exit_status;
