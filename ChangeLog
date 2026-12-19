@@ -1,5 +1,7 @@
 2026-12-19  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * array_test.c: Added array trailing batch test.
+   * toml_lite.c, toml_test.c: More TOML tests.
    * run_test.sh, update_test.sh, cli-options.out, Derived-1.test,
      Derived-2.test, c-cxx-1.test, c-cxx-2.test, c_ast_h.test,
      c_ast_util_h.test, c_type_h.test, c_typedef_h.test, cdecl_dym_c.test,
