@@ -264,6 +264,26 @@ static bool test_key_invalid_char( void ) {
   TEST_FUNC_END();
 }
 
+static bool test_key_invalid_char_in_bare_key( void ) {
+  TEST_FUNC_BEGIN();
+
+  // An invalid character immediately follows a bare key character.
+  toml_test test;
+  toml_test_init( &test,
+    "[test]\n"
+    "k\x01"
+  );
+
+  TEST( !toml_table_next( &test.toml, &test.table ) )
+    && TEST( test.toml.error == TOML_ERR_INVALID_CHAR )
+    && TEST( test.toml.loc.line == 2 )
+    && TEST( test.toml.loc.col  == 2 );
+
+  toml_error_print( &test.toml );
+  toml_test_cleanup( &test );
+  TEST_FUNC_END();
+}
+
 static bool test_key_unexpected_char( void ) {
   TEST_FUNC_BEGIN();
 
@@ -473,6 +493,44 @@ static bool test_table_name_invalid_char3( void ) {
   TEST_FUNC_END();
 }
 
+static bool test_table_name_missing_bracket( void ) {
+  TEST_FUNC_BEGIN();
+
+  // A key is parsed, but the next character isn't the closing ']'.
+  toml_test test;
+  toml_test_init( &test,
+    "[test x]\n"
+  );
+
+  TEST( !toml_table_next( &test.toml, &test.table ) )
+    && TEST( test.toml.error == TOML_ERR_UNEXPECTED_CHAR )
+    && TEST( test.toml.loc.line == 1 )
+    && TEST( test.toml.loc.col  == 7 );
+
+  toml_error_print( &test.toml );
+  toml_test_cleanup( &test );
+  TEST_FUNC_END();
+}
+
+static bool test_table_name_missing_bracket_eof( void ) {
+  TEST_FUNC_BEGIN();
+
+  // A key is parsed, but EOF is reached before the closing ']'.
+  toml_test test;
+  toml_test_init( &test,
+    "[test"
+  );
+
+  TEST( !toml_table_next( &test.toml, &test.table ) )
+    && TEST( test.toml.error == TOML_ERR_UNEXPECTED_EOF )
+    && TEST( test.toml.loc.line == 1 )
+    && TEST( test.toml.loc.col  == 5 );
+
+  toml_error_print( &test.toml );
+  toml_test_cleanup( &test );
+  TEST_FUNC_END();
+}
+
 static bool test_table_name_valid( void ) {
   TEST_FUNC_BEGIN();
 
@@ -639,6 +697,36 @@ static bool test_value_array_bad_value( void ) {
     && TEST( test.toml.error == TOML_ERR_UNEXPECTED_CHAR )
     && TEST( test.toml.loc.line == 3 )
     && TEST( test.toml.loc.col  == 3 );
+
+  toml_error_print( &test.toml );
+  toml_test_cleanup( &test );
+  TEST_FUNC_END();
+}
+
+static bool test_value_array_grow( void ) {
+  TEST_FUNC_BEGIN();
+
+  //
+  // The array starts with a capacity of TOML_ARRAY_CAP_MIN (4) and grows by
+  // 1.5x when full: 6 elements force two reallocations (4 -> 6 -> 9).
+  //
+  toml_test test;
+  toml_test_init( &test,
+    "[test]                 \n"
+    "ab = [ 1, 2, 3, 4, 5, 6 ]\n"
+  );
+
+  if ( TEST( toml_table_next( &test.toml, &test.table ) ) ) {
+    toml_value const *const value = toml_table_find( &test.table, "ab" );
+    if ( TEST( value != NULL ) &&
+         TEST( value->type == TOML_ARRAY ) &&
+         TEST( value->a.size == 6 ) ) {
+      for ( unsigned i = 0; i < 6; ++i ) {
+        TEST( value->a.values[i].type == TOML_INT ) &&
+          TEST( value->a.values[i].i == (long)i + 1 );
+      } // for
+    }
+  }
 
   toml_error_print( &test.toml );
   toml_test_cleanup( &test );
@@ -1379,6 +1467,7 @@ int main( int argc, char const *const argv[] ) {
     test_key_duplicate();
     test_key_empty();
     test_key_invalid_char();
+    test_key_invalid_char_in_bare_key();
     test_key_unexpected_char();
 
     test_table_name_duplicate();
@@ -1386,6 +1475,8 @@ int main( int argc, char const *const argv[] ) {
     test_table_name_invalid_char();
     test_table_name_invalid_char2();
     test_table_name_invalid_char3();
+    test_table_name_missing_bracket();
+    test_table_name_missing_bracket_eof();
     test_table_name_valid();
 
     test_invalid_char();
@@ -1396,6 +1487,7 @@ int main( int argc, char const *const argv[] ) {
     test_value_array();
     test_value_array_bad_comma();
     test_value_array_bad_value();
+    test_value_array_grow();
     test_value_array_missing_comma();
     test_value_array_unex_eof();
 
