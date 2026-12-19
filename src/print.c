@@ -202,11 +202,11 @@ bool print_diagnostic( CXDiagnostic diag ) {
   switch ( sev ) {
     case CXDiagnostic_Error:
     case CXDiagnostic_Fatal:;
-      CXSourceLocation const diag_loc = clang_getDiagnosticLocation( diag );
+      CXSourceLocation const diag_sloc = clang_getDiagnosticLocation( diag );
       CXFile diag_file;
       unsigned diag_line, diag_col, diag_offset;
       clang_getSpellingLocation(
-        diag_loc, &diag_file, &diag_line, &diag_col, &diag_offset
+        diag_sloc, &diag_file, &diag_line, &diag_col, &diag_offset
       );
       CXString const    diag_msg_cxs = clang_getDiagnosticSpelling( diag );
       char const *const diag_msg_cs = clang_getCString( diag_msg_cxs );

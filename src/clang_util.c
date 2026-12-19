@@ -669,9 +669,9 @@ CXCursor tidy_Cursor_getVarInitNoUnaryOps( CXCursor expr_csr ) {
 bool tidy_Cursor_isBeforeInTranslationUnit( CXCursor i_csr, CXCursor j_csr ) {
   if ( tidy_Cursor_isInvalid( i_csr ) || tidy_Cursor_isInvalid( j_csr ) )
     return false;
-  CXSourceLocation const i_loc = clang_getCursorLocation( i_csr );
-  CXSourceLocation const j_loc = clang_getCursorLocation( j_csr );
-  return clang_isBeforeInTranslationUnit( i_loc, j_loc );
+  CXSourceLocation const i_sloc = clang_getCursorLocation( i_csr );
+  CXSourceLocation const j_sloc = clang_getCursorLocation( j_csr );
+  return clang_isBeforeInTranslationUnit( i_sloc, j_sloc );
 }
 
 bool tidy_Cursor_isClassDecl( CXCursor cursor ) {
@@ -972,17 +972,17 @@ CXCursor tidy_getCursorByName( char const *name, CXCursor scope_csr ) {
 
 CXSourceRange tidy_getCursorExtent( CXCursor cursor ) {
   CXSourceRange const range = clang_getCursorExtent( cursor );
-  CXSourceLocation    start_loc = clang_getRangeStart( range );
-  CXSourceLocation    end_loc = clang_getRangeEnd( range );
+  CXSourceLocation    start_sloc = clang_getRangeStart( range );
+  CXSourceLocation    end_sloc = clang_getRangeEnd( range );
 
   CXFile start_file, end_file;
   unsigned start_offset, end_offset;
 
   clang_getFileLocation(
-    start_loc, &start_file, /*line=*/NULL, /*column=*/NULL, &start_offset
+    start_sloc, &start_file, /*line=*/NULL, /*column=*/NULL, &start_offset
   );
   clang_getFileLocation(
-    end_loc, &end_file, /*line=*/NULL, /*column=*/NULL, &end_offset
+    end_sloc, &end_file, /*line=*/NULL, /*column=*/NULL, &end_offset
   );
 
   if ( unlikely( start_file == NULL || start_file != end_file ) )
@@ -990,15 +990,15 @@ CXSourceRange tidy_getCursorExtent( CXCursor cursor ) {
 
   CXTranslationUnit const tu = clang_Cursor_getTranslationUnit( cursor );
 
-  start_loc = clang_getLocationForOffset( tu, start_file, start_offset );
-  end_loc   = clang_getLocationForOffset( tu, end_file, end_offset );
+  start_sloc = clang_getLocationForOffset( tu, start_file, start_offset );
+  end_sloc   = clang_getLocationForOffset( tu, end_file, end_offset );
 
-  return clang_getRange( start_loc, end_loc );
+  return clang_getRange( start_sloc, end_sloc );
 }
 
 CXFile tidy_getCursorLocation_File( CXCursor cursor ) {
-  CXSourceLocation const  loc = clang_getCursorLocation( cursor );
-  CXFile                  file = tidy_getSpellingLocation_File( loc );
+  CXSourceLocation const  sloc = clang_getCursorLocation( cursor );
+  CXFile                  file = tidy_getSpellingLocation_File( sloc );
 
   if ( file == NULL ) {
     //
@@ -1006,7 +1006,7 @@ CXFile tidy_getCursorLocation_File( CXCursor cursor ) {
     // the symbol was formed via preprocessor token pasting, e.g., foo_ ## bar.
     // Fall back to tidy_getFileLocation_File().
     //
-    file = tidy_getFileLocation_File( loc );
+    file = tidy_getFileLocation_File( sloc );
   }
 
   return file;

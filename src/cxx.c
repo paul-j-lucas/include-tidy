@@ -138,15 +138,15 @@ CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr ) {
   // template, this returns the primary template; for an implicit instantiation
   // of a partial specialization, this returns the partial specialization.
   //
-  CXCursor const pattern_csr = clang_getSpecializedCursorTemplate( type_csr );
-  if ( tidy_Cursor_isInvalid( pattern_csr ) )
+  CXCursor const patt_csr = clang_getSpecializedCursorTemplate( type_csr );
+  if ( tidy_Cursor_isInvalid( patt_csr ) )
     return clang_getNullCursor();       // not a specialization
 
   CXCursor prim_csr, spec_csr;
-  kind = clang_getCursorKind( pattern_csr );
+  kind = clang_getCursorKind( patt_csr );
   if ( kind == CXCursor_ClassTemplatePartialSpecialization ) {
-    prim_csr = clang_getSpecializedCursorTemplate( pattern_csr );
-    spec_csr = pattern_csr;
+    prim_csr = clang_getSpecializedCursorTemplate( patt_csr );
+    spec_csr = patt_csr;
   }
   else {
     //
@@ -155,20 +155,20 @@ CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr ) {
     // it was instantiated from) whereas an explicit specialization has its
     // own location.
     //
-    CXSourceLocation const type_loc = clang_getCursorLocation( type_csr );
-    CXSourceLocation const pattern_loc = clang_getCursorLocation( pattern_csr );
-    if ( clang_equalLocations( type_loc, pattern_loc ) )
+    CXSourceLocation const type_sloc = clang_getCursorLocation( type_csr );
+    CXSourceLocation const patt_sloc = clang_getCursorLocation( patt_csr );
+    if ( clang_equalLocations( type_sloc, patt_sloc ) )
       return clang_getNullCursor();     // implicit instantiation
 
-    CXCursor const pattern_def_csr = clang_getCursorDefinition( pattern_csr );
-    if ( !tidy_Cursor_isInvalid( pattern_def_csr ) ) {
-      CXSourceLocation const pattern_def_loc =
-        clang_getCursorLocation( pattern_def_csr );
-      if ( clang_equalLocations( type_loc, pattern_def_loc ) )
+    CXCursor const patt_def_csr = clang_getCursorDefinition( patt_csr );
+    if ( !tidy_Cursor_isInvalid( patt_def_csr ) ) {
+      CXSourceLocation const patt_def_sloc =
+        clang_getCursorLocation( patt_def_csr );
+      if ( clang_equalLocations( type_sloc, patt_def_sloc ) )
         return clang_getNullCursor();   // implicit instantiation
     }
 
-    prim_csr = pattern_csr;
+    prim_csr = patt_csr;
     spec_csr = type_csr;
   }
 
@@ -498,8 +498,8 @@ bool is_cxx_proxy_qual_ref_iwyu_exc( CXCursor cursor, CXCursor parent_csr,
   if ( clang_isDeclaration( kind ) )    // not a reference
     return false;                       // LCOV_EXCL_LINE
 
-  CXSourceLocation const cursor_loc = clang_getCursorLocation( cursor );
-  unsigned const cursor_offset = tidy_getSpellingLocation_offset( cursor_loc );
+  CXSourceLocation const cursor_sloc = clang_getCursorLocation( cursor );
+  unsigned const cursor_offset = tidy_getSpellingLocation_offset( cursor_sloc );
   if ( unlikely( cursor_offset == 0 ) )
     return false;                       // LCOV_EXCL_LINE
 
@@ -519,8 +519,8 @@ bool is_cxx_proxy_qual_ref_iwyu_exc( CXCursor cursor, CXCursor parent_csr,
   // Locate the specific token index corresponding to cursor.
   unsigned cursor_token_idx = token_count;
   for ( unsigned i = 0; i < token_count; ++i ) {
-    CXSourceLocation const token_loc = clang_getTokenLocation( tu, tokens[i] );
-    unsigned const token_offset = tidy_getSpellingLocation_offset( token_loc );
+    CXSourceLocation const token_sloc = clang_getTokenLocation( tu, tokens[i] );
+    unsigned const token_offset = tidy_getSpellingLocation_offset( token_sloc );
     if ( token_offset == cursor_offset ) {
       cursor_token_idx = i;
       break;

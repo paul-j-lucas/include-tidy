@@ -585,13 +585,13 @@ static enum CXChildVisitResult includes_init_visitor( CXCursor cursor,
   includes_init_data *const iid = data;
 
   unsigned          include_line, include_col;
-  CXSourceLocation  includer_loc = clang_getCursorLocation( cursor );
+  CXSourceLocation  includer_sloc = clang_getCursorLocation( cursor );
   CXFile const      included_file = clang_getIncludedFile( cursor );
   CXFile            includer_file;
-  bool const        is_direct = clang_Location_isFromMainFile( includer_loc );
+  bool const        is_direct = clang_Location_isFromMainFile( includer_sloc );
 
   clang_getSpellingLocation(
-    includer_loc, &includer_file, &include_line, &include_col,
+    includer_sloc, &includer_file, &include_line, &include_col,
     /*offset=*/NULL
   );
 
