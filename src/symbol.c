@@ -681,8 +681,6 @@ CXCursor macro_Token_getScopedNameCursor( CXTranslationUnit tu,
  */
 static void maybe_add_cxx_spec_symbol( CXCursor spec_csr,
                                        symbols_visit_data *svd ) {
-  if ( symbol_is_excluded( spec_csr, svd ) )
-    return;
   CXFile const spec_file = get_symbol_file( spec_csr, svd );
   if ( spec_file == NULL )
     return;                             // LCOV_EXCL_LINE
