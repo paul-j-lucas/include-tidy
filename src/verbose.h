@@ -52,25 +52,23 @@
  * that's the stringification of \a CURSOR.
  *
  * @param CURSOR The cursor to print.
- * @param LANG The language of the source file being tidied.
  *
  * @sa #verbose_print_cursor()
  * @sa verbose_print_cursor_impl()
  */
-#define VERBOSE_DEBUG_CURSOR(CURSOR, LANG) \
-  verbose_print_cursor_impl( #CURSOR, (CURSOR), (LANG) )
+#define VERBOSE_DEBUG_CURSOR(CURSOR) \
+  verbose_print_cursor_impl( #CURSOR, (CURSOR) )
 
 /**
  * Prints a cursor's "spelling", kind, and source location.
  *
  * @param CURSOR The cursor to print.
- * @param LANG The language of the source file being tidied.
  *
  * @sa #VERBOSE_DEBUG_CURSOR()
  * @sa verbose_print_cursor_impl()
  */
-#define verbose_print_cursor(CURSOR, LANG) \
-  verbose_print_cursor_impl( "", (CURSOR), (LANG) )
+#define verbose_print_cursor(CURSOR) \
+  verbose_print_cursor_impl( "", (CURSOR) )
 
 ////////// typedefs ///////////////////////////////////////////////////////////
 
@@ -89,7 +87,7 @@ struct verbose_stat_ctx {
 
 /**
  * This should be called just before printing a one-liner verbose output line
- * to separate sections if necessary.
+ * to separate sections if needed.
  *
  * @sa verbose_new_section()
  */
@@ -97,8 +95,7 @@ void verbose_new_line( void );
 
 /**
  * This should be called once just before starting to print a multi-line
- * verbose output section to print a blank line to separate sections if
- * necessary.
+ * verbose output section to print a blank line to separate sections if needed.
  *
  * @param printed_header If not NULL, a pointer to flag to be tested and, if
  * `false`, sets it to `true`.
@@ -119,13 +116,11 @@ bool verbose_new_section( bool *printed_header );
  * @param label A label to print before the cursor.  May be either NULL or the
  * empty string for none.  If neither, prints a space after the label.
  * @param cursor The cursor to print.
- * @param lang The language of the source file being tidied.
  *
  * @sa #VERBOSE_DEBUG_CURSOR()
  * @sa #verbose_print_cursor()
  */
-void verbose_print_cursor_impl( char const *label, CXCursor cursor,
-                                enum CXLanguageKind lang );
+void verbose_print_cursor_impl( char const *label, CXCursor cursor );
 
 #ifndef NDEBUG
 /**
@@ -142,6 +137,8 @@ void verbose_print_tokens( CXCursor cursor );
  * @param format The `printf()` format string literal to use.
  * @param ... The `printf()` arguments.
  * @return Returns the number of characters printed.
+ *
+ * @sa verbose_statf()
  */
 PJL_DISCARD
 PJL_PRINTF_LIKE_FUNC(1)

@@ -64,7 +64,7 @@ enum verbose_kind {
    * For one-line output, e.g.: _key_ `=`
    * <tt>&quot;</tt><i>value</i><tt>&quot;</tt>.
    *
-   * @note This needs to be non-zero to distinguish it from a zero-initialize
+   * @note This needs to be non-zero to distinguish it from a zero-initialized
    * `static` variable of this kind. A `VERBOSE_NONE` could have been declared
    * before this, but it's not otherwise used.
    */
@@ -139,8 +139,8 @@ static enum CXChildVisitResult cursor_ranges_visitor( CXCursor cursor,
  * @param ranges An array of ranges to check against.
  * @return Returns `true` only if sloc is in any range in \a ranges.
  */
-static bool is_loc_in_any_range( CXSourceLocation sloc,
-                                 array_t const *ranges ) {
+static bool is_sloc_in_any_range( CXSourceLocation sloc,
+                                  array_t const *ranges ) {
   assert( ranges != NULL );
 
   if ( ranges->len == 0 )
@@ -160,8 +160,10 @@ static bool is_loc_in_any_range( CXSourceLocation sloc,
     clang_getFileLocation( start_sloc, &start_file, NULL, NULL, &start_offset );
     clang_getFileLocation( end_sloc, &end_file, NULL, NULL, &end_offset );
 
-    if ( file == start_file && offset >= start_offset && offset < end_offset )
+    if ( clang_File_isEqual( file, start_file ) &&
+         offset >= start_offset && offset < end_offset ) {
       return true;
+    }
   } // for
 
   return false;
@@ -174,10 +176,8 @@ static bool is_loc_in_any_range( CXSourceLocation sloc,
  * CompoundStmt, print an abridged set of tokens comprising it.
  *
  * @param cursor The cursor to print the tokens for.
- * @param lang The language of the source file being tidied.
  */
-static void tidy_Cursor_printAbridgedTokens( CXCursor cursor,
-                                             enum CXLanguageKind lang ) {
+static void tidy_Cursor_printAbridgedTokens( CXCursor cursor ) {
   CXSourceRange const     range = tidy_getCursorExtent( cursor );
   CXTranslationUnit const tu = clang_Cursor_getTranslationUnit( cursor );
 
@@ -193,12 +193,12 @@ static void tidy_Cursor_printAbridgedTokens( CXCursor cursor,
   array_t cursor_ranges = ARRAY_INIT( sizeof( CXSourceRange ) );
   clang_visitChildren( cursor, cursor_ranges_visitor, &cursor_ranges );
 
-  bool        eliding_tokens = false;
-  bool const  is_cxx = lang == CXLanguage_CPlusPlus;
-  bool        prev_token_is_semicolon = false;
-  bool        prev_token_is_space_after_keyword = false;
-  CXTokenKind prev_token_kind = STATIC_CAST( CXTokenKind, -1 );
-  bool        printed_anything = false;
+  bool                      eliding_tokens = false;
+  enum CXLanguageKind const lang = clang_getCursorLanguage( cursor );
+  bool                      prev_token_is_semicolon = false;
+  bool                      prev_token_is_space_after_keyword = false;
+  CXTokenKind               prev_token_kind = STATIC_CAST( CXTokenKind, -1 );
+  bool                      printed_anything = false;
 
   for ( unsigned i = 0; i < token_count; ++i ) {
     CXTokenKind const token_kind = clang_getTokenKind( tokens[i] );
@@ -206,7 +206,7 @@ static void tidy_Cursor_printAbridgedTokens( CXCursor cursor,
       continue;
 
     CXSourceLocation const sloc = clang_getTokenLocation( tu, tokens[i] );
-    if ( is_loc_in_any_range( sloc, &cursor_ranges ) ) {
+    if ( is_sloc_in_any_range( sloc, &cursor_ranges ) ) {
       eliding_tokens = true;
       continue;
     }
@@ -240,7 +240,7 @@ static void tidy_Cursor_printAbridgedTokens( CXCursor cursor,
     prev_token_kind = token_kind;
     prev_token_is_space_after_keyword = prev_token_kind == CXToken_Keyword &&
       (str_is_any_list( token_cs, "for", "if", "switch", "while" ) ||
-       (is_cxx && str_is_any_list( token_cs, "catch" )));
+       (lang == CXLanguage_CPlusPlus && str_is_any_list( token_cs, "catch" )));
 
     clang_disposeString( token_cxs );
   } // for
@@ -291,8 +291,7 @@ bool verbose_new_section( bool *printed_header ) {
 }
 
 // LCOV_EXCL_START: function cursors have platform-specific signatures.
-void verbose_print_cursor_impl( char const *label, CXCursor cursor,
-                                enum CXLanguageKind lang ) {
+void verbose_print_cursor_impl( char const *label, CXCursor cursor ) {
   label = empty_if_null( label );
   char const *const space = label[0] != '\0' ? " " : "";
 
@@ -334,7 +333,7 @@ void verbose_print_cursor_impl( char const *label, CXCursor cursor,
     // The kind of cursor doesn't have a simple name, e.g., a CompoundStmt, so
     // print an abridged set of tokens comprising it.
     //
-    tidy_Cursor_printAbridgedTokens( cursor, lang );
+    tidy_Cursor_printAbridgedTokens( cursor );
   }
   printf( "\" (%s)", kind_cs );
   if ( abs_path != NULL )
@@ -344,6 +343,32 @@ void verbose_print_cursor_impl( char const *label, CXCursor cursor,
   clang_disposeString( abs_path_cxs );
   clang_disposeString( kind_cxs );
   free( name );
+}
+// LCOV_EXCL_STOP
+
+int verbose_printf( char const *format, ... ) {
+  PUTS( VERBOSE_PREFIX );
+  va_list args;
+  va_start( args, format );
+  int const raw_len = vprintf( format, args );
+  va_end( args );
+  return raw_len;
+}
+
+// LCOV_EXCL_START
+void verbose_print_statistics( void (*print_fn)( verbose_stat_ctx* ) ) {
+  static bool printed_header;
+  if ( verbose_new_section( &printed_header ) )
+    verbose_printf( "statistics:\n" );
+
+  assert( print_fn != NULL );
+
+  locale_t loc = newlocale( LC_NUMERIC_MASK, /*locale=*/"", /*base=*/NULL );
+  locale_t const prev_loc = uselocale( loc );
+  verbose_stat_ctx vsc = { 0 };
+  (*print_fn)( &vsc );
+  uselocale( prev_loc );
+  freelocale( loc );
 }
 // LCOV_EXCL_STOP
 
@@ -374,32 +399,6 @@ void verbose_print_tokens( CXCursor cursor ) {
 }
 // LCOV_EXCL_STOP
 #endif /* NDEBUG */
-
-int verbose_printf( char const *format, ... ) {
-  PUTS( VERBOSE_PREFIX );
-  va_list args;
-  va_start( args, format );
-  int const raw_len = vprintf( format, args );
-  va_end( args );
-  return raw_len;
-}
-
-// LCOV_EXCL_START
-void verbose_print_statistics( void (*print_fn)( verbose_stat_ctx* ) ) {
-  static bool printed_header;
-  if ( verbose_new_section( &printed_header ) )
-    verbose_printf( "statistics:\n" );
-
-  assert( print_fn != NULL );
-
-  locale_t loc = newlocale( LC_NUMERIC_MASK, /*locale=*/"", /*base=*/NULL );
-  locale_t const prev_loc = uselocale( loc );
-  verbose_stat_ctx vsc = { 0 };
-  (*print_fn)( &vsc );
-  uselocale( prev_loc );
-  freelocale( loc );
-}
-// LCOV_EXCL_STOP
 
 // LCOV_EXCL_START
 void verbose_statf( verbose_stat_ctx *vsc, char const *format, ... ) {

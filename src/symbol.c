@@ -928,7 +928,7 @@ static enum CXChildVisitResult symbols_init_visitor( CXCursor cursor,
 
   if ( IS_VERBOSE( CURSORS ) ) {
     // LCOV_EXCL_START
-    verbose_print_cursor( cursor, svd->source->lang );
+    verbose_print_cursor( cursor );
     fflush( stdout );
     // LCOV_EXCL_STOP
   }
