@@ -232,8 +232,8 @@ bool opt_test_parse( char const *test_format );
  * `c`    | Configuration files read or attempted.
  * `C`    | Libclang cursors.
  * `d`    | Directory changing to from the `--directory` or `-d` option.
- * `f`    | Name of source-file only if in violation.
- * `F`    | Name of source-file.
+ * `f`    | Source file path only if in violation.
+ * `F`    | Source file path.
  * `i`    | Files included.
  * `p`    | Implicit include proxies.
  * `P`    | Explicit include proxies.
