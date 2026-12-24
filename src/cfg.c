@@ -1013,7 +1013,7 @@ static FILE* cfg_open( char const *cfg_path, cfg_opts opts ) {
   bool const  ok = cfg_file != NULL;
   static bool printed_configuration_header;
 
-  if ( IS_VERBOSE( CFG_FILES ) ) {
+  if ( IS_VERBOSE( CFG_FILE_PATHS ) ) {
     // LCOV_EXCL_START: configuration paths are absolute
     if ( verbose_new_section( &printed_configuration_header ) )
       verbose_printf( "configuration files:\n" );

@@ -279,7 +279,7 @@ bool opt_verbose_parse( char const *verbose_format ) {
         // LCOV_EXCL_STOP
       case 'c':
         // LCOV_EXCL_START: config. files are printed as absolute paths.
-        verbose |= TIDY_VERBOSE_CFG_FILES;
+        verbose |= TIDY_VERBOSE_CFG_FILE_PATHS;
         break;
         // LCOV_EXCL_STOP
       case 'C':
