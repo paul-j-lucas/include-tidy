@@ -2354,11 +2354,11 @@ static void first_include_parse( cfg_parse_fn_args const *cfg ) {
  */
 static void ignore_path_parse( cfg_parse_fn_args const *cfg ) {
   bool is_ignore;
-  if ( !toml_bool_parse( cfg, &is_ignore ) )
-    return;
-  cfg_source_set_attr(
-    cfg, cfg->table->key.name, ATTR_IGNORE, is_ignore, /*as_header=*/false
-  );
+  if ( toml_bool_parse( cfg, &is_ignore ) ) {
+    cfg_source_set_attr(
+      cfg, cfg->table->key.name, ATTR_IGNORE, is_ignore, /*as_header=*/false
+    );
+  }
 }
 
 /**
@@ -2394,9 +2394,8 @@ static void ignore_paths_parse_string( cfg_parse_fn_args const *cfg ) {
  */
 static void ignore_symbol_parse( cfg_parse_fn_args const *cfg ) {
   bool is_ignore;
-  if ( !toml_bool_parse( cfg, &is_ignore ) )
-    return;
-  cfg_symbol_ignore( cfg, cfg->table->key.name, is_ignore );
+  if ( toml_bool_parse( cfg, &is_ignore ) )
+    cfg_symbol_ignore( cfg, cfg->table->key.name, is_ignore );
 }
 
 /**
