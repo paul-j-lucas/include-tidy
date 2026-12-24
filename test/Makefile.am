@@ -117,6 +117,7 @@ TESTS+=	tests/cxx.test \
 # Miscellaneous tests.
 TESTS+=	tests/c-cxx-1.test \
 	tests/c-cxx-2.test \
+	tests/class-spec-member.test \
 	tests/dup-source.test \
 	tests/home.test \
 	tests/incomplete_type.test \
@@ -125,9 +126,9 @@ TESTS+=	tests/c-cxx-1.test \
 	tests/no-config.test \
 	tests/subdir.test \
 	tests/symlink.test \
-	tests/xdg_config_home.test \
 	tests/xdg_config_dirs-1.test \
-	tests/xdg_config_dirs-2.test
+	tests/xdg_config_dirs-2.test \
+	tests/xdg_config_home.test
 
 ###############################################################################
 
