@@ -271,7 +271,7 @@ struct cfg_source {
    * Given:
    *
    *      [pjl_config.h]
-   *      proxy = [
+   *      proxy-includes = [
    *        "attribute.h",
    *        "config.h"
    *      ]
