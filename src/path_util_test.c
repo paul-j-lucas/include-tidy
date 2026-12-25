@@ -1,5 +1,5 @@
 /*
-**      include-tidy -- #include tidier
+**      PJL Library
 **      src/path_util_test.c
 **
 **      Copyright (C) 2026  Paul J. Lucas
@@ -69,6 +69,14 @@ static bool test_path_dirname( void ) {
   TEST( strcmp( path = path_dirname( "dir/" ), "." ) == 0 );
   free( path );
   TEST( strcmp( path = path_dirname( "/var/log/" ), "/var" ) == 0 );
+  free( path );
+
+  // Repeated slashes before the last component
+  TEST( strcmp( path = path_dirname( "a//b" ), "a" ) == 0 );
+  free( path );
+  TEST( strcmp( path = path_dirname( "/usr///bin" ), "/usr" ) == 0 );
+  free( path );
+  TEST( strcmp( path = path_dirname( "//a" ), "/" ) == 0 );
   free( path );
 
   TEST_FUNC_END();
@@ -195,6 +203,43 @@ static bool test_path_normalize( void ) {
   TEST_FUNC_END();
 }
 
+static bool test_path_normalize_dot( void ) {
+  TEST_FUNC_BEGIN();
+
+  char const *const cwd = path_cwd( /*len=*/NULL );
+  char       *path;
+
+  // "dot" paths: a dot followed by zero or more slashes normalize to the CWD.
+  TEST( (path = path_normalize( "." )) != NULL ) &&
+    TEST( strcmp( path, cwd ) == 0 );
+  free( path );
+
+  TEST( (path = path_normalize( "./" )) != NULL ) &&
+    TEST( strcmp( path, cwd ) == 0 );
+  free( path );
+
+  TEST( (path = path_normalize( ".//" )) != NULL ) &&
+    TEST( strcmp( path, cwd ) == 0 );
+  free( path );
+
+  // Not "dot" paths: begin with a dot, but aren't only a dot and slashes.
+  TEST( (path = path_normalize( ".a" )) != NULL ) &&
+    TEST( strcmp( path, ".a" ) == 0 );
+  free( path );
+
+  TEST( (path = path_normalize( "./a" )) != NULL ) &&
+    TEST( strcmp( path, "a" ) == 0 );
+  free( path );
+
+  char *const cwd_dir = path_dirname( cwd );
+  TEST( (path = path_normalize( ".." )) != NULL ) &&
+    TEST( strcmp( path, cwd_dir ) == 0 );
+  free( path );
+  free( cwd_dir );
+
+  TEST_FUNC_END();
+}
+
 ////////// main ///////////////////////////////////////////////////////////////
 
 int main( int argc, char const *const argv[] ) {
@@ -206,6 +251,7 @@ int main( int argc, char const *const argv[] ) {
   test_path_no_dot_slash();
   test_path_no_ext();
   test_path_normalize();
+  test_path_normalize_dot();
 
   return test_exit_status;
 }
