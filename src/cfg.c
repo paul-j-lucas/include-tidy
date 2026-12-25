@@ -668,20 +668,6 @@ static inline void cfg_source_log_roll( cfg_source_log *log,
 }
 
 /**
- * Gets whether \a csym is neither ignored nor has any headers, i.e.,
- * equivalent to there being no cfg_symbol at all.
- *
- * @param csym The cfg_symbol to check.
- * @return Returns `true` only if \a csym is empty.
- */
-NODISCARD
-static inline bool cfg_symbol_is_empty( cfg_symbol const *csym ) {
-  return  !csym->is_ignored &&
-          csym->header_rel_paths.len == 0 &&
-          csym->scope_set.size == 0;
-}
-
-/**
  * Starts \a log over if it's for a layer other than \a layer_id.
  *
  * @param log The cfg_symbol_log to roll.
@@ -1929,6 +1915,20 @@ static cfg_symbol* cfg_symbol_insert( cfg_parse_fn_args const *cfg,
   else
     cfg_symbol_log_roll( &csym->log, cfg->layer_id );
   return csym;
+}
+
+/**
+ * Gets whether \a csym is neither ignored nor has any headers, i.e.,
+ * equivalent to there being no cfg_symbol at all.
+ *
+ * @param csym The cfg_symbol to check.
+ * @return Returns `true` only if \a csym is empty.
+ */
+NODISCARD
+static bool cfg_symbol_is_empty( cfg_symbol const *csym ) {
+  return  !csym->is_ignored &&
+          csym->header_rel_paths.len == 0 &&
+          csym->scope_set.size == 0;
 }
 
 /**
