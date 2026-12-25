@@ -60,7 +60,7 @@
 #if HAVE_PWD_H
 # include <pwd.h>                       /* getpwuid() */
 #endif /* HAVE_PWD_H */
-#include <stdbool.h>                    /* uint64_t */
+#include <stdbool.h>
 #include <stddef.h>                     /* unreachable() */
 #include <stdio.h>
 #include <stdlib.h>                     /* getenv(), ... */
