@@ -1,0 +1,19 @@
+EXPECTED_EXIT=0
+
+test_tidy $TIDY_TEST_CXXFLAGS $TIDY_TEST_OPTIONS \
+  $TIDY_TEST_CONFIG \
+  cxx-spec-none.cpp
+
+test_tidy $TIDY_TEST_CXXFLAGS $TIDY_TEST_OPTIONS \
+  $TIDY_TEST_CONFIG \
+  cxx-spec-partial.cpp
+
+test_tidy $TIDY_TEST_CXXFLAGS $TIDY_TEST_OPTIONS \
+  $TIDY_TEST_CONFIG \
+  cxx-spec-redecl.cpp
+
+test_tidy $TIDY_TEST_CXXFLAGS $TIDY_TEST_OPTIONS \
+  $TIDY_TEST_CONFIG \
+  cxx-spec-other.cpp
+
+# vim:set syntax=bash et sw=2 ts=2:

@@ -191,10 +191,10 @@ CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr ) {
 
   CXFile const spec_file = tidy_getCursorLocation_File( spec_csr );
   if ( spec_file == NULL )
-    return clang_getNullCursor();
+    return clang_getNullCursor();       // LCOV_EXCL_LINE
   CXFile const tmpl_file = tidy_getCursorLocation_File( tmpl_def_csr );
   if ( tmpl_file == NULL )
-    return clang_getNullCursor();
+    return clang_getNullCursor();       // LCOV_EXCL_LINE
   if ( clang_File_isEqual( spec_file, tmpl_file ) )
     return clang_getNullCursor();
 

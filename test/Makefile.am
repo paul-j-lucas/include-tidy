@@ -118,6 +118,7 @@ TESTS+=	tests/cxx.test \
 TESTS+=	tests/c-cxx-1.test \
 	tests/c-cxx-2.test \
 	tests/class-spec-member.test \
+	tests/cxx-spec.test \
 	tests/dup-source.test \
 	tests/home.test \
 	tests/incomplete_type.test \
