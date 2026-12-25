@@ -132,10 +132,11 @@ CXFile cfg_symbol_get_include( tidy_source const *source,
  * Gets whether \a sym_name should be ignored.
  *
  * @param sym_name The symbol name to check.
+ * @param source_rel_path The path of the source file being tidied.
  * @return Returns `true` only if \a sym_name should be ignored.
  */
 NODISCARD
-bool cfg_symbol_is_ignored( char const *sym_name );
+bool cfg_symbol_is_ignored( char const *sym_name, char const *source_rel_path );
 
 ///////////////////////////////////////////////////////////////////////////////
 

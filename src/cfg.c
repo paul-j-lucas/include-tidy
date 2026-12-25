@@ -139,6 +139,7 @@ typedef enum    cfg_source_attr   cfg_source_attr;
 typedef struct  cfg_source_log    cfg_source_log;
 typedef struct  cfg_source_scope  cfg_source_scope;
 typedef struct  cfg_symbol        cfg_symbol;
+typedef struct  cfg_symbol_scope  cfg_symbol_scope;
 typedef struct  cfg_symbol_log    cfg_symbol_log;
 typedef enum    cfg_table_kind    cfg_table_kind;
 
@@ -335,10 +336,11 @@ struct cfg_source_scope {
  * @endparblock
  */
 struct cfg_symbol_log {
-  unsigned  layer_id;                   ///< Layer that the flags are for.
+  unsigned  layer_id;                   ///< Layer that created this log.
   bool      ignored;                    ///< Did \ref layer_id ignore it?
   bool      unignored;                  ///< Did \ref layer_id un-ignore it?
   bool      has_headers;                ///< Did \ref layer_id add headers?
+  bool      has_scopes;                 ///< Did \ref layer_id add scopes?
 };
 
 /**
@@ -395,8 +397,43 @@ struct cfg_symbol {
    */
   array_t         header_rel_paths;
 
-  bool            is_ignored;           ///< Is this symbol ignored?
+  /**
+   * Alternatively to \ref is_ignored, a configuration file source path can
+   * specify that a symbol is ignored only to specific relative paths.
+   *
+   * @note Elements are of type cfg_symbol_scope.
+   */
+  hash_table_t    scope_set;
+
+  bool            is_ignored;           ///< Is this symbol ignored everywhere?
   cfg_symbol_log  log;                  ///< What the layer did to the symbol.
+};
+
+/**
+ * A relative path (a "scope") for which "ignore" applies.
+ *
+ * @sa cfg_symbol::scope_set
+ */
+struct cfg_symbol_scope {
+  /**
+   * Path.
+   *
+   * @note
+   * @parblock
+   * This member _must_ be declared first since both comparison and hash
+   * functions rely on C11 §6.7.2.1¶15:
+   *
+   * > Within a structure object, the ... members ... have addresses that
+   * > increase in the order in which they are declared. A pointer to a
+   * > structure object ... points to its initial member ... and vice versa.
+   * > There may be unnamed padding within a structure object, but not at its
+   * > beginning.
+   *
+   * @endparblock
+   */
+  char const *rel_path;
+
+  unsigned    layer_id;                 ///< Layer that created this scope.
 };
 
 ////////// local functions ////////////////////////////////////////////////////
@@ -427,6 +464,7 @@ static cfg_source*  cfg_source_find_or_add( cfg_parse_fn_args const*,
 static void         cfg_source_scope_cleanup( cfg_source_scope* );
 
 static void         cfg_symbol_cleanup( cfg_symbol* );
+static void         cfg_symbol_scope_cleanup( cfg_symbol_scope* );
 
 NODISCARD
 static cfg_symbol*  cfg_symbol_insert( cfg_parse_fn_args const*, char const*,
@@ -638,7 +676,9 @@ static inline void cfg_source_log_roll( cfg_source_log *log,
  */
 NODISCARD
 static inline bool cfg_symbol_is_empty( cfg_symbol const *csym ) {
-  return !csym->is_ignored && csym->header_rel_paths.len == 0;
+  return  !csym->is_ignored &&
+          csym->header_rel_paths.len == 0 &&
+          csym->scope_set.size == 0;
 }
 
 /**
@@ -1644,6 +1684,10 @@ static void cfg_symbol_cleanup( cfg_symbol *csym ) {
   if ( csym != NULL ) {
     FREE( csym->sym_name );
     array_cleanup( &csym->header_rel_paths, &free_pptr );
+    ht_table_cleanup(
+      &csym->scope_set,
+      POINTER_CAST( ht_free_fn_t, &cfg_symbol_scope_cleanup )
+    );
   }
 }
 
@@ -1725,7 +1769,7 @@ static cfg_symbol* cfg_symbol_find_or_add( cfg_parse_fn_args const *cfg,
       array_clear( &csym->header_rel_paths, &free_pptr );
   }
   else {
-    if ( csym->log.ignored ) {
+    if ( csym->log.ignored || csym->log.has_scopes ) {
       print_file_error(
         cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
         "\"%s\": \"header\" conflicts with previous \"ignore\"\n", sym_name
@@ -1735,6 +1779,10 @@ static cfg_symbol* cfg_symbol_find_or_add( cfg_parse_fn_args const *cfg,
     }
     // Any ignoring is from a lower-priority layer.
     csym->is_ignored = false;
+    ht_table_clear(
+      &csym->scope_set,
+      POINTER_CAST( ht_free_fn_t, &cfg_symbol_scope_cleanup )
+    );
   }
 
   return csym;
@@ -1792,7 +1840,7 @@ static void cfg_symbol_ignore( cfg_parse_fn_args const *cfg,
     //
     bool inserted;
     cfg_symbol *const csym = cfg_symbol_insert( cfg, sym_name, &inserted );
-    if ( csym->log.ignored ) {
+    if ( csym->log.ignored || csym->log.has_scopes ) {
       assert( cfg->value->type == TOML_BOOL );
       print_file_error(
         cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
@@ -1805,6 +1853,11 @@ static void cfg_symbol_ignore( cfg_parse_fn_args const *cfg,
     }
     csym->is_ignored = false;
     csym->log.unignored = true;
+    // Any scopes are from a lower-priority layer.
+    ht_table_clear(
+      &csym->scope_set,
+      POINTER_CAST( ht_free_fn_t, &cfg_symbol_scope_cleanup )
+    );
     return;
   }
 
@@ -1840,6 +1893,12 @@ static void cfg_symbol_init( cfg_symbol *csym, char const *sym_name,
 
   csym->sym_name = strdup_or_exit( sym_name );
   array_init( &csym->header_rel_paths, sizeof( char* ) );
+  ht_table_init(
+    &csym->scope_set, HT_DINT, 2.0, 4,
+    // See comment for cfg_symbol_scope::rel_path.
+    POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp ),
+    POINTER_CAST( ht_hash_fn_t, &fnv1a_str_ptr )
+  );
   csym->log.layer_id = layer_id;
 }
 
@@ -1870,6 +1929,75 @@ static cfg_symbol* cfg_symbol_insert( cfg_parse_fn_args const *cfg,
   else
     cfg_symbol_log_roll( &csym->log, cfg->layer_id );
   return csym;
+}
+
+/**
+ * Ignores \a sym_name only when tidying \a scope_rel_path.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param sym_name The name of the symbol to ignore.
+ * @param scope_rel_path The relative path of the file to limit it to.
+ */
+static void cfg_symbol_scope_add( cfg_parse_fn_args const *cfg,
+                                  char const *sym_name,
+                                  char const *scope_rel_path ) {
+  assert( cfg != NULL );
+  assert( sym_name != NULL );
+  assert( scope_rel_path != NULL );
+
+  bool inserted;
+  cfg_symbol *const csym = cfg_symbol_insert( cfg, sym_name, &inserted );
+  if ( csym->log.unignored ) {
+    print_file_error(
+      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+      "\"%s\" for \"%s\" conflicts with previous removal of \"%s\"\n",
+      cfg->key->name, sym_name, cfg_source_attr_str( ATTR_IGNORE )
+    );
+    ++error_count;
+    return;
+  }
+  if ( csym->log.has_headers ) {
+    print_file_error(
+      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+      "\"%s\": \"ignore\" conflicts with previous \"header\"\n", sym_name
+    );
+    ++error_count;
+    return;
+  }
+  csym->log.has_scopes = true;
+
+  cfg_symbol_scope new_scope = {
+    .rel_path = path_no_dot_slash( scope_rel_path ),
+    .layer_id = cfg->layer_id
+  };
+  ht_insert_rv_t const hti =
+    ht_table_insert( &csym->scope_set, &new_scope, sizeof new_scope );
+  cfg_symbol_scope *const scope = HT_DINT( hti.entry );
+
+  if ( hti.inserted ) {
+    scope->rel_path = strdup_or_exit( scope->rel_path );
+    return;
+  }
+
+  if ( scope->layer_id == cfg->layer_id ) {
+    print_file_warning(
+      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
+      "\"%s\": already ignored\n", sym_name
+    );
+    ++warning_count;
+  }
+
+  scope->layer_id = cfg->layer_id;
+}
+
+/**
+ * Cleans-up a cfg_symbol_scope.
+ *
+ * @param scope The cfg_symbol_scope to clean-up.  If NULL, does nothing.
+ */
+static void cfg_symbol_scope_cleanup( cfg_symbol_scope *scope ) {
+  if ( scope != NULL )
+    FREE( scope->rel_path );
 }
 
 /**
@@ -2428,7 +2556,7 @@ static void ignore_symbols_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
 
-  cfg_symbol_ignore( cfg, cfg->value->s, /*ignore=*/true );
+  cfg_symbol_scope_add( cfg, cfg->value->s, cfg->table->key.name );
 }
 
 /**
@@ -2769,13 +2897,21 @@ bool cfg_path_is_ignored( char const *path, char const **passoc_rel_path ) {
   return is_ignored;
 }
 
-bool cfg_symbol_is_ignored( char const *sym_name ) {
+bool cfg_symbol_is_ignored( char const *sym_name,
+                            char const *source_rel_path ) {
+  assert( sym_name != NULL );
+  assert( source_rel_path != NULL );
+
   cfg_symbol const find_csym = { .sym_name = sym_name };
-  ht_entry_t const *const entry = ht_table_find( &cfg_symbol_set, &find_csym );
+  ht_entry_t const *entry = ht_table_find( &cfg_symbol_set, &find_csym );
   if ( entry == NULL )
     return false;
   cfg_symbol const *const found_csym = HT_DINT( entry );
-  return found_csym->is_ignored;
+  if ( found_csym->is_ignored )
+    return true;
+  cfg_symbol_scope const find_scope = { .rel_path = source_rel_path };
+  entry = ht_table_find( &found_csym->scope_set, &find_scope );
+  return entry != NULL;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

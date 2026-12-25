@@ -295,7 +295,7 @@ static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
     strdup_or_exit( found_tdef->alias_name ) :
     tidy_Cursor_getScopedSpelling( name_csr );
 
-  if ( cfg_symbol_is_ignored( sym_name ) ) {
+  if ( cfg_symbol_is_ignored( sym_name, svd->source->path ) ) {
     free( sym_name );
   }
   else {
@@ -686,7 +686,7 @@ static void maybe_add_cxx_spec_symbol( CXCursor spec_csr,
     return;                             // LCOV_EXCL_LINE
 
   char *const sym_name = tidy_Cursor_getScopedDisplayName( spec_csr );
-  if ( cfg_symbol_is_ignored( sym_name ) ) {
+  if ( cfg_symbol_is_ignored( sym_name, svd->source->path ) ) {
     free( sym_name );
     return;
   }
