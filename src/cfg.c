@@ -134,10 +134,10 @@ enum cfg_table_kind {
 typedef struct  cfg_key           cfg_key;
 typedef enum    cfg_opts          cfg_opts;
 typedef struct  cfg_parse_fn_args cfg_parse_fn_args;
-typedef struct  cfg_path_attr     cfg_path_attr;
 typedef struct  cfg_source        cfg_source;
 typedef enum    cfg_source_attr   cfg_source_attr;
 typedef struct  cfg_source_log    cfg_source_log;
+typedef struct  cfg_source_scope  cfg_source_scope;
 typedef struct  cfg_symbol        cfg_symbol;
 typedef struct  cfg_symbol_log    cfg_symbol_log;
 typedef enum    cfg_table_kind    cfg_table_kind;
@@ -192,34 +192,6 @@ struct cfg_source_log {
   unsigned        layer_id;           ///< Layer that the masks are for.
   cfg_source_attr set_attr;           ///< Attributes set by \ref layer_id.
   cfg_source_attr cleared_attr;       ///< Attributes cleared by \ref layer_id.
-};
-
-/**
- * A relative path (a "scope") for which an attributes applies.
- *
- * @sa cfg_source::rel_path_attr_set
- */
-struct cfg_path_attr {
-  /**
-   * The relative path of the file being tidied for which \ref attr applies.
-   *
-   * @note
-   * @parblock
-   * This member _must_ be declared first since both comparison and hash
-   * functions rely on C11 §6.7.2.1¶15:
-   *
-   * > Within a structure object, the ... members ... have addresses that
-   * > increase in the order in which they are declared. A pointer to a
-   * > structure object ... points to its initial member ... and vice versa.
-   * > There may be unnamed padding within a structure object, but not at its
-   * > beginning.
-   *
-   * @endparblock
-   */
-  char const     *rel_path;
-
-  cfg_source_attr attr;                 ///< The attribute that applies.
-  cfg_source_log  log;                  ///< What the layer did to \ref attr.
 };
 
 /**
@@ -302,7 +274,7 @@ struct cfg_source {
    *
    *      {
    *        rel_path: "c_type.h",
-   *        rel_path_attr_set: {
+   *        scope_set: {
    *          rel_path: "cdecl_parser.h",
    *          attr: ATTR_HEADER_KEEP
    *        },
@@ -311,13 +283,41 @@ struct cfg_source {
    *
    * @endparblock
    *
-   * @note Elements are of type cfg_path_attr.
+   * @note Elements are of type cfg_source_scope.
    */
-  hash_table_t    rel_path_attr_set;
+  hash_table_t    scope_set;
 
   cfg_source_attr attr;                 ///< Attributes, if any.
   cfg_source_log  log;                  ///< What the layer did to \ref attr.
   unsigned        proxy_layer_id;       ///< Layer that set \a proxy_rel_path.
+};
+
+/**
+ * A relative path (a "scope") for which an attributes applies.
+ *
+ * @sa cfg_source::scope_set
+ */
+struct cfg_source_scope {
+  /**
+   * The relative path of the file being tidied for which \ref attr applies.
+   *
+   * @note
+   * @parblock
+   * This member _must_ be declared first since both comparison and hash
+   * functions rely on C11 §6.7.2.1¶15:
+   *
+   * > Within a structure object, the ... members ... have addresses that
+   * > increase in the order in which they are declared. A pointer to a
+   * > structure object ... points to its initial member ... and vice versa.
+   * > There may be unnamed padding within a structure object, but not at its
+   * > beginning.
+   *
+   * @endparblock
+   */
+  char const     *rel_path;
+
+  cfg_source_attr attr;                 ///< The attribute that applies.
+  cfg_source_log  log;                  ///< What the layer did to \ref attr.
 };
 
 /**
@@ -413,10 +413,18 @@ static void         comment_symbols_parse( cfg_parse_fn_args const* );
 NODISCARD
 static FILE*        cfg_open( char const*, cfg_opts );
 
-static bool         cfg_source_attr_combine( cfg_source_attr, cfg_source_attr,
-                                             bool );
+static void         cfg_source_attr_merge( cfg_parse_fn_args const*,
+                                           char const*, bool, cfg_source_attr*,
+                                           cfg_source_attr, cfg_source_log* );
+
 static char const*  cfg_source_attr_str( cfg_source_attr );
 static void         cfg_source_cleanup( cfg_source* );
+
+NODISCARD
+static cfg_source*  cfg_source_find_or_add( cfg_parse_fn_args const*,
+                                            char const*, bool* );
+
+static void         cfg_source_scope_cleanup( cfg_source_scope* );
 
 static void         cfg_symbol_cleanup( cfg_symbol* );
 
@@ -1184,16 +1192,6 @@ static void cfg_parse( char const *cfg_path, FILE *cfg_file,
 }
 
 /**
- * Cleans-up a cfg_path_attr.
- *
- * @param pa The cfg_path_attr to clean-up.  If NULL, does nothing.
- */
-static void cfg_path_attr_cleanup( cfg_path_attr *pa ) {
-  if ( pa != NULL )
-    FREE( pa->rel_path );
-}
-
-/**
  * Reads configuration files, if any.
  *
  * @return Returns whether any configuration file has been read.
@@ -1231,6 +1229,66 @@ static bool cfg_read_files( void ) {
   } // for
 
   return cfg_layer_count > 0;
+}
+
+/**
+ * Adds \a attr to \a rel_path, but only when the file being tidied is \a
+ * scope_rel_path.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ * @param rel_path The relative path of the file to add \a attr to.
+ * @param scope_rel_path The relative path of the scope to limit \a attr to.
+ * @param attr The attribute to add.
+ */
+static void cfg_source_attr_add( cfg_parse_fn_args const *cfg,
+                                 char const *rel_path,
+                                 char const *scope_rel_path,
+                                 cfg_source_attr attr ) {
+  assert( cfg != NULL );
+  assert( rel_path != NULL );
+  assert( scope_rel_path != NULL );
+  assert( attr != ATTR_NONE );
+
+  cfg_source *const csrc =
+    cfg_source_find_or_add( cfg, rel_path, /*pinserted=*/NULL );
+
+  cfg_source_scope new_scope = {
+    .rel_path = path_no_dot_slash( scope_rel_path ),
+    .attr = attr,
+    .log = { .layer_id = cfg->layer_id, .set_attr = attr }
+  };
+  ht_insert_rv_t const hti =
+    ht_table_insert( &csrc->scope_set, &new_scope, sizeof new_scope );
+  cfg_source_scope *const scope = HT_DINT( hti.entry );
+
+  if ( hti.inserted ) {
+    scope->rel_path = strdup_or_exit( scope->rel_path );
+  }
+  else {
+    cfg_source_attr_merge(
+      cfg, rel_path, /*is_header=*/true, &scope->attr, attr, &scope->log
+    );
+  }
+}
+
+/**
+ * Gets whether two cfg_source_attr values can be combined for the same file.
+ *
+ * @param i_sa The first cfg_source_attr.
+ * @param j_sa The second cfg_source_attr.
+ * @param is_header If `true`, the file is a header.
+ * @return Returns `true` only if \a i_sa and \a j_sa can be combined.
+ */
+NODISCARD
+static bool cfg_source_attr_combine( cfg_source_attr i_sa, cfg_source_attr j_sa,
+                                     bool is_header ) {
+  unsigned const combined_sa = i_sa | j_sa;
+  if ( is_01_bit( combined_sa ) )
+    return true;
+  if ( (combined_sa & ATTR_HEADER_ELIDE) != ATTR_NONE )
+    return false;                       // elide is exclusive
+  // What remains is some combination of IGNORE, FIRST, and KEEP.
+  return (combined_sa & ATTR_IGNORE) == 0 || is_header;
 }
 
 /**
@@ -1304,43 +1362,6 @@ static void cfg_source_attr_merge( cfg_parse_fn_args const *cfg,
 }
 
 /**
- * Gets whether two cfg_source_attr values can be combined for the same file.
- *
- * @param i_sa The first cfg_source_attr.
- * @param j_sa The second cfg_source_attr.
- * @param is_header If `true`, the file is a header.
- * @return Returns `true` only if \a i_sa and \a j_sa can be combined.
- */
-NODISCARD
-static bool cfg_source_attr_combine( cfg_source_attr i_sa, cfg_source_attr j_sa,
-                                     bool is_header ) {
-  unsigned const combined_sa = i_sa | j_sa;
-  if ( is_01_bit( combined_sa ) )
-    return true;
-  if ( (combined_sa & ATTR_HEADER_ELIDE) != ATTR_NONE )
-    return false;                       // elide is exclusive
-  // What remains is some combination of IGNORE, FIRST, and KEEP.
-  return (combined_sa & ATTR_IGNORE) == 0 || is_header;
-}
-
-/**
- * Cleans-up a cfg_source.
- *
- * @param csrc The cfg_source to clean-up.
- */
-static void cfg_source_cleanup( cfg_source *csrc ) {
-  if ( csrc != NULL ) {
-    FREE( csrc->rel_path );
-    FREE( csrc->assoc_rel_path );
-    FREE( csrc->proxy_rel_path );
-    ht_table_cleanup(
-      &csrc->rel_path_attr_set,
-      POINTER_CAST( ht_free_fn_t, &cfg_path_attr_cleanup )
-    );
-  }
-}
-
-/**
  * Gets the string representation of \a attr.
  *
  * @param attr The cfg_source_attr to get the string for.
@@ -1376,6 +1397,22 @@ static char const* cfg_source_attr_str( cfg_source_attr attr ) {
 }
 
 /**
+ * Cleans-up a cfg_source.
+ *
+ * @param csrc The cfg_source to clean-up.
+ */
+static void cfg_source_cleanup( cfg_source *csrc ) {
+  if ( csrc != NULL ) {
+    FREE( csrc->rel_path );
+    FREE( csrc->assoc_rel_path );
+    FREE( csrc->proxy_rel_path );
+    ht_table_cleanup(
+      &csrc->scope_set, POINTER_CAST( ht_free_fn_t, &cfg_source_scope_cleanup )
+    );
+  }
+}
+
+/**
  * Dumps \a csrc.
  *
  * @param csrc The cfg_source to dump.
@@ -1408,27 +1445,28 @@ static void cfg_source_dump( cfg_source const *csrc ) {
   if ( csrc->proxy_rel_path != NULL )
     printf( " proxy = \"%s\"", csrc->proxy_rel_path );
 
-  if ( csrc->rel_path_attr_set.size > 0 ) {
-    array_t rel_path_attr_array = ARRAY_INIT( sizeof( cfg_path_attr ) );
-    array_reserve( &rel_path_attr_array, csrc->rel_path_attr_set.size );
+  if ( csrc->scope_set.size > 0 ) {
+    array_t scope_array = ARRAY_INIT( sizeof( cfg_source_scope ) );
+    array_reserve( &scope_array, csrc->scope_set.size );
 
     ht_iterator_t it;
-    ht_iterator_init( &it, &csrc->rel_path_attr_set );
-    for ( cfg_path_attr const *pa; (pa = ht_iterator_next( &it )) != NULL; )
-      *(cfg_path_attr*)array_push_back( &rel_path_attr_array ) = *pa;
+    ht_iterator_init( &it, &csrc->scope_set );
+    for ( cfg_source_scope const *scope;
+          (scope = ht_iterator_next( &it )) != NULL; ) {
+      *(cfg_source_scope*)array_push_back( &scope_array ) = *scope;
+    } // for
 
-    array_qsort(
-      &rel_path_attr_array, POINTER_CAST( array_cmp_fn_t, &str_ptr_cmp )
-    );
+    array_qsort( &scope_array, POINTER_CAST( array_cmp_fn_t, &str_ptr_cmp ) );
 
-    for ( size_t i = 0; i < rel_path_attr_array.len; ++i ) {
-      cfg_path_attr const *const pa = array_at_nc( &rel_path_attr_array, i );
+    for ( size_t i = 0; i < scope_array.len; ++i ) {
+      cfg_source_scope const *const scope = array_at_nc( &scope_array, i );
       printf(
-        " path-attr \"%s\" = %s", pa->rel_path, cfg_source_attr_str( pa->attr )
+        " path-attr \"%s\" = %s",
+        scope->rel_path, cfg_source_attr_str( scope->attr )
       );
     } // for
 
-    array_cleanup( &rel_path_attr_array, /*free_fn=*/NULL );
+    array_cleanup( &scope_array, /*free_fn=*/NULL );
   }
 
   putchar( '\n' );
@@ -1461,8 +1499,8 @@ static cfg_source* cfg_source_find_or_add( cfg_parse_fn_args const *cfg,
   if ( hti.inserted ) {
     csrc->rel_path = strdup_or_exit( csrc->rel_path );
     ht_table_init(
-      &csrc->rel_path_attr_set, HT_DINT, 2.0, 4,
-      // See comment for cfg_path_attr::rel_path.
+      &csrc->scope_set, HT_DINT, 2.0, 4,
+      // See comment for cfg_source_scope::rel_path.
       POINTER_CAST( ht_cmp_fn_t, &str_ptr_cmp ),
       POINTER_CAST( ht_hash_fn_t, &fnv1a_str_ptr )
     );
@@ -1482,47 +1520,17 @@ NODISCARD
 static bool cfg_source_is_empty( cfg_source const *csrc ) {
   return  csrc->attr == ATTR_NONE &&
           csrc->assoc_rel_path == NULL && csrc->proxy_rel_path == NULL &&
-          csrc->rel_path_attr_set.size == 0;
+          csrc->scope_set.size == 0;
 }
 
 /**
- * Adds \a attr to \a rel_path, but only when the file being tidied is \a
- * scope_rel_path.
+ * Cleans-up a cfg_source_scope.
  *
- * @param cfg The cfg_parse_fn_args to use.
- * @param rel_path The relative path of the file to add \a attr to.
- * @param scope_rel_path The relative path of the scope to limit \a attr to.
- * @param attr The attribute to add.
+ * @param scope The cfg_source_scope to clean-up.  If NULL, does nothing.
  */
-static void cfg_source_scope_attr( cfg_parse_fn_args const *cfg,
-                                   char const *rel_path,
-                                   char const *scope_rel_path,
-                                   cfg_source_attr attr ) {
-  assert( cfg != NULL );
-  assert( rel_path != NULL );
-  assert( scope_rel_path != NULL );
-  assert( attr != ATTR_NONE );
-
-  cfg_source *const csrc =
-    cfg_source_find_or_add( cfg, rel_path, /*pinserted=*/NULL );
-
-  cfg_path_attr new_pa = {
-    .rel_path = path_no_dot_slash( scope_rel_path ),
-    .attr = attr,
-    .log = { .layer_id = cfg->layer_id, .set_attr = attr }
-  };
-  ht_insert_rv_t const hti =
-    ht_table_insert( &csrc->rel_path_attr_set, &new_pa, sizeof new_pa );
-  cfg_path_attr *const pa = HT_DINT( hti.entry );
-
-  if ( hti.inserted ) {
-    pa->rel_path = strdup_or_exit( pa->rel_path );
-  }
-  else {
-    cfg_source_attr_merge(
-      cfg, rel_path, /*is_header=*/true, &pa->attr, attr, &pa->log
-    );
-  }
+static void cfg_source_scope_cleanup( cfg_source_scope *scope ) {
+  if ( scope != NULL )
+    FREE( scope->rel_path );
 }
 
 /**
@@ -1953,7 +1961,7 @@ static void include_attr_parse_string( cfg_parse_fn_args const *cfg,
     );
   }
   else {
-    cfg_source_scope_attr( cfg, cfg->value->s, cfg->table->key.name, attr );
+    cfg_source_attr_add( cfg, cfg->value->s, cfg->table->key.name, attr );
   }
 }
 
@@ -2651,13 +2659,13 @@ void cfg_include_set_attr( tidy_include *include ) {
   // If the file being tidied has a scope for this include, its attribute
   // applies too (replacing the global one only if they can't coexist).
   //
-  if ( found_source->rel_path_attr_set.size > 0 ) {
-    cfg_path_attr const find_pa = { .rel_path = include->source->path };
-    entry = ht_table_find( &found_source->rel_path_attr_set, &find_pa );
+  if ( found_source->scope_set.size > 0 ) {
+    cfg_source_scope const find_scope = { .rel_path = include->source->path };
+    entry = ht_table_find( &found_source->scope_set, &find_scope );
     if ( entry != NULL ) {
-      cfg_path_attr const *const pa = HT_DINT( entry );
-      attr = cfg_source_attr_combine( attr, pa->attr, /*is_header=*/true ) ?
-        (attr | pa->attr) : pa->attr;
+      cfg_source_scope const *const scope = HT_DINT( entry );
+      attr = cfg_source_attr_combine( attr, scope->attr, /*is_header=*/true ) ?
+        (attr | scope->attr) : scope->attr;
     }
   }
 
