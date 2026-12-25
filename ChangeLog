@@ -1,3 +1,14 @@
+2026-12-24  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * cfg.c, cfg.h, symbol.c: Added path scoping to cfg_symbol.
+   * symbol.c: Removed unneeded symbol_is_excluded check.
+   * symbol.c: Eliminated pointless check.
+   * test/Makefile.am, class-spec-member.cpp, class-spec-member.hpp,
+     class-spec-member.out, class-spec-member.test: Template specialization
+     test.
+   * symbol.c, verbose.c, verbose.h: Eliminated lang parameter from
+     verbose_print_cursor.
+
 2026-12-19  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * array_test.c: Added array trailing batch test.
