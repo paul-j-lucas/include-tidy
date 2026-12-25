@@ -1741,15 +1741,8 @@ static cfg_symbol* cfg_symbol_find_or_add( cfg_parse_fn_args const *cfg,
       ++error_count;
       return NULL;
     }
-    if ( csym->log.unignored ) {
-      print_file_error(
-        cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
-        "\"%s\" for \"%s\" conflicts with previous removal of \"%s\"\n",
-        cfg->key->name, sym_name, cfg_source_attr_str( ATTR_IGNORE )
-      );
-      ++error_count;
-      return NULL;
-    }
+    assert( !csym->log.unignored );     // can't have both in one config. file
+
     // Any headers are from a lower-priority layer.
     if ( csym->header_rel_paths.len > 0 )
       array_clear( &csym->header_rel_paths, &free_pptr );
@@ -1852,14 +1845,7 @@ static void cfg_symbol_ignore( cfg_parse_fn_args const *cfg,
   if ( csym == NULL )
     return;
 
-  if ( csym->log.ignored ) {
-    print_file_warning(
-      cfg->cfg_path, cfg->value->loc.line, cfg->value->loc.col,
-      "\"%s\": already ignored\n", sym_name
-    );
-    ++warning_count;
-    return;
-  }
+  assert( !csym->log.ignored );         // duplicate keys aren't possible
 
   csym->is_ignored = true;
   csym->log.ignored = true;
