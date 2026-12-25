@@ -1,6 +1,12 @@
 [does_not_exist]
 ignore-symbol = false
 
+[foo]
+includes = "foo.h"
+
+[bar.h]
+ignore-symbols = "foo"
+
 [header.h]
 ignore-symbols = "symbol_in_header"
 

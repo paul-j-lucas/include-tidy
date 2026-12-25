@@ -1,4 +1,5 @@
 $ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config=ignore-symbols-error.toml hello.c
-"ignore-symbols-error.toml":8,17: error: "ignore-symbol" value "false" for "symbol_in_header" conflicts with previous setting of "+ignore"
-include-tidy: 1 error generated
+"ignore-symbols-error.toml":8,18: error: "foo": "ignore" conflicts with previous "header"
+"ignore-symbols-error.toml":14,17: error: "ignore-symbol" value "false" for "symbol_in_header" conflicts with previous setting of "+ignore"
+include-tidy: 2 errors generated
 
