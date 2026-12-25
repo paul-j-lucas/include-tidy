@@ -1,5 +1,6 @@
 2026-12-24  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * cfg.c: Un-inlined cfg_symbol_is_empty.
    * cfg.c, cfg.h, symbol.c: Added path scoping to cfg_symbol.
    * symbol.c: Removed unneeded symbol_is_excluded check.
    * symbol.c: Eliminated pointless check.
