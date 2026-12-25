@@ -1,3 +1,14 @@
+2026-12-25  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * cfg.c: Replaced impossible code with asserts.
+   * ignore-symbols-error.toml, config-ignore-symbols-error.out: More tests.
+   * cxx.c, test/Makefile.am, cxx-spec-none-traits.hpp, cxx-spec-none.cpp,
+     cxx-spec-other-key.hpp, cxx-spec-other.cpp, cxx-spec-other.hpp,
+     cxx-spec-partial-primary.hpp, cxx-spec-partial.cpp, cxx-spec-partial.hpp,
+     cxx-spec-redecl.cpp, cxx-spec-redecl.hpp, cxx-spec.out, cxx-spec.test:
+     More tests.
+   * path_util_test.c: More path_util tests.
+
 2026-12-24  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * cfg.c: Un-inlined cfg_symbol_is_empty.
