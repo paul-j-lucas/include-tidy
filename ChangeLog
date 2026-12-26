@@ -1,3 +1,17 @@
+2026-12-26  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * man/man1/include-tidy.1: ignore-symbols can be used in the include-tidy
+     table.
+   * ignore-symbols-error.toml, config-ignore-symbols-error.out: More conflict
+     tests.
+   * ignore-symbols-error.toml, config-ignore-symbols-error.out: Added "already
+     ignored" test.
+   * cfg.c: Revert "Replaced impossible code with asserts."
+   * cfg.c: ignore-symbols is now allowed in [include-tidy].
+   * test/Makefile.am, proxy-includes.toml,
+     xdg-proxy-includes/include-tidy/config.toml, config-proxy-includes.out,
+     config-proxy-includes.test: proxy_includes_parse_string test.
+
 2026-12-25  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * cfg.c: Replaced impossible code with asserts.
