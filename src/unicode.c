@@ -43,10 +43,11 @@
 ////////// extern functions ///////////////////////////////////////////////////
 
 unsigned utf32c_8c( char32_t cp, char8_t rv_u8c[static UTF8_CHAR_SIZE_MAX] ) {
-  static unsigned const MASK_1 = 0x80;
-  static unsigned const MASK_2 = 0xC0;
-  static unsigned const MASK_3 = 0xE0;
-  static unsigned const MASK_4 = 0xF0;
+  static unsigned const START_2_BITS = 0xC0u;  // 11000000
+  static unsigned const START_3_BITS = 0xE0u;  // 11100000
+  static unsigned const START_4_BITS = 0xF0u;  // 11110000
+  static unsigned const CONT_BITS    = 0x80u;  // 10000000
+  static unsigned const CONT_MASK    = 0x3Fu;  // 00111111
 
   if ( cp < 0x80u ) {                   // 0xxxxxxx
     rv_u8c[0] = STATIC_CAST( char8_t, cp );
@@ -54,23 +55,23 @@ unsigned utf32c_8c( char32_t cp, char8_t rv_u8c[static UTF8_CHAR_SIZE_MAX] ) {
   }
 
   if ( cp < 0x800u ) {                  // 110xxxxx 10xxxxxx
-    rv_u8c[0] = STATIC_CAST( char8_t, MASK_2 |  (cp >>  6)         );
-    rv_u8c[1] = STATIC_CAST( char8_t, MASK_1 | ( cp        & 0x3F) );
+    rv_u8c[0] = STATIC_CAST( char8_t, START_2_BITS |  (cp >>  6)              );
+    rv_u8c[1] = STATIC_CAST( char8_t, CONT_BITS    | ( cp        & CONT_MASK) );
     return 2;
   }
 
   if ( cp < 0x10000u ) {                // 1110xxxx 10xxxxxx 10xxxxxx
-    rv_u8c[0] = STATIC_CAST( char8_t, MASK_3 |  (cp >> 12)         );
-    rv_u8c[1] = STATIC_CAST( char8_t, MASK_1 | ((cp >>  6) & 0x3F) );
-    rv_u8c[2] = STATIC_CAST( char8_t, MASK_1 | ( cp        & 0x3F) );
+    rv_u8c[0] = STATIC_CAST( char8_t, START_3_BITS |  (cp >> 12)              );
+    rv_u8c[1] = STATIC_CAST( char8_t, CONT_BITS    | ((cp >>  6) & CONT_MASK) );
+    rv_u8c[2] = STATIC_CAST( char8_t, CONT_BITS    | ( cp        & CONT_MASK) );
     return 3;
   }
 
   if ( cp <= 0x10FFFFu ) {              // 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx
-    rv_u8c[0] = STATIC_CAST( char8_t, MASK_4 |  (cp >> 18)         );
-    rv_u8c[1] = STATIC_CAST( char8_t, MASK_1 | ((cp >> 12) & 0x3F) );
-    rv_u8c[2] = STATIC_CAST( char8_t, MASK_1 | ((cp >>  6) & 0x3F) );
-    rv_u8c[3] = STATIC_CAST( char8_t, MASK_1 | ( cp        & 0x3F) );
+    rv_u8c[0] = STATIC_CAST( char8_t, START_4_BITS |  (cp >> 18)              );
+    rv_u8c[1] = STATIC_CAST( char8_t, CONT_BITS    | ((cp >> 12) & CONT_MASK) );
+    rv_u8c[2] = STATIC_CAST( char8_t, CONT_BITS    | ((cp >>  6) & CONT_MASK) );
+    rv_u8c[3] = STATIC_CAST( char8_t, CONT_BITS    | ( cp        & CONT_MASK) );
     return 4;
   }
 
