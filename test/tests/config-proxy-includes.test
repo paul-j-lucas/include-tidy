@@ -1,0 +1,9 @@
+EXPECTED_EXIT=0
+
+export XDG_CONFIG_HOME="$PWD/data/xdg-proxy-includes"
+
+test_tidy $TIDY_TEST_BASE_OPTIONS \
+  -Xtidy --config=proxy-includes.toml \
+  -Xtidy --dry-run
+
+# vim:set syntax=bash et sw=2 ts=2:

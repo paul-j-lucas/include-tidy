@@ -61,7 +61,8 @@ TESTS+=	tests/config.test \
 	tests/config-more-than-once.test \
 	tests/config-more-than-once-layers.test \
 	tests/config-proxy-cycle.test \
-	tests/config-proxy-error.test
+	tests/config-proxy-error.test \
+	tests/config-proxy-includes.test
 
 # Error tests.
 TESTS+=	tests/dup-include.test \

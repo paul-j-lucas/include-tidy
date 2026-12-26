@@ -1,0 +1,6 @@
+# Lower-priority layer: parsed first.
+
+["low.h"]
+proxy-includes = "foo.h"
+
+# vim:set et sw=2 ts=2:

@@ -1,0 +1,6 @@
+# Higher-priority layer: its proxy for foo.h replaces the lower-priority one.
+
+["high.h"]
+proxy-includes = "foo.h"
+
+# vim:set et sw=2 ts=2:
