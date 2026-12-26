@@ -32,7 +32,6 @@
 /// @cond DOXYGEN_IGNORE
 
 // standard
-#include <stdbool.h>
 #if defined(HAVE_CHAR8_T) || defined(HAVE_CHAR32_T)
 # include <uchar.h>
 #endif /* HAVE_CHAR8_T || HAVE_CHAR32_T */
@@ -50,9 +49,6 @@
 
 ////////// macros /////////////////////////////////////////////////////////////
 
-#define CP_SURROGATE_HIGH_START   0x00D800u /**< Unicode surrogate high. */
-#define CP_SURROGATE_LOW_END      0x00DFFFu /**< Unicode surrogate low. */
-#define CP_VALID_MAX              0x10FFFFu /**< Maximum valid code-point. */
 #define UTF8_CHAR_SIZE_MAX        4     /**< Bytes needed for UTF-8 char. */
 
 ////////// typedefs ///////////////////////////////////////////////////////////
@@ -65,18 +61,6 @@ typedef uint_least32_t char32_t;        /**< C11's `char32_t`. */
 #endif /* HAVE_CHAR32_T */
 
 ////////// extern functions ///////////////////////////////////////////////////
-
-/**
- * Checks whether the given Unicode code-point is valid.
- *
- * @param cp The Unicode code-point to check.
- * @return Returns `true` only if \a cp is a valid code-point.
- */
-NODISCARD
-inline bool cp_is_valid( unsigned long long cp ) {
-  return  cp < CP_SURROGATE_HIGH_START
-      || (cp > CP_SURROGATE_LOW_END && cp <= CP_VALID_MAX);
-}
 
 /**
  * Encodes a Unicode code-point into UTF-8.

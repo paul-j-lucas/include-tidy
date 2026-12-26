@@ -28,17 +28,16 @@
 #include "unicode.h"
 #include "util.h"
 
-/// @cond DOXYGEN_IGNORE
-
-// standard
-#include <stdbool.h>
-
-/// @endcond
-
 /**
  * @addtogroup unicode-group
  * @{
  */
+
+////////// macros /////////////////////////////////////////////////////////////
+
+#define CP_SURROGATE_HIGH_START   0x00D800u /**< Unicode surrogate high. */
+#define CP_SURROGATE_LOW_END      0x00DFFFu /**< Unicode surrogate low. */
+#define CP_VALID_MAX              0x10FFFFu /**< Maximum valid code-point. */
 
 ////////// extern functions ///////////////////////////////////////////////////
 
@@ -61,13 +60,15 @@ unsigned utf32c_8c( char32_t cp, char8_t rv_u8c[static UTF8_CHAR_SIZE_MAX] ) {
   }
 
   if ( cp < 0x10000u ) {                // 1110xxxx 10xxxxxx 10xxxxxx
+    if ( cp >= CP_SURROGATE_HIGH_START && cp <= CP_SURROGATE_LOW_END )
+      return 0;                         // LCOV_EXCL_LINE
     rv_u8c[0] = STATIC_CAST( char8_t, START_3_BITS |  (cp >> 12)              );
     rv_u8c[1] = STATIC_CAST( char8_t, CONT_BITS    | ((cp >>  6) & CONT_MASK) );
     rv_u8c[2] = STATIC_CAST( char8_t, CONT_BITS    | ( cp        & CONT_MASK) );
     return 3;
   }
 
-  if ( cp <= 0x10FFFFu ) {              // 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx
+  if ( cp <= CP_VALID_MAX ) {           // 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx
     rv_u8c[0] = STATIC_CAST( char8_t, START_4_BITS |  (cp >> 18)              );
     rv_u8c[1] = STATIC_CAST( char8_t, CONT_BITS    | ((cp >> 12) & CONT_MASK) );
     rv_u8c[2] = STATIC_CAST( char8_t, CONT_BITS    | ((cp >>  6) & CONT_MASK) );
@@ -81,11 +82,5 @@ unsigned utf32c_8c( char32_t cp, char8_t rv_u8c[static UTF8_CHAR_SIZE_MAX] ) {
 ///////////////////////////////////////////////////////////////////////////////
 
 /** @} */
-
-/// @cond DOXYGEN_IGNORE
-
-extern inline bool cp_is_valid( unsigned long long );
-
-/// @endcond
 
 /* vim:set et sw=2 ts=2: */

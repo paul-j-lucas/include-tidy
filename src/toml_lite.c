@@ -1132,15 +1132,14 @@ static bool toml_unicode_parse( toml_file *toml, unsigned n, strbuf_t *sbuf ) {
     cp = (cp << 4) | STATIC_CAST( unsigned, nibble );
   } // for
 
-  if ( !cp_is_valid( cp ) ) {
+  char8_t u8c[ UTF8_CHAR_SIZE_MAX ];
+  n = utf32c_8c( cp, u8c );
+  if ( unlikely( n == 0 ) ) {
     toml->error = TOML_ERR_INVALID_UNICODE;
     toml->loc = err_loc;
     return false;
   }
 
-  char8_t u8c[ UTF8_CHAR_SIZE_MAX ];
-  n = utf32c_8c( cp, u8c );
-  assert( n > 0 );
   strbuf_putsn( sbuf, POINTER_CAST( char const*, u8c ), n );
   return true;
 }
