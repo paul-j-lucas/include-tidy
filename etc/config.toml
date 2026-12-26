@@ -250,7 +250,7 @@ declares-symbols = [
 
 # errno_t is declared in all of these, so any one is sufficient.
 [errno_t]
-includes = [
+declaring-includes = [
   "stddef.h",
   "stdlib.h",
   "stdio.h",
@@ -261,13 +261,13 @@ includes = [
 
 # Gnulib weirdly declares free(3) in its string.h, but C says it's in stdlib.h.
 [free]
-includes = [
+declaring-includes = [
   "stdlib.h"
 ]
 
 # NULL is declared in all of these, so any one is sufficient.
 [NULL]
-includes = [
+declaring-includes = [
   "stddef.h",
   "stdlib.h",
   "stdio.h",
@@ -279,7 +279,7 @@ includes = [
 
 # size_t is declared in all of these, so any one is sufficient.
 [size_t]
-includes = [
+declaring-includes = [
   "stddef.h",
   "stdlib.h",
   "stdio.h",
@@ -291,7 +291,7 @@ includes = [
 
 # ssize_t is declared in all of these, so any one is sufficient.
 [ssize_t]
-includes = [
+declaring-includes = [
   "stddef.h",
   "stdlib.h",
   "stdio.h",
@@ -319,7 +319,7 @@ declares-symbols = [
 # Some platforms still have this in string.h (singular), but POSIX says it's in
 # strings.h (plural).
 [strcasecmp]
-includes = [
+declaring-includes = [
   "strings.h"
 ]
 
@@ -350,21 +350,21 @@ declares-symbols = [
 # Without this, other headers, like stdio.h, can include sys/types.h that some
 # systems declare time_t in, but C says it's in time.h.
 [time_t]
-includes = [
+declaring-includes = [
   "ctime",
   "time.h"
 ]
 
 # wchar_t is declared in all of these, so any one is sufficient.
 [wchar_t]
-includes = [
+declaring-includes = [
   "wchar.h",
   "wctype.h"
 ]
 
 # Some platforms have this in ctype.h, but C says it's in wctype.h.
 [wint_t]
-includes = [
+declaring-includes = [
   "wctype.h"
 ]
 

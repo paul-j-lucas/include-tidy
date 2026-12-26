@@ -1,5 +1,5 @@
 [sym_a]
-includes = "a.h"
+declaring-includes = "a.h"
 ignore-symbol = true
 
 [sym_b]
@@ -13,4 +13,4 @@ ignore-symbol = true
 
 [sym_d]
 ignore-symbol = true
-includes = "d.h"
+declaring-includes = "d.h"

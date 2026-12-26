@@ -1098,6 +1098,63 @@ meets the
 requirement
 thus averting a violation.
 .TP 6
+.BR declaring-includes "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
+Specifies that the symbol
+given for the table name
+is to be considered declared
+in one or more
+of the include files listed
+in priority order.
+For example,
+this:
+.RS 5
+.cS
+[NULL]
+declaring-includes = [
+  "stddef.h",
+  "stdlib.h",
+  "stdio.h",
+  "string.h",
+  "locale.h",
+  "time.h",
+  "wchar.h",
+]
+.cE 0
+.RE
+.IP
+says that \f(CWNULL\fP
+is declared in
+.I all
+of those files
+so including any
+.I one
+of them is sufficient.
+Note that:
+.RS 5
+.cS
+[\f2\s+1symbol\s-1\fP]
+declaring-includes = [ "\f2\s+1header-1.h\s-1\fP", "\f2\s+1header-2.h\s-1\fP" ]
+.cE 0
+.RE
+.IP
+is equivalent to
+(in this order):
+.RS 5
+.cS
+[\f2\s+1header-1.h\s-1\fP]
+declares-symbols = [ "\f2\s+1symbol\s-1\fP" ]
+
+[\f2\s+1header-2.h\s-1\fP]
+declares-symbols = [ "\f2\s+1symbol\s-1\fP" ]
+.cE 0
+.RE
+.IP
+Use a header table to map one header to many symbols
+or a symbol table to map one symbol to many headers,
+whichever is preferred
+for a given set of headers
+and symbols.
+.TP
 .BI ignore-symbol " \f1=\fP b"
 If true,
 the symbol name is to be ignored,
@@ -1129,63 +1186,6 @@ ignores
 .I symbol
 only in
 .IR header.h .
-.TP
-.BR includes "" " = " f "\f1 | \fP[" f " \f1[\fP, " f "\f1]*\fP " \f1[\fP , \f1]\fP ]
-Specifies that the symbol
-given for the table name
-is to be considered declared
-in one or more
-of the include files listed
-in priority order.
-For example,
-this:
-.RS 5
-.cS
-[NULL]
-includes = [
-    "stddef.h",
-    "stdlib.h",
-    "stdio.h",
-    "string.h",
-    "locale.h",
-    "time.h",
-    "wchar.h",
-]
-.cE 0
-.RE
-.IP
-says that \f(CWNULL\fP
-is declared in
-.I all
-of those files
-so including any
-.I one
-of them is sufficient.
-Note that:
-.RS 5
-.cS
-[\f2\s+1symbol\s-1\fP]
-includes = [ "\f2\s+1header-1.h\s-1\fP", "\f2\s+1header-2.h\s-1\fP" ]
-.cE 0
-.RE
-.IP
-is equivalent to
-(in this order):
-.RS 5
-.cS
-[\f2\s+1header-1.h\s-1\fP]
-declares-symbols = [ "\f2\s+1symbol\s-1\fP" ]
-
-[\f2\s+1header-2.h\s-1\fP]
-declares-symbols = [ "\f2\s+1symbol\s-1\fP" ]
-.cE 0
-.RE
-.IP
-Use a header table to map one header to many symbols
-or a symbol table to map one symbol to many headers,
-whichever is preferred
-for a given set of headers
-and symbols.
 .SS Locations and Search Order
 One or more configuration files
 can be used to configure

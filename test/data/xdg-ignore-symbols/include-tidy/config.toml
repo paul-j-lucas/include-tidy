@@ -1,2 +1,2 @@
 [sym_c]
-includes = "c.h"
+declaring-includes = "c.h"

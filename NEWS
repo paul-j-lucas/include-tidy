@@ -27,6 +27,7 @@ consistency:
     first              -> first-include
     ignore             -> ignore-symbol
     ignore-as-argument -> ignore-path
+    includes           -> declaring-includes
     keep               -> keep-include
     proxy              -> proxy-includes
     symbols            -> declares-symbols

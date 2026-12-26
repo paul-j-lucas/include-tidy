@@ -12,7 +12,7 @@ ignore-symbols = [
 ignore-symbol = false
 
 [foo]
-includes = "foo.h"
+declaring-includes = "foo.h"
 
 [bar.h]
 ignore-symbols = "foo"

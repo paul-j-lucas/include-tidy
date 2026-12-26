@@ -358,18 +358,17 @@ struct cfg_symbol_log {
  * @endparblock
  *
  * @par Example
- *  ```
- *  [NULL]
- *  includes = [
- *      "stddef.h",
- *      "stdlib.h",
- *      "stdio.h",
- *      "string.h",
- *      "locale.h",
- *      "time.h",
- *      "wchar.h",
- *  ]
- *  ```
+ *
+ *      [NULL]
+ *      declaring-includes = [
+ *        "stddef.h",
+ *        "stdlib.h",
+ *        "stdio.h",
+ *        "string.h",
+ *        "locale.h",
+ *        "time.h",
+ *        "wchar.h",
+ *      ]
  */
 struct cfg_symbol {
   /**
@@ -472,6 +471,8 @@ static cfg_symbol*  cfg_symbol_insert( cfg_parse_fn_args const*, char const*,
 
 static void         declares_symbols_parse( cfg_parse_fn_args const* );
 static void         declares_symbols_parse_string( cfg_parse_fn_args const* );
+static void         declaring_includes_parse( cfg_parse_fn_args const* );
+static void         declaring_includes_parse_string( cfg_parse_fn_args const* );
 static void         elide_includes_parse( cfg_parse_fn_args const* );
 static void         elide_include_parse_string( cfg_parse_fn_args const* );
 static void         error_parse( cfg_parse_fn_args const* );
@@ -486,8 +487,6 @@ static void         ignore_paths_parse_string( cfg_parse_fn_args const* );
 static void         ignore_symbol_parse( cfg_parse_fn_args const* );
 static void         ignore_symbols_parse( cfg_parse_fn_args const* );
 static void         ignore_symbols_parse_string( cfg_parse_fn_args const* );
-static void         includes_parse( cfg_parse_fn_args const* );
-static void         includes_parse_string( cfg_parse_fn_args const* );
 static void         keep_include_parse( cfg_parse_fn_args const* );
 static void         keep_includes_parse( cfg_parse_fn_args const* );
 static void         keep_includes_parse_string( cfg_parse_fn_args const* );
@@ -552,6 +551,11 @@ static cfg_key const CFG_KEYS[] = {
     &declares_symbols_parse
   },
 
+  { "declaring-includes",
+    TABLE_SYMBOL,
+    &declaring_includes_parse
+  },
+
   { "elide-includes",
     TABLE_TIDY_HEADER_OR_SOURCE,
     &elide_includes_parse
@@ -585,11 +589,6 @@ static cfg_key const CFG_KEYS[] = {
   { "ignore-symbols",
     TABLE_TIDY_HEADER_OR_SOURCE,
     &ignore_symbols_parse
-  },
-
-  { "includes",
-    TABLE_SYMBOL,
-    &includes_parse
   },
 
   { "keep-include",
@@ -2417,14 +2416,41 @@ static void declares_symbols_parse( cfg_parse_fn_args const *cfg ) {
  *
  * @param cfg The cfg_parse_fn_args to use.
  *
- * @sa includes_parse_string()
  * @sa declares_symbols_parse()
+ * @sa declaring_includes_parse_string()
  */
 static void declares_symbols_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
   cfg_symbol_header_add(
     cfg, cfg->value->s, path_no_dot_slash( cfg->table->key.name )
+  );
+}
+
+/**
+ * Parses the value of an `"declaring-includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa declaring_includes_parse_string()
+ */
+static void declaring_includes_parse( cfg_parse_fn_args const *cfg ) {
+  toml_string_or_string_array_parse( cfg, &declaring_includes_parse_string );
+}
+
+/**
+ * Parses a single string value of an `"declaring-includes"` key.
+ *
+ * @param cfg The cfg_parse_fn_args to use.
+ *
+ * @sa declaring_includes_parse()
+ * @sa declares_symbols_parse_string()
+ */
+static void declaring_includes_parse_string( cfg_parse_fn_args const *cfg ) {
+  assert( cfg != NULL );
+  assert( cfg->value->type == TOML_STRING );
+  cfg_symbol_header_add(
+    cfg, cfg->table->key.name, path_no_dot_slash( cfg->value->s )
   );
 }
 
@@ -2559,33 +2585,6 @@ static void ignore_symbols_parse_string( cfg_parse_fn_args const *cfg ) {
     cfg_symbol_ignore( cfg, cfg->value->s, /*ignore=*/true );
   else
     cfg_symbol_scope_add( cfg, cfg->value->s, cfg->table->key.name );
-}
-
-/**
- * Parses the value of an `"includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa includes_parse_string()
- */
-static void includes_parse( cfg_parse_fn_args const *cfg ) {
-  toml_string_or_string_array_parse( cfg, &includes_parse_string );
-}
-
-/**
- * Parses a single string value of an `"includes"` key.
- *
- * @param cfg The cfg_parse_fn_args to use.
- *
- * @sa includes_parse()
- * @sa declares_symbols_parse_string()
- */
-static void includes_parse_string( cfg_parse_fn_args const *cfg ) {
-  assert( cfg != NULL );
-  assert( cfg->value->type == TOML_STRING );
-  cfg_symbol_header_add(
-    cfg, cfg->table->key.name, path_no_dot_slash( cfg->value->s )
-  );
 }
 
 /**
