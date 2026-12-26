@@ -35,7 +35,7 @@
 .if !'\\$1'0' .sp
 ..
 .\" ---------------------------------------------------------------------------
-.TH \f3include-tidy\fP 1 "December 15, 2026" "PJL TOOLS"
+.TH \f3include-tidy\fP 1 "December 26, 2026" "PJL TOOLS"
 .SH NAME
 include-tidy \(em \f(CW#include\fP tidier
 .SH SYNOPSIS
@@ -885,6 +885,21 @@ ignore-paths = "config.h"
 .cE 0
 .RE
 .TP
+.BI ignore-symbols "" " = " s "\f1 | \fP[" s " \f1[\fP, " s "\f1]*\fP " \f1[\fP , \f1]\fP ]
+The symbol name
+(that can be specified as a single string)
+or one or more symbol names
+(that are specified as a bracket-enclosed,
+comma-separated
+array of strings)
+are to be ignored,
+that is,
+even if the symbols are referenced
+and so are apparently necessary,
+the include file declaring them,
+if omitted,
+will not be reported as a violation.
+.TP
 .BI line-length " \f1=\fP n"
 Same as the
 .B \-\-line-length
@@ -967,20 +982,10 @@ this is like
 but for the path given by the table name.
 .TP
 .BI ignore-symbols "" " = " s "\f1 | \fP[" s " \f1[\fP, " s "\f1]*\fP " \f1[\fP , \f1]\fP ]
-When referenced by the file given for the table name,
-the symbol name
-(that can be specified as a single string)
-or one or more symbol names
-(that are specified as a bracket-enclosed,
-comma-separated
-array of strings)
-are to be ignored,
-that is,
-even if the symbols are referenced from the file
-and so are apparently necessary,
-the include file declaring them,
-if omitted,
-will not be reported as a violation.
+Same as in the
+.BR "include-tidy Table" ,
+but only when the symbols are referenced
+by the file given for the table name.
 .TP
 .BI keep-include " \f1=\fP b"
 If true,
