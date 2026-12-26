@@ -1,6 +1,7 @@
 $ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config=ignore-symbols-error.toml hello.c
-"ignore-symbols-error.toml":4,3: warning: "ignored_twice": already ignored
-"ignore-symbols-error.toml":14,18: error: "foo": "ignore" conflicts with previous "header"
-"ignore-symbols-error.toml":20,17: error: "ignore-symbol" value "false" for "symbol_in_header" conflicts with previous setting of "+ignore"
-include-tidy: 1 warning and 2 errors generated
+"ignore-symbols-error.toml":6,3: error: "ignore-symbols" for "ignore_conflict" conflicts with previous removal of "+ignore"
+"ignore-symbols-error.toml":8,3: warning: "ignored_twice": already ignored
+"ignore-symbols-error.toml":18,18: error: "foo": "ignore" conflicts with previous "header"
+"ignore-symbols-error.toml":24,17: error: "ignore-symbol" value "false" for "symbol_in_header" conflicts with previous setting of "+ignore"
+include-tidy: 1 warning and 3 errors generated
 

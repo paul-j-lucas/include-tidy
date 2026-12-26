@@ -1,5 +1,9 @@
+[ignore_conflict]
+ignore-symbol = false
+
 [include-tidy]
 ignore-symbols = [
+  "ignore_conflict",
   "ignored_twice",
   "ignored_twice"
 ]
