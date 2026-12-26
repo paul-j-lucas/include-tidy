@@ -62,8 +62,8 @@
 
 ////////// typedefs ///////////////////////////////////////////////////////////
 
-typedef struct statistics         statistics;
-typedef struct symbols_visit_data symbols_visit_data;
+typedef struct statistics           statistics;
+typedef struct symbols_visitor_data symbols_visitor_data;
 
 ////////// structs ////////////////////////////////////////////////////////////
 
@@ -78,7 +78,7 @@ struct statistics {
 /**
  * Additional data passed to symbols_visitor().
  */
-struct symbols_visit_data {
+struct symbols_visitor_data {
   /**
    * The source file being tidied.
    */
@@ -223,10 +223,10 @@ struct symbols_visit_data {
    *
    * @remarks
    * @parblock
-   * This needs to be maintained inside <code>%symbols_visit_data</code> rather
-   * than just a local variable inside \ref symbols_visitor() because of the
-   * way libclang handles type aliases.  For one like `global_type`, the AST is
-   * like:
+   * This needs to be maintained inside <code>%symbols_visitor_data</code>
+   * rather than just a local variable inside \ref symbols_visitor() because of
+   * the way libclang handles type aliases.  For one like `global_type`, the
+   * AST is like:
    *
    *      global_type (TypeAliasDecl)
    *        |
@@ -252,20 +252,21 @@ struct symbols_visit_data {
 ////////// local functions ////////////////////////////////////////////////////
 
 static void add_symbol_impl( char const*, char const*, CXFile,
-                             symbols_visit_data* );
+                             symbols_visitor_data* );
 static void symbol_cleanup( tidy_symbol* );
 
 NODISCARD
-static bool symbol_is_excluded( CXCursor, symbols_visit_data const* );
+static bool symbol_is_excluded( CXCursor, symbols_visitor_data const* );
 
 NODISCARD
-static bool visit_CallExpr( CXCursor, CXCursor, symbols_visit_data* );
+static bool visit_CallExpr( CXCursor, CXCursor, symbols_visitor_data* );
 
-static void visit_FieldDecl( CXCursor, CXCursor, symbols_visit_data* );
-static void visit_MacroDefinition( CXCursor, CXCursor, symbols_visit_data* );
-static void visit_MemberRefExpr( CXCursor, CXCursor, symbols_visit_data* );
-static void visit_most_kinds( CXCursor, CXCursor, symbols_visit_data* );
-static void visit_OverloadedDeclRef( CXCursor, CXCursor, symbols_visit_data* );
+static void visit_FieldDecl( CXCursor, CXCursor, symbols_visitor_data* );
+static void visit_MacroDefinition( CXCursor, CXCursor, symbols_visitor_data* );
+static void visit_MemberRefExpr( CXCursor, CXCursor, symbols_visitor_data* );
+static void visit_most_kinds( CXCursor, CXCursor, symbols_visitor_data* );
+static void visit_OverloadedDeclRef( CXCursor, CXCursor,
+                                     symbols_visitor_data* );
 
 ////////// local variables ////////////////////////////////////////////////////
 
@@ -282,12 +283,12 @@ static hash_table_t symbol_set;         ///< Set of symbols.
  * (and often is) the same as \a sym_csr.
  * @param sym_csr The cursor for the symbol to add.
  * @param sym_file The file that contains the declaration for \a sym_csr.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  *
  * @sa maybe_add_symbol()
  */
 static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
-                        symbols_visit_data *svd ) {
+                        symbols_visitor_data *svd ) {
   assert( svd != NULL );
 
   tidy_typedef const *const found_tdef = typedef_find( sym_csr );
@@ -311,12 +312,12 @@ static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
  * @param sym_name The name of the symbol.  Ownership is taken.
  * @param sym_key The key (USR) of the symbol.  Ownership is taken.
  * @param sym_file The file that contains the declaration of the symbol.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  *
  * @sa add_symbol()
  */
 static void add_symbol_impl( char const *sym_name, char const *sym_key,
-                             CXFile sym_file, symbols_visit_data *svd ) {
+                             CXFile sym_file, symbols_visitor_data *svd ) {
   assert( sym_name != NULL );
   assert( sym_key != NULL );
   assert( svd != NULL );
@@ -358,12 +359,12 @@ static void add_symbol_impl( char const *sym_name, char const *sym_key,
  * which case we don't want to add that symbol to the global set.
  *
  * @param sym_csr The cursor for the symbol.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  * @return Returns the file containing \a sym_csr or NULL.
  */
 NODISCARD
 static CXFile get_symbol_file( CXCursor sym_csr,
-                               symbols_visit_data const *svd ) {
+                               symbols_visitor_data const *svd ) {
   assert( svd != NULL );
 
   CXFile const sym_file = tidy_getCursorLocation_File( sym_csr );
@@ -429,7 +430,7 @@ static CXFile get_symbol_file( CXCursor sym_csr,
  * @param cursor The cursor to visit.
  * @param parent_csr The parent cursor of \a cursor.
  * @param dec_csr The declaration cursor of \a cursor.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  * @param rv_def_csr A pointer to receive the definition cursor of \a cursor
  * only if the definition is needed.
  * @return Returns `true` only if the definition is needed.
@@ -437,7 +438,7 @@ static CXFile get_symbol_file( CXCursor sym_csr,
 NODISCARD
 static bool is_symbol_definition_needed( CXCursor cursor, CXCursor parent_csr,
                                          CXCursor dec_csr,
-                                         symbols_visit_data const *svd,
+                                         symbols_visitor_data const *svd,
                                          CXCursor *rv_def_csr ) {
   assert( rv_def_csr != NULL );
 
@@ -674,13 +675,13 @@ CXCursor macro_Token_getScopedNameCursor( CXTranslationUnit tu,
  * @endparblock
  *
  * @param spec_csr The cursor for the specialization.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  *
  * @sa cxx_get_specialization()
  * @sa maybe_add_symbol()
  */
 static void maybe_add_cxx_spec_symbol( CXCursor spec_csr,
-                                       symbols_visit_data *svd ) {
+                                       symbols_visitor_data *svd ) {
   CXFile const spec_file = get_symbol_file( spec_csr, svd );
   if ( spec_file == NULL )
     return;                             // LCOV_EXCL_LINE
@@ -709,12 +710,12 @@ static void maybe_add_cxx_spec_symbol( CXCursor spec_csr,
  * @param name_csr The cursor to use for the name of the symbol.  It may be
  * (and often is) the same as \a sym_csr.
  * @param sym_csr The cursor for the symbol to add.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  *
  * @sa maybe_add_cxx_spec_symbol()
  */
 static void maybe_add_symbol( CXCursor name_csr, CXCursor sym_csr,
-                              symbols_visit_data *svd ) {
+                              symbols_visitor_data *svd ) {
   if ( symbol_is_excluded( sym_csr, svd ) )
     return;
   CXFile const sym_file = get_symbol_file( sym_csr, svd );
@@ -727,17 +728,17 @@ static void maybe_add_symbol( CXCursor name_csr, CXCursor sym_csr,
  * Gets the cursor for the scope that should be used from \a svd for C++
  * tidy_Cursor_isInheritedFrom() look-ups.
  *
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  * @param else_csr The cursor for the scope to return if \a svd doesn't have
  * one.
  * @return Returns The cursor for the scope that should be used.
  *
- * @sa symbols_visit_data::cxx_statement_cls_csr
- * @sa symbols_visit_data::cxx_current_fn_cls_csr
+ * @sa symbols_visitor_data::cxx_statement_cls_csr
+ * @sa symbols_visitor_data::cxx_current_fn_cls_csr
  * @sa visit_most_kinds()
  */
 NODISCARD
-static CXCursor sid_cxx_scope( symbols_visit_data const *svd,
+static CXCursor sid_cxx_scope( symbols_visitor_data const *svd,
                                CXCursor else_csr ) {
   assert( svd != NULL );
 
@@ -794,12 +795,12 @@ static void symbol_cleanup( tidy_symbol *sym ) {
  * Gets whether \a sym_csr should be excluded from the global set.
  *
  * @param sym_csr The symbol's cursor to check.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  * @return Returns `true` only if \a sym_csr is excluded.
  */
 NODISCARD
 static bool symbol_is_excluded( CXCursor sym_csr,
-                                symbols_visit_data const *svd ) {
+                                symbols_visitor_data const *svd ) {
   if ( tidy_Cursor_isInvalid( sym_csr ) )
     return true;
 
@@ -893,7 +894,7 @@ static void symbols_cleanup( void ) {
  *
  * @param cursor The cursor for the symbol in the AST being visited.
  * @param parent_csr Not used.
- * @param data A pointer to a symbols_visit_data.
+ * @param data A pointer to a symbols_visitor_data.
  * @return Always returns `CXChildVisit_Continue`.
  */
 static enum CXChildVisitResult symbols_visitor( CXCursor cursor,
@@ -901,7 +902,7 @@ static enum CXChildVisitResult symbols_visitor( CXCursor cursor,
                                                 CXClientData data ) {
   (void)parent_csr;
   assert( data != NULL );
-  symbols_visit_data *const svd = data;
+  symbols_visitor_data *const svd = data;
 
   bool is_new_statement = false;
   CXCursor const prev_cxx_statement_cls_csr = svd->cxx_statement_cls_csr;
@@ -1002,7 +1003,7 @@ static enum CXChildVisitResult symbols_visitor( CXCursor cursor,
   }
 
 skip:;
-  // See the comment for symbols_visit_data::cxx_current_fn_cls_csr.
+  // See the comment for symbols_visitor_data::cxx_current_fn_cls_csr.
   CXCursor const prev_cxx_current_fn_cls_csr = svd->cxx_current_fn_cls_csr;
   if ( svd->source->lang == CXLanguage_CPlusPlus &&
        tidy_Cursor_isFunctionDecl( cursor ) ) {
@@ -1033,12 +1034,12 @@ skip_children:
  *
  * @param call_csr The call expression's cursor to visit.
  * @param parent_csr The parent cursor of \a call_csr.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  * @return Returns `true` only if we've already visited our child AST nodes (so
  * symbols_visitor() shouldn't).
  */
 static bool visit_CallExpr( CXCursor call_csr, CXCursor parent_csr,
-                            symbols_visit_data *svd ) {
+                            symbols_visitor_data *svd ) {
   assert( svd != NULL );
 
   if ( svd->source->lang == CXLanguage_CPlusPlus ) {
@@ -1063,7 +1064,7 @@ static bool visit_CallExpr( CXCursor call_csr, CXCursor parent_csr,
     CXCursor const fn_csr = clang_getCursorReferenced( call_csr );
     bool const is_function = tidy_Cursor_isFunctionDecl( fn_csr );
 
-    // See the comment for symbols_visit_data::cxx_deferred_fn_csr.
+    // See the comment for symbols_visitor_data::cxx_deferred_fn_csr.
     CXCursor const prev_deferred_fn_csr = svd->cxx_deferred_fn_csr;
     svd->cxx_deferred_fn_csr = is_function ? fn_csr : clang_getNullCursor();
     clang_visitChildren( call_csr, &symbols_visitor, svd );
@@ -1101,10 +1102,10 @@ static bool visit_CallExpr( CXCursor call_csr, CXCursor parent_csr,
  *
  * @param field_csr The field declaration's cursor to visit.
  * @param parent_csr Not used.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  */
 static void visit_FieldDecl( CXCursor field_csr, CXCursor parent_csr,
-                             symbols_visit_data *svd ) {
+                             symbols_visitor_data *svd ) {
   (void)parent_csr;
   assert( svd != NULL );
 
@@ -1155,10 +1156,10 @@ static void visit_FieldDecl( CXCursor field_csr, CXCursor parent_csr,
  *
  * @param macro_csr The macro definition's cursor to visit.
  * @param parent_csr Not used.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  */
 static void visit_MacroDefinition( CXCursor macro_csr, CXCursor parent_csr,
-                                   symbols_visit_data *svd ) {
+                                   symbols_visitor_data *svd ) {
   (void)parent_csr;
   assert( svd != NULL );
 
@@ -1204,10 +1205,10 @@ static void visit_MacroDefinition( CXCursor macro_csr, CXCursor parent_csr,
  *
  * @param cursor The cursor to visit.
  * @param parent_csr The parent cursor of \a cursor.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  */
 static void visit_most_kinds( CXCursor cursor, CXCursor parent_csr,
-                              symbols_visit_data *svd ) {
+                              symbols_visitor_data *svd ) {
   assert( svd != NULL );
 
   // Gets the cursor for the declaration of the symbol.
@@ -1224,7 +1225,7 @@ static void visit_most_kinds( CXCursor cursor, CXCursor parent_csr,
     CXFile const dec_file = get_symbol_file( dec_csr, svd );
     if ( dec_file != NULL ) {
       if ( svd->source->lang == CXLanguage_CPlusPlus ) {
-        // See the comment for symbols_visit_data::cxx_deferred_fn_csr.
+        // See the comment for symbols_visitor_data::cxx_deferred_fn_csr.
         if ( clang_equalCursors( dec_csr, svd->cxx_deferred_fn_csr ) )
           return;
 
@@ -1267,10 +1268,10 @@ static void visit_most_kinds( CXCursor cursor, CXCursor parent_csr,
  *
  * @param mbr_ref_csr The member reference's cursor to visit.
  * @param parent_csr Not used.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  */
 static void visit_MemberRefExpr( CXCursor mbr_ref_csr, CXCursor parent_csr,
-                                 symbols_visit_data *svd ) {
+                                 symbols_visitor_data *svd ) {
   (void)parent_csr;
   assert( svd != NULL );
 
@@ -1351,11 +1352,11 @@ skip:
  *
  * @param overloaded_csr The overloaded definition's cursor to visit.
  * @param parent_csr Not used.
- * @param svd The symbols_visit_data to use.
+ * @param svd The symbols_visitor_data to use.
  */
 static void visit_OverloadedDeclRef( CXCursor overloaded_csr,
                                      CXCursor parent_csr,
-                                     symbols_visit_data *svd ) {
+                                     symbols_visitor_data *svd ) {
   (void)parent_csr;
   assert( svd != NULL );
 
@@ -1382,7 +1383,7 @@ void source_symbols( tidy_source const *source ) {
   ht_table_clear( &symbol_set, POINTER_CAST( ht_free_fn_t, &symbol_cleanup ) );
   typedefs_init();
 
-  symbols_visit_data svd = {
+  symbols_visitor_data svd = {
     .source = source,
     .cxx_current_fn_cls_csr = clang_getNullCursor(),
     .cxx_deferred_fn_csr = clang_getNullCursor(),
