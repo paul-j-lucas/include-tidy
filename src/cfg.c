@@ -583,7 +583,7 @@ static cfg_key const CFG_KEYS[] = {
   },
 
   { "ignore-symbols",
-    TABLE_HEADER_OR_SOURCE,
+    TABLE_TIDY_HEADER_OR_SOURCE,
     &ignore_symbols_parse
   },
 
@@ -1120,8 +1120,7 @@ static void cfg_parse( char const *cfg_path, FILE *cfg_file,
     }
 
     bool const is_it_table = is_include_tidy_table( table.key.name );
-    cfg_table_kind ok_table_kinds =
-      is_it_table ? TABLE_TIDY : TABLE_NONE;
+    cfg_table_kind ok_table_kinds = is_it_table ? TABLE_TIDY : TABLE_NONE;
 
     toml_iterator it;
     toml_iterator_init( &it, &table );
@@ -2542,7 +2541,10 @@ static void ignore_symbols_parse_string( cfg_parse_fn_args const *cfg ) {
   assert( cfg != NULL );
   assert( cfg->value->type == TOML_STRING );
 
-  cfg_symbol_scope_add( cfg, cfg->value->s, cfg->table->key.name );
+  if ( is_include_tidy_table( cfg->table->key.name ) )
+    cfg_symbol_ignore( cfg, cfg->value->s, /*ignore=*/true );
+  else
+    cfg_symbol_scope_add( cfg, cfg->value->s, cfg->table->key.name );
 }
 
 /**
