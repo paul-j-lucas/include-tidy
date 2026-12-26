@@ -1,5 +1,9 @@
 2026-12-26  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * etc/config.toml, man/man1/include-tidy.1, cfg.c,
+     ignore-symbols-error.toml, ignore-symbols.toml,
+     xdg-ignore-symbols/include-tidy/config.toml, config-ignore-symbols.out:
+     s/includes/declaring-includes/
    * man/man1/include-tidy.1: ignore-symbols can be used in the include-tidy
      table.
    * ignore-symbols-error.toml, config-ignore-symbols-error.out: More conflict
