@@ -1,3 +1,9 @@
+[include-tidy]
+ignore-symbols = [
+  "ignored_twice",
+  "ignored_twice"
+]
+
 [does_not_exist]
 ignore-symbol = false
 
