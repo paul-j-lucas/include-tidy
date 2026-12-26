@@ -76,7 +76,7 @@ struct statistics {
 };
 
 /**
- * Additional data passed to symbols_init_visitor().
+ * Additional data passed to symbols_visitor().
  */
 struct symbols_visit_data {
   /**
@@ -224,9 +224,9 @@ struct symbols_visit_data {
    * @remarks
    * @parblock
    * This needs to be maintained inside <code>%symbols_visit_data</code> rather
-   * than just a local variable inside \ref symbols_init_visitor() because of
-   * the way libclang handles type aliases.  For one like `global_type`, the
-   * AST is like:
+   * than just a local variable inside \ref symbols_visitor() because of the
+   * way libclang handles type aliases.  For one like `global_type`, the AST is
+   * like:
    *
    *      global_type (TypeAliasDecl)
    *        |
@@ -235,7 +235,7 @@ struct symbols_visit_data {
    *
    * i.e., `value_type` is a sibling of `Derived`, not a child of it, so we
    * have to remember the scope of `Derived` between calls of \ref
-   * symbols_init_visitor().
+   * symbols_visitor().
    * @endparblock
    *
    * @note This is set only for the current statement or declaration.  It is
@@ -820,9 +820,9 @@ static bool symbol_is_excluded( CXCursor sym_csr,
     case CXCursor_ConversionFunction:
     case CXCursor_Destructor:
       //
-      // Even though the switch in symbols_init_visitor() doesn't include cases
-      // for all of these, the referenced cursor obtained in visit_most_kinds()
-      // may turn out to be one of these.
+      // Even though the switch in symbols_visitor() doesn't include cases for
+      // all of these, the referenced cursor obtained in visit_most_kinds() may
+      // turn out to be one of these.
       //
       // However, adding the symbol for one of these would trigger a false-
       // positive include dependency for merely _calling_ the symbol when
@@ -896,9 +896,9 @@ static void symbols_cleanup( void ) {
  * @param data A pointer to a symbols_visit_data.
  * @return Always returns `CXChildVisit_Continue`.
  */
-static enum CXChildVisitResult symbols_init_visitor( CXCursor cursor,
-                                                     CXCursor parent_csr,
-                                                     CXClientData data ) {
+static enum CXChildVisitResult symbols_visitor( CXCursor cursor,
+                                                CXCursor parent_csr,
+                                                CXClientData data ) {
   (void)parent_csr;
   assert( data != NULL );
   symbols_visit_data *const svd = data;
@@ -931,9 +931,9 @@ static enum CXChildVisitResult symbols_init_visitor( CXCursor cursor,
   if ( svd->source->lang == CXLanguage_CPlusPlus ) {
     //
     // Since a non-null value of cxx_statement_cls_csr must span across
-    // multiple calls to symbols_init_visitor() for siblings, we have to know
-    // when to reset it.  Once way to do it is whenever the declaration or
-    // statement changes.
+    // multiple calls to symbols_visitor() for siblings, we have to know when
+    // to reset it.  Once way to do it is whenever the declaration or statement
+    // changes.
     //
     is_new_statement = clang_isDeclaration( kind ) || clang_isStatement( kind );
     if ( is_new_statement )
@@ -1018,7 +1018,7 @@ skip:;
   // cxx_statement_cls_csr after visiting a child node. Therefore, recurse
   // manually.
   //
-  clang_visitChildren( cursor, &symbols_init_visitor, data );
+  clang_visitChildren( cursor, &symbols_visitor, data );
 
   svd->cxx_current_fn_cls_csr = prev_cxx_current_fn_cls_csr;
 
@@ -1035,7 +1035,7 @@ skip_children:
  * @param parent_csr The parent cursor of \a call_csr.
  * @param svd The symbols_visit_data to use.
  * @return Returns `true` only if we've already visited our child AST nodes (so
- * symbols_init_visitor() shouldn't).
+ * symbols_visitor() shouldn't).
  */
 static bool visit_CallExpr( CXCursor call_csr, CXCursor parent_csr,
                             symbols_visit_data *svd ) {
@@ -1066,7 +1066,7 @@ static bool visit_CallExpr( CXCursor call_csr, CXCursor parent_csr,
     // See the comment for symbols_visit_data::cxx_deferred_fn_csr.
     CXCursor const prev_deferred_fn_csr = svd->cxx_deferred_fn_csr;
     svd->cxx_deferred_fn_csr = is_function ? fn_csr : clang_getNullCursor();
-    clang_visitChildren( call_csr, &symbols_init_visitor, svd );
+    clang_visitChildren( call_csr, &symbols_visitor, svd );
     svd->cxx_deferred_fn_csr = prev_deferred_fn_csr;
 
     if ( !is_function || is_cxx_fn_iwyu_exc( call_csr, fn_csr ) )
@@ -1390,7 +1390,7 @@ void source_symbols( tidy_source const *source ) {
   };
 
   CXCursor const cursor = clang_getTranslationUnitCursor( source->tu );
-  clang_visitChildren( cursor, &symbols_init_visitor, &svd );
+  clang_visitChildren( cursor, &symbols_visitor, &svd );
 
   if ( IS_VERBOSE( STATISTICS ) )
     stats_collect();                    // LCOV_EXCL_LINE
