@@ -1,3 +1,7 @@
+2026-12-27  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * toml_lite.c: Now correctly handle column for UTF-8.
+
 2026-12-26  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * toml_lite.c, unicode.c, unicode.h: utf32c_8c now checks for code point
