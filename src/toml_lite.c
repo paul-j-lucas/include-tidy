@@ -216,12 +216,17 @@ static inline bool is_ident( int c ) {
 }
 
 /**
- * Increments the toml_file's column.
+ * Increments the toml_file's column, but only if \a c is the first byte of a
+ * UTF-8 encoded character, i.e., not a continuation byte.
  *
  * @param toml The toml_file to use.
+ * @param c The byte just read.
  */
-static inline void toml_col_inc( toml_file *toml ) {
-  toml->col_prev = toml->loc.col++;
+static inline void toml_col_inc( toml_file *toml, int c ) {
+  // Set col_prev even for continuation bytes so toml_ungetc() works.
+  toml->col_prev = toml->loc.col;
+  if ( (c & 0xC0) != 0x80 )             // Is it a UTF-8 start byte?
+    ++toml->loc.col;
 }
 
 /**
@@ -418,10 +423,7 @@ static bool toml_bool_parse( toml_file *toml, int c, bool *rv_b ) {
   assert( toml != NULL );
   assert( rv_b != NULL );
 
-  toml_loc const err_loc = {
-    .line = toml->loc.line,
-    .col  = toml->loc.col - 1
-  };
+  toml_loc const err_loc = toml->loc;   // location of 't' or 'f'
   bool const is_t = c == 't';
 
   for ( char const *want = is_t ? "rue" : "alse"; *want != '\0'; ++want ) {
@@ -440,7 +442,6 @@ static bool toml_bool_parse( toml_file *toml, int c, bool *rv_b ) {
 error:
   toml_recover( toml );
   toml->loc = err_loc;
-  toml_col_inc( toml );
   toml->error = TOML_ERR_UNEXPECTED_CHAR;
   return false;
 }
@@ -527,7 +528,7 @@ static int toml_getc( toml_file *toml ) {
       toml_newline( toml );
     if ( c == '\n' )
       toml->c_last = TOML_CHAR_PENDING_NEWLINE;
-    toml_col_inc( toml );
+    toml_col_inc( toml, c );
   }
 
   return c;
@@ -716,6 +717,7 @@ static bool toml_key_parse( toml_file *toml, toml_key *rv_key,
       unreachable();  // caller called toml_space_comments_skip()
   } // switch
 
+  toml_loc        dot_loc = { 0 };      // location of last '.', if any
   unsigned const  first_col = toml->loc.col;
   bool            is_dot_allowed = false;
   strbuf_t        key_buf = STRBUF_INIT();
@@ -736,6 +738,7 @@ static bool toml_key_parse( toml_file *toml, toml_key *rv_key,
           TOML_ERR_MSG_BARE_KEY_NO_CONSECUTIVE_DOTS;
         goto error;
       }
+      dot_loc = toml->loc;
       strbuf_putc( &key_buf, '.' );
       is_dot_allowed = false;
       c = toml_getc( toml );
@@ -791,7 +794,7 @@ static bool toml_key_parse( toml_file *toml, toml_key *rv_key,
   }
 
   if ( !is_dot_allowed ) {              // means the last char was '.'
-    toml->loc.col = first_col + STATIC_CAST( unsigned, key_buf.len ) - 1;
+    toml->loc = dot_loc;
     toml->error = TOML_ERR_INVALID_KEY;
     toml->error_msg = TOML_ERR_MSG_BARE_KEY_NO_END_DOT;
     goto error;
