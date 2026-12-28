@@ -124,7 +124,7 @@ toml_test_SOURCES = 	$(BASE_TEST_SOURCES) \
 util_test_SOURCES = 	$(BASE_TEST_SOURCES) \
 			util_test.c
 
-itidy: include-tidy
+itidy: include-tidy clean-coverage-local
 	@include-tidy $(ITIDY_FLAGS) $(TIDY_CFLAGS) *.[ch]
 
 stidy:
