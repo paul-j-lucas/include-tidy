@@ -75,6 +75,27 @@ tidy_ext const* ext_find( char const *ext ) {
   return NULL;
 }
 
+bool lang_name_parse( char const *name, enum CXLanguageKind *rv_lang ) {
+  assert( name != NULL );
+  assert( rv_lang != NULL );
+
+  static char const *const LANG_NAMES[] = { "c", "c++", "none" };
+
+  FOREACH_ARRAY_ELEMENT( char const*, pname, LANG_NAMES ) {
+    if ( strcmp( name, *pname ) != 0 )
+      continue;
+    switch ( (*pname)[1] ) {
+      case '\0': *rv_lang = CXLanguage_C;         break;
+      case '+' : *rv_lang = CXLanguage_CPlusPlus; break;
+      case 'o' : *rv_lang = CXLanguage_Invalid;   break;
+      default  : UNEXPECTED_INT_VALUE( (*pname)[1] );
+    } // switch
+    return true;
+  } // for
+
+  return false;
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 
 /** @} */

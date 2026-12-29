@@ -69,6 +69,16 @@ struct tidy_ext {
 NODISCARD
 tidy_ext const* ext_find( char const *ext );
 
+/**
+ * Gets the language corresponding to \a name.
+ *
+ * @param name The language name.  Must be one of `"c"`, `"c++"`, or `"none"`.
+ * @param rv_lang Receives the language corresponding to \a name.
+ * @return Returns `true` only if \a name is valid.
+ */
+NODISCARD
+bool lang_name_parse( char const *name, enum CXLanguageKind *rv_lang );
+
 ///////////////////////////////////////////////////////////////////////////////
 
 /** @} */
