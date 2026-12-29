@@ -470,11 +470,11 @@ static void sources_init_argv( array_t *sources, int argc,
   for ( size_t i = 0; i < sources->len; ++i ) {
     tidy_source *const source = array_at_nc( sources, i );
     bool const is_cxx = source->lang == CXLanguage_CPlusPlus;
-    source->ptu_argv = &ptu_argv[ is_cxx ];
+    array_t *const pargv = &ptu_argv[ is_cxx ];
+    source->ptu_argv = pargv;
     if ( did_lang[ is_cxx ] )
       continue;
 
-    array_t *const pargv = &ptu_argv[ is_cxx ];
     FOREACH_ARRAY_ELEMENT( char const*, parg, LIBCLANG_ARGS )
       *(char const**)array_push_back( pargv ) = *parg;
 
