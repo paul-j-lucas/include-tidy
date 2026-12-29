@@ -328,7 +328,7 @@ bool opt_verbose_parse( char const *verbose_format ) {
     } // switch
   } // for
 
-  opt_verbose = verbose;
+  opt_verbose |= verbose;
 
   // LCOV_EXCL_START: includes are platform-specific.
   if ( IS_VERBOSE( INCLUDES_ALL ) )
