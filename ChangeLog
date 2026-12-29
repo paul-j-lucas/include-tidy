@@ -1,3 +1,13 @@
+2026-12-29  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * options.c: Now merging multiple --verbose options.
+   * cli_options.c: Now dumping both C and C++ argv.
+   * src/Makefile.am, cli_options.c, cli_sources.c, cli_sources.h, lang.c,
+     lang.h: Split code into cli_sources.[hc].
+   * cli_options.c, lang.c, lang.h: Moved lang_name_find -> lang_name_parse.
+   * cli_options.c: Now ignoring blank lines in sources file.
+   * cli_options.c: Moved fclose() last.
+
 2026-12-28  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * src/Makefile.am, cli_options.c, cli_options.h, compiler.c, compiler.h:
