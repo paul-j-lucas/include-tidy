@@ -114,6 +114,29 @@ you might try one of
 or
 [WSL](https://learn.microsoft.com/en-us/windows/wsl/).
 
+## AI Use
+
+The features,
+architecture,
+organization,
+algorithms,
+logic,
+and
+documentation
+were designed
+and written
+by me.
+AI was used selectively
+to find bugs,
+suggest fixes,
+create some unit or coverage tests,
+and write first drafts of some comments.
+All AI-suggested changes
+were reviewed,
+modified to conform to code or style conventions,
+or refactored to fit within the architecture,
+and integrated manually.
+
 **Paul J. Lucas**  
 San Francisco Bay Area, California, USA  
-8 April 2026
+26 December 2026
