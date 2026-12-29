@@ -197,6 +197,29 @@ error:
 }
 
 /**
+ * Dumps the arguments for libclang.
+ *
+ * @param clang_argv The arguments for libclang.
+ * @param lang_name The language name.
+ */
+static void libclang_argv_dump( array_t const *clang_argv,
+                                char const *lang_name ) {
+  assert( clang_argv != NULL );
+  assert( lang_name != NULL );
+
+  if ( clang_argv->len == 0 )
+    return;
+
+  verbose_new_section( /*printed_header=*/NULL );
+  verbose_printf( "libclang %s argv:\n", lang_name );
+  verbose_printf( "  %2d = \"%s\"\n", 0, PACKAGE );
+
+  char const *const *const argv = clang_argv->elements;
+  for ( size_t i = 0; i < clang_argv->len; ++i )
+    verbose_printf( "  %2zu = \"%s\"\n", i+1, argv[i] );
+}
+
+/**
  * Moves **include-tidy** specific command-line options to a separate array.
  *
  * @remarks
@@ -706,14 +729,8 @@ void cli_options_init( int argc, char const *argv[], array_t *rv_sources ) {
 
   if ( IS_VERBOSE( ARGS ) ) {
     // LCOV_EXCL_START: -I, -isystem, etc., options contain absolute paths.
-    array_t const *const argv_array = &ptu_argv[ ptu_argv[1].len > 0 ];
-    char const *const *const clang_argv = argv_array->elements;
-
-    verbose_new_section( /*printed_header=*/NULL );
-    verbose_printf( "libclang argv:\n" );
-    verbose_printf( "  %2d = \"%s\"\n", 0, PACKAGE );
-    for ( size_t i = 0; i < argv_array->len; ++i )
-      verbose_printf( "  %2zu = \"%s\"\n", i+1, clang_argv[i] );
+    libclang_argv_dump( &ptu_argv[0], "C" );
+    libclang_argv_dump( &ptu_argv[1], "C++" );
 
     verbose_new_section( /*printed_header=*/NULL );
     verbose_printf( "tidy argv:\n" );
