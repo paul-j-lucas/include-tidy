@@ -67,12 +67,12 @@ include_tidy_SOURCES =	array.c array.h \
 			color.c color.h \
 			compiler.c compiler.h \
 			cxx.c cxx.h \
-			ext.c ext.h \
 			fnv1a.c fnv1a.h \
 			hash_table.c hash_table.h \
-			include.c include.h \
 			include-tidy.c include-tidy.h \
+			include.c include.h \
 			ipath.c ipath.h \
+			lang.c lang.h \
 			options.c options.h \
 			path_util.c path_util.h \
 			pjl_config.h config.h \

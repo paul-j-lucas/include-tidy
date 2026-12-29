@@ -1,6 +1,6 @@
 /*
 **      include-tidy -- #include tidier
-**      src/ext.h
+**      src/lang.c
 **
 **      Copyright (C) 2026  Paul J. Lucas
 **
@@ -18,60 +18,65 @@
 **      along with this program.  If not, see <http
 */
 
-#ifndef tidy_ext_h
-#define tidy_ext_h
-
 /**
  * @file
- * Declares a data structure and function for source filename extensions and
+ * Defines a data structure and function for source filename extensions and
  * languages.
  */
 
 // local
 #include "pjl_config.h"                 /* must go first */
+#include "lang.h"
+#include "util.h"
+
+/// @cond DOXYGEN_IGNORE
 
 // libclang
 #include <clang-c/Index.h>
 
 // standard
+#include <assert.h>
 #include <stdbool.h>
+#include <stddef.h>
+#include <strings.h>
+
+/// @endcond
 
 /**
- * @defgroup tidy-ext-group Filename Extensions & Languages
- * Data structre and function for source filename extensions and languages.
+ * @addtogroup tidy-lang-group
  * @{
  */
 
-////////// typedefs ///////////////////////////////////////////////////////////
-
-typedef struct tidy_ext tidy_ext;
-
-////////// structs ////////////////////////////////////////////////////////////
-
-/**
- * Information about source file extensions.
- */
-struct tidy_ext {
-  char const           *ext;            ///< Extension (without the `'.'`).
-  enum CXLanguageKind   lang;           ///< Language for \ref ext.
-  bool                  is_header;      ///< Is this extension for a header?
-};
-
 ////////// extern functions ///////////////////////////////////////////////////
 
-/**
- * Attempts to find \a ext.
- *
- * @param ext A case-insensitive source filename extension (without the dot).
- * @return Returns the tidy_ext corresponding to \a ext if found or NULL if
- * not.
- */
-NODISCARD
-tidy_ext const* ext_find( char const *ext );
+tidy_ext const* ext_find( char const *ext ) {
+  assert( ext != NULL );
+
+  static tidy_ext const EXT_MAP[] = {
+    { "c",   CXLanguage_C,         false },
+    { "c++", CXLanguage_CPlusPlus, false },
+    { "cc",  CXLanguage_CPlusPlus, false },
+    { "cp",  CXLanguage_CPlusPlus, false },
+    { "cpp", CXLanguage_CPlusPlus, false },
+    { "cxx", CXLanguage_CPlusPlus, false },
+    { "h",   CXLanguage_C,         true  },
+    { "h++", CXLanguage_CPlusPlus, true  },
+    { "hh",  CXLanguage_CPlusPlus, true  },
+    { "hp",  CXLanguage_CPlusPlus, true  },
+    { "hpp", CXLanguage_CPlusPlus, true  },
+    { "hxx", CXLanguage_CPlusPlus, true  },
+  };
+
+  FOREACH_ARRAY_ELEMENT( tidy_ext, text, EXT_MAP ) {
+    if ( strcasecmp( ext, text->ext ) == 0 )
+      return text;
+  } // for
+
+  return NULL;
+}
 
 ///////////////////////////////////////////////////////////////////////////////
 
 /** @} */
 
-#endif /* tidy_ext_h */
 /* vim:set et sw=2 ts=2: */
