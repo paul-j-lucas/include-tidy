@@ -674,10 +674,7 @@ static void sources_from_file( char const *file_path,
   } // while
 
   free( line );
-  bool const had_error = ferror( fin ) != 0;
-  if ( !is_stdin )
-    fclose( fin );
-  if ( had_error ) {
+  if ( ferror( fin ) != 0 ) {
     // LCOV_EXCL_START
     fatal_error( EX_IOERR,
       "\"%s\": %s\n", is_stdin ? "<stdin>" : file_path,
@@ -685,6 +682,8 @@ static void sources_from_file( char const *file_path,
     );
     // LCOV_EXCL_STOP
   }
+  if ( !is_stdin )
+    fclose( fin );
 }
 
 /**
