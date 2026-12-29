@@ -38,6 +38,7 @@
 #include <assert.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
 #include <strings.h>
 
 /// @endcond
@@ -47,25 +48,30 @@
  * @{
  */
 
+////////// local constants ////////////////////////////////////////////////////
+
+/**
+ * Array of common C/C++ filename extensions.
+ */
+static tidy_ext const EXT_MAP[] = {
+  { "c",   CXLanguage_C,         false },
+  { "c++", CXLanguage_CPlusPlus, false },
+  { "cc",  CXLanguage_CPlusPlus, false },
+  { "cp",  CXLanguage_CPlusPlus, false },
+  { "cpp", CXLanguage_CPlusPlus, false },
+  { "cxx", CXLanguage_CPlusPlus, false },
+  { "h",   CXLanguage_C,         true  },
+  { "h++", CXLanguage_CPlusPlus, true  },
+  { "hh",  CXLanguage_CPlusPlus, true  },
+  { "hp",  CXLanguage_CPlusPlus, true  },
+  { "hpp", CXLanguage_CPlusPlus, true  },
+  { "hxx", CXLanguage_CPlusPlus, true  },
+};
+
 ////////// extern functions ///////////////////////////////////////////////////
 
 tidy_ext const* ext_find( char const *ext ) {
   assert( ext != NULL );
-
-  static tidy_ext const EXT_MAP[] = {
-    { "c",   CXLanguage_C,         false },
-    { "c++", CXLanguage_CPlusPlus, false },
-    { "cc",  CXLanguage_CPlusPlus, false },
-    { "cp",  CXLanguage_CPlusPlus, false },
-    { "cpp", CXLanguage_CPlusPlus, false },
-    { "cxx", CXLanguage_CPlusPlus, false },
-    { "h",   CXLanguage_C,         true  },
-    { "h++", CXLanguage_CPlusPlus, true  },
-    { "hh",  CXLanguage_CPlusPlus, true  },
-    { "hp",  CXLanguage_CPlusPlus, true  },
-    { "hpp", CXLanguage_CPlusPlus, true  },
-    { "hxx", CXLanguage_CPlusPlus, true  },
-  };
 
   FOREACH_ARRAY_ELEMENT( tidy_ext, text, EXT_MAP ) {
     if ( strcasecmp( ext, text->ext ) == 0 )
@@ -73,6 +79,17 @@ tidy_ext const* ext_find( char const *ext ) {
   } // for
 
   return NULL;
+}
+
+enum CXLanguageKind lang_from_ext( char const *ext ) {
+  assert( ext != NULL );
+
+  FOREACH_ARRAY_ELEMENT( tidy_ext, map, EXT_MAP ) {
+    if ( strcasecmp( ext, map->ext ) == 0 )
+      return map->lang;
+  } // for
+
+  return CXLanguage_Invalid;
 }
 
 bool lang_name_parse( char const *name, enum CXLanguageKind *rv_lang ) {

@@ -63,6 +63,7 @@ include_tidy_SOURCES =	array.c array.h \
 			cfg.c cfg.h \
 			clang_util.c clang_util.h \
 			cli_options.c cli_options.h \
+			cli_sources.c cli_sources.h \
 			cli_util.c cli_util.h \
 			color.c color.h \
 			compiler.c compiler.h \

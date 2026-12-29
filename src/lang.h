@@ -70,6 +70,16 @@ NODISCARD
 tidy_ext const* ext_find( char const *ext );
 
 /**
+ * Gets the language corresponding to \a ext.
+ *
+ * @param ext A case-insensitive source filename extension (without the dot).
+ * @return Returns the language corresponding to \a ext if found or
+ * `CXLanguage_Invalid` if not.
+ */
+NODISCARD
+enum CXLanguageKind lang_from_ext( char const *ext );
+
+/**
  * Gets the language corresponding to \a name.
  *
  * @param name The language name.  Must be one of `"c"`, `"c++"`, or `"none"`.
