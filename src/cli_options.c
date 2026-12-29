@@ -143,6 +143,10 @@ static char const *const OPTIONS_HELP[] = {
  * @note Unlike an `argv[0]` from `main()` that is conventionally the program's
  * name, each array's zeroth element is its first argument.
  *
+ * @note The strings in the arrays are a combination of those from `main()`'s
+ * `argv`, static strings, and dynamically allocated strings.  Hence, we can
+ * _not_ `free()` the strings, so we just leak them on program termination.
+ *
  * @sa sources_init_argv()
  */
 static array_t ptu_argv[2] = {
