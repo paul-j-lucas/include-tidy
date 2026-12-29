@@ -1,3 +1,9 @@
+2026-12-28  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * src/Makefile.am, cli_options.c, cli_options.h, compiler.c, compiler.h:
+     Split compiler code into compiler.[hc].
+   * src/Makefile.am: Added clean-coverage-local to itidy.
+
 2026-12-27  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * toml_lite.c: Now correctly handle column for UTF-8.
