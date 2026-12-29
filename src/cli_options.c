@@ -28,6 +28,7 @@
 #include "cli_options.h"
 #include "array.h"
 #include "cli_util.h"
+#include "compiler.h"
 #include "ext.h"
 #include "include-tidy.h"
 #include "ipath.h"
@@ -49,13 +50,11 @@
 // standard
 #include <assert.h>
 #include <ctype.h>                      /* for isalnum(), isprint() */
-#include <errno.h>
 #include <getopt.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>                     /* for exit() */
 #include <string.h>                     /* for str...() */
-#include <sys/wait.h>
 #include <sysexits.h>
 #include <unistd.h>                     /* for chdir(2) */
 
@@ -65,26 +64,6 @@
  * @addtogroup cli-options-group
  * @{
  */
-
-////////// macros /////////////////////////////////////////////////////////////
-
-/**
- * When given the `-v` (verbose) option, both `clang` and `gcc` emit this line
- * followed by a list of default system include search paths.
- *
- * @sa argv_add_include_paths()
- * @sa #COMPILER_SEARCH_END
- */
-#define COMPILER_SEARCH_START  "#include <...> search starts here:"
-
-/**
- * When given the `-v` (verbose) option, both `clang` and `gcc` emit this line
- * following a list of default system include search paths.
- *
- * @sa argv_add_include_paths()
- * @sa #COMPILER_SEARCH_START
- */
-#define COMPILER_SEARCH_END    "End of search list."
 
 ////////// local constants ////////////////////////////////////////////////////
 
@@ -171,248 +150,7 @@ static array_t ptu_argv[2] = {
   ARRAY_INIT( sizeof(char*) ),
 };
 
-////////// local functions ////////////////////////////////////////////////////
-
-NODISCARD
-static unsigned argv_get_include_index( array_t* );
-
-/////////// inline functions //////////////////////////////////////////////////
-
-/**
- * Gets whether \a s is likely an option's argument.
- *
- * @param s The string to check.  May be NULL.
- * @return Returns `true` only if \a is likely an option's argument.
- */
-NODISCARD
-static inline bool is_opt_arg( char const *s ) {
-  return s != NULL && s[0] != '\0' && (s[0] != '-' || s[1] == '\0');
-}
-
 /////////// local functions ///////////////////////////////////////////////////
-
-/**
- * Calls the C or C++ compiler, either **clang**(1) or **gcc**(1), and parses
- * its verbose output to get the list of include search paths that are inserted
- * into \a argv.
- *
- * @param argv A pointer to command-line argument values. An argument of the
- * form <tt>-isystem</tt><i>path</i> is inserted for each search path.
- * @param compiler_path The path of the C or C++ compiler to use.
- * @param lang The language to get the search paths for.
- */
-static void argv_add_include_paths( array_t *argv, char const *compiler_path,
-                                    enum CXLanguageKind lang ) {
-  assert( argv != NULL );
-  assert( compiler_path != NULL );
-  assert( lang != CXLanguage_Invalid );
-
-  static char const COMMAND[] =
-    "%s"          // compiler path
-    " -E"         // run only the preprocessor stage
-    " -v"         // show verbose output
-    " -x%s"       // set language: c or c++
-    " -"          // read from stdin
-    " </dev/null" // set stdin to /dev/null
-    " 2>&1";      // redirect stderr to stdout
-
-  char *command = NULL;
-  asprintf_or_exit(
-    &command, COMMAND, compiler_path,
-    lang == CXLanguage_CPlusPlus ? "c++" : "c"
-  );
-
-  FILE *const fcompiler = popen( command, "r" );
-  free( command );
-  if ( fcompiler == NULL )
-    goto error;                         // LCOV_EXCL_LINE
-
-  bool      found_search_start = false;
-  bool      found_search_end = false;
-  char     *line_buf = NULL;
-  size_t    line_cap = 0;
-
-  while ( getline( &line_buf, &line_cap, fcompiler ) != -1 ) {
-    if ( strcmp( line_buf, COMPILER_SEARCH_START "\n" ) == 0 ) {
-      found_search_start = true;
-      break;
-    }
-  } // while
-  if ( !found_search_start )
-    goto done;
-
-  size_t  isystem_argi = argv_get_include_index( argv );
-  ssize_t line_len;
-
-  while ( (line_len = getline( &line_buf, &line_cap, fcompiler )) != -1 ) {
-    if ( strcmp( line_buf, COMPILER_SEARCH_END "\n" ) == 0 ) {
-      found_search_end = true;
-      break;
-    }
-
-#ifdef __APPLE__
-    // On macOS, the C compiler's include search paths include frameworks
-    // directories denoted by having paths followed by " (framework
-    // directory)".  These don't contain .h files directly, so there's no point
-    // in including them.
-    static char FRAMEWORK_DIR[] = "(framework directory)\n";
-    if ( str_ends_with( line_buf, FRAMEWORK_DIR, STRLITLEN( FRAMEWORK_DIR ) ) )
-      continue;
-#endif /* __APPLE__ */
-
-    char const *const include_path =
-      strn_trim( line_buf, STATIC_CAST( size_t, line_len ) );
-    if ( unlikely( path_is_relative( include_path ) ) )
-      continue;                         // LCOV_EXCL_LINE
-
-    char *new_arg = NULL;
-    asprintf_or_exit( &new_arg, "-isystem%s", include_path );
-    *(char**)array_insert( argv, isystem_argi++, 1 ) = new_arg;
-  } // while
-
-done:
-  free( line_buf );
-
-  // To prevent a SIGPIPE, drain the pipe by reading any remaining output.
-  char drain_buf[ BUFSIZ ];
-  while ( fread( drain_buf, 1, sizeof drain_buf, fcompiler ) > 0 )
-    ;
-
-  int status = pclose( fcompiler );
-  if ( status == -1 )
-    goto error;                         // LCOV_EXCL_LINE
-
-  if ( WIFEXITED( status ) ) {
-    status = WEXITSTATUS( status );
-    switch ( status ) {
-      case 0:
-        if ( !found_search_start ) {
-          print_warning(
-            "\"" COMPILER_SEARCH_START "\" not found in \"%s\" output\n",
-            compiler_path
-          );
-        }
-        else if ( !found_search_end ) {
-          print_warning(
-            "\"" COMPILER_SEARCH_END "\" not found in \"%s\" output\n",
-            compiler_path
-          );
-        }
-        return;
-      case 127:                         // POSIX shell "file not found"
-        errno = ENOENT;
-        goto error;
-      default:
-        // LCOV_EXCL_START
-        fatal_error( EX_UNAVAILABLE,
-          "\"%s\": invocation failed with status %d\n", compiler_path, status
-        );
-        // LCOV_EXCL_STOP
-    } // switch
-  }
-
-  // LCOV_EXCL_START
-  if ( WIFSIGNALED( status ) ) {
-    int const sig = WTERMSIG( status );
-    fatal_error( EX_UNAVAILABLE,
-      "shell executing \"%s\" killed by signal %d: %s\n",
-      compiler_path, sig, strsignal( sig )
-    );
-  }
-  else {
-    fatal_error( EX_UNAVAILABLE,
-      "shell executing \"%s\" terminated abnormally\n",
-      compiler_path
-    );
-  }
-  // LCOV_EXCL_STOP
-
-error:
-  fatal_error( EX_UNAVAILABLE,
-    "\"%s\": invocation failed: %s\n",
-    compiler_path, tidy_strerror( "process error" )
-  );
-}
-
-/**
- * Gets the index within \a argv to insert include-path options.
- *
- * @param argv An array of command-line options.
- * @return Returns said index.
- */
-NODISCARD
-static unsigned argv_get_include_index( array_t *argv ) {
-  assert( argv != NULL );
-
-  size_t const argc = argv->len;
-  unsigned first_arg_after = 0;
-  char const *long_opt = NULL;
-
-  for ( size_t i = 0; i < argc; ++i ) {
-    char const *argv_i = *(char const**)array_at_nc( argv, i );
-
-    if ( STRNCMPLIT( argv_i, "-I" ) == 0 ) {
-      if ( argv_i[2] == '\0' ) {       // -I <dir>
-        if ( ++i >= argc )
-          goto short_opt_requires_argument;
-        argv_i = *(char const**)array_at_nc( argv, i );
-        if ( !is_opt_arg( argv_i ) )
-          goto short_opt_requires_argument;
-      }
-      first_arg_after = STATIC_CAST( unsigned, i ) + 1;
-      continue;
-    }
-
-    static char const *const LONG_INCLUDE_OPTIONS[] = {
-      "--include-directory-after",
-      "--include-directory",
-      "-isystem-after",
-      "-cxx-isystem",
-      "-idirafter",
-      "-isystem",
-      "-iquote",
-    };
-
-    FOREACH_ARRAY_ELEMENT( char const*, popt, LONG_INCLUDE_OPTIONS ) {
-      long_opt = *popt;
-      size_t const opt_len = strlen( long_opt );
-      if ( strncmp( argv_i, long_opt, opt_len ) == 0 ) {
-        char const *const argv_rest = argv_i + opt_len;
-        char const *opt_arg = NULL;
-
-        switch ( argv_rest[0] ) {
-          case '\0':                    // --<long_opt> <dir>
-            if ( ++i >= argc )
-              goto long_opt_requires_argument;
-            opt_arg = *(char const**)array_at_nc( argv, i );
-            break;
-          case '=':                     // --<long_opt>=<dir>
-            opt_arg = argv_rest + 1;
-            break;
-          default:                      // --<long_opt><dir>
-            opt_arg = argv_rest;
-            break;
-        } // switch
-
-        if ( !is_opt_arg( opt_arg ) )
-          goto long_opt_requires_argument;
-        first_arg_after = STATIC_CAST( unsigned, i ) + 1;
-      }
-    } // for
-  } // for
-
-  return first_arg_after;
-
-long_opt_requires_argument:
-  assert( long_opt != NULL );
-  fatal_error( EX_USAGE,
-    "\"%s%s\" requires an argument\n",
-    long_opt[0] == '-' ? "" : "--", long_opt
-  );
-
-short_opt_requires_argument:
-  fatal_error( EX_USAGE, "\"-I\" requires an argument\n" );
-}
 
 /**
  * Checks option combinations for semantic errors.
@@ -420,52 +158,6 @@ short_opt_requires_argument:
 static void check_options( void ) {
   options_check_exclusive( COPT(HELP) );
   options_check_exclusive( COPT(VERSION) );
-}
-
-/**
- * Gets whether \a opt is a compiler option that takes its argument as a
- * separate command-line argument and whose argument is likely to be a file
- * that could be mistaken for a source file, e.g., `-include foo.h`.
- *
- * @remarks This is _not_ a list of all compiler options that take a separate
- * argument.  It's only those whose argument could look like a source file.
- * For example, `-I` isn't included since the argument of `-I` is a directory
- * that doesn't (normally) have a source file extension.
- *
- * @note If a compiler option that belongs here is missing, the worst that
- * happens is that its argument is treated as an additional source file.
- *
- * @param opt The command-line argument to check.
- * @return Returns `true` only if \a opt is such an option.
- *
- * @sa is_source_arg()
- */
-NODISCARD
-static bool is_compiler_opt_file_arg( char const *opt ) {
-  assert( opt != NULL );
-
-  static char const *const FILE_ARG_OPTIONS[] = {
-    "-imacros",
-    "-include",
-    "-include-pch",
-    "-MF",
-    "-MJ",
-    "-MQ",
-    "-MT",
-    "-o",
-    "--output",
-    "-Xassembler",
-    "-Xclang",
-    "-Xlinker",
-    "-Xpreprocessor",
-  };
-
-  FOREACH_ARRAY_ELEMENT( char const*, popt, FILE_ARG_OPTIONS ) {
-    if ( strcmp( opt, *popt ) == 0 )
-      return true;
-  } // for
-
-  return false;
 }
 
 /**
@@ -479,7 +171,7 @@ static bool is_compiler_opt_file_arg( char const *opt ) {
  *  + It doesn't start with `-` (that includes `-` alone for standard input).
  *
  *  + The preceding argument isn't an option that takes a file as its argument
- *    (see is_compiler_opt_file_arg()).
+ *    (see compiler_is_opt_file_arg()).
  *
  *  + Either \a x_lang is not `CXLanguage_Invalid` (because a `-x`/`--language`
  *    option is in effect, in which case the extension, if any, doesn't matter)
@@ -488,7 +180,7 @@ static bool is_compiler_opt_file_arg( char const *opt ) {
  * @endparblock
  *
  * @note With a `-x`/`--language` option in effect, the argument of any option
- * that takes a separate argument that isn't in is_compiler_opt_file_arg()
+ * that takes a separate argument that isn't in compiler_is_opt_file_arg()
  * (e.g., the `dir` in `-I dir`) would be mistaken for a source file.
  *
  * @param arg The command-line argument to check.
@@ -497,7 +189,7 @@ static bool is_compiler_opt_file_arg( char const *opt ) {
  * if any.
  * @return Returns `true` only if \a arg is likely a source file.
  *
- * @sa is_compiler_opt_file_arg()
+ * @sa compiler_is_opt_file_arg()
  */
 NODISCARD
 static bool is_source_arg( char const *arg, char const *prev_arg,
@@ -506,7 +198,7 @@ static bool is_source_arg( char const *arg, char const *prev_arg,
 
   if ( arg[0] == '-' || arg[0] == '\0' )
     return false;
-  if ( prev_arg != NULL && is_compiler_opt_file_arg( prev_arg ) )
+  if ( prev_arg != NULL && compiler_is_opt_file_arg( prev_arg ) )
     return false;
   if ( x_lang != CXLanguage_Invalid )
     return true;
@@ -680,7 +372,7 @@ static enum CXLanguageKind move_tidy_args( int *pargc, char const *argv[],
           if ( option->has_arg == required_argument ) {
             if ( opt[1] != '\0' )               // -<opt><arg>
               break;
-            if ( ++i >= argc || !is_opt_arg( argv[i] ) )
+            if ( ++i >= argc || !cli_is_opt_arg( argv[i] ) )
               goto short_opt_requires_argument;
             tidy_argv[ tidy_argc++ ] = argv[i]; // -<opt> <arg>
             break;
@@ -704,7 +396,7 @@ static enum CXLanguageKind move_tidy_args( int *pargc, char const *argv[],
             }
           }
           else {                                // --<long_opt> <value>
-            if ( ++i >= argc || !is_opt_arg( argv[i] ) )
+            if ( ++i >= argc || !cli_is_opt_arg( argv[i] ) )
               goto long_opt_requires_argument;
             tidy_argv[ tidy_argc++ ] = argv[i];
           }
@@ -735,7 +427,7 @@ static enum CXLanguageKind move_tidy_args( int *pargc, char const *argv[],
       argv[ new_argc++ ] = argv[i];
       tidy_argv[ tidy_argc++ ] = argv[i];
       if ( argv[i][2] == '\0' ) {               // -I <dir>
-        if ( ++i >= argc || !is_opt_arg( argv[i] ) ) {
+        if ( ++i >= argc || !cli_is_opt_arg( argv[i] ) ) {
           opt = "I";
           goto short_opt_requires_argument;
         }
@@ -1034,9 +726,9 @@ static void sources_init_argv( array_t *sources, int argc,
     return;                             // LCOV_EXCL_LINE
 
   if ( did_lang[0] )
-    argv_add_include_paths( &ptu_argv[0], compiler_path, CXLanguage_C );
+    compiler_get_include_paths( &ptu_argv[0], compiler_path, "c" );
   if ( did_lang[1] )
-    argv_add_include_paths( &ptu_argv[1], compiler_path, CXLanguage_CPlusPlus );
+    compiler_get_include_paths( &ptu_argv[1], compiler_path, "c++" );
 }
 
 ////////// extern functions ///////////////////////////////////////////////////
@@ -1298,5 +990,11 @@ void cli_options_init( int argc, char const *argv[], array_t *rv_sources ) {
 ///////////////////////////////////////////////////////////////////////////////
 
 /** @} */
+
+/// @cond DOXYGEN_IGNORE
+
+extern inline bool cli_is_opt_arg( char const* );
+
+/// @endcond
 
 /* vim:set et sw=2 ts=2: */

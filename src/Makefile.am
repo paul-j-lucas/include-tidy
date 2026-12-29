@@ -65,6 +65,7 @@ include_tidy_SOURCES =	array.c array.h \
 			cli_options.c cli_options.h \
 			cli_util.c cli_util.h \
 			color.c color.h \
+			compiler.c compiler.h \
 			cxx.c cxx.h \
 			ext.c ext.h \
 			fnv1a.c fnv1a.h \

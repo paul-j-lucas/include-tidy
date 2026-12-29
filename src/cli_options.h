@@ -35,6 +35,7 @@
 
 // standard
 #include <getopt.h>
+#include <stdbool.h>
 #include <stddef.h>
 
 // in ascending option character ASCII order; sort using: sort -k3b,3f -k3b,3r
@@ -82,6 +83,17 @@
   for ( struct option const *VAR = NULL; (VAR = cli_option_next( VAR )) != NULL; )
 
 ////////// extern functions ///////////////////////////////////////////////////
+
+/**
+ * Gets whether \a s is likely an option's argument.
+ *
+ * @param s The string to check.  May be NULL.
+ * @return Returns `true` only if \a is likely an option's argument.
+ */
+NODISCARD
+inline bool cli_is_opt_arg( char const *s ) {
+  return s != NULL && s[0] != '\0' && (s[0] != '-' || s[1] == '\0');
+}
 
 /**
  * Gets the help message for \a short_opt.
