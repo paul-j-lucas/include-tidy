@@ -125,15 +125,16 @@ static bool get_cxx_std_header( char const *basename, strbuf_t *rv_path_buf ) {
  * implicit include proxies.
  *
  * @param cursor The cursor for the symbol in the AST being visited.
- * @param parent_csr Not used.
+ * @param visit_par_csr The visit parent of \a cursor.
  * @param data A pointer to the tidy_source being tidied.
  * @return Always returns `CXChildVisit_Continue`.
  */
 static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
-                                                         CXCursor parent_csr,
+                                                         CXCursor visit_par_csr,
                                                          CXClientData data ) {
-  (void)parent_csr;
-  if ( clang_getCursorKind( cursor ) != CXCursor_InclusionDirective )
+  (void)visit_par_csr;
+  enum CXCursorKind const kind = clang_getCursorKind( cursor );
+  if ( kind != CXCursor_InclusionDirective )
     goto skip;
 
   CXFile const included_file = clang_getIncludedFile( cursor );

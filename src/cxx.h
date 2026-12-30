@@ -76,7 +76,7 @@
  * the header that's needed.
  * @endparblock
  *
- * @param parent_csr The parent cursor of the `TemplateRef`.
+ * @param vis_par_csr The visit parent cursor of the `TemplateRef`.
  * @param tmpl_csr The cursor of the class template the `TemplateRef`
  * references.
  * @return Returns said cursor (its definition, if any) or the null cursor if
@@ -85,7 +85,7 @@
  * the same file as the primary template.
  */
 NODISCARD
-CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr );
+CXCursor cxx_get_specialization( CXCursor vis_par_csr, CXCursor tmpl_csr );
 
 /**
  * Gets whether a call expression is via a C++ overloaded `operator->` and
@@ -260,7 +260,7 @@ bool is_cxx_mbr_ref_iwyu_exc( CXCursor obj_csr );
  * present, it serves as the "proxy" for any nested members within it.
  *
  * @param cursor The cursor for the the symbol.
- * @param parent_csr The parent of \a cursor.
+ * @param visit_par_csr The visit parent of \a cursor.
  * @param scope_csr The cursor representing the surrounding C++ class scope, if
  * any.
  * @return Returns `true` only if \a cursor is explicitly qualified.
@@ -268,7 +268,7 @@ bool is_cxx_mbr_ref_iwyu_exc( CXCursor obj_csr );
  * @note This function should be called only when the file being tidied is C++.
  */
 NODISCARD
-bool is_cxx_proxy_qual_ref_iwyu_exc( CXCursor cursor, CXCursor parent_csr,
+bool is_cxx_proxy_qual_ref_iwyu_exc( CXCursor cursor, CXCursor visit_par_csr,
                                      CXCursor scope_csr );
 
 ///////////////////////////////////////////////////////////////////////////////

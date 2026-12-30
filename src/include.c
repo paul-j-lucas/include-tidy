@@ -568,14 +568,14 @@ static void includes_cleanup( void ) {
  * @endparblock
  *
  * @param cursor The cursor for the symbol in the AST being visited.
- * @param parent_csr Not used.
+ * @param visit_par_csr The visit parent of \a cursor.
  * @param data A pointer to a includes_init_data.
  * @return Always returns `CXChildVisit_Continue`.
  */
 static enum CXChildVisitResult includes_init_visitor( CXCursor cursor,
-                                                      CXCursor parent_csr,
+                                                      CXCursor visit_par_csr,
                                                       CXClientData data ) {
-  (void)parent_csr;
+  (void)visit_par_csr;
 
   enum CXCursorKind const kind = clang_getCursorKind( cursor );
   if ( kind != CXCursor_InclusionDirective )

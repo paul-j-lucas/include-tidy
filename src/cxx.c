@@ -113,12 +113,12 @@ static bool is_cxx_mbr_fn_iwyu_exc( CXCursor call_csr, CXCursor fn_csr ) {
 
 ////////// extern functions ///////////////////////////////////////////////////
 
-CXCursor cxx_get_specialization( CXCursor parent_csr, CXCursor tmpl_csr ) {
+CXCursor cxx_get_specialization( CXCursor vis_par_csr, CXCursor tmpl_csr ) {
   enum CXCursorKind kind = clang_getCursorKind( tmpl_csr );
   if ( kind != CXCursor_ClassTemplate )
     return clang_getNullCursor();
 
-  CXCursor type_csr = tidy_Cursor_getUnderlyingType( parent_csr );
+  CXCursor type_csr = tidy_Cursor_getUnderlyingType( vis_par_csr );
   if ( tidy_Cursor_isInvalid( type_csr ) )
     return clang_getNullCursor();       // LCOV_EXCL_LINE
 
@@ -388,9 +388,9 @@ bool is_cxx_mbr_or_base_iwyu_exc( CXCursor dec_csr, CXCursor scope_csr ) {
     return true;
   }
 
-  CXCursor const dec_parent = clang_getCursorSemanticParent( dec_csr );
-  if ( clang_equalCursors( scope_csr, dec_parent ) ||
-       tidy_Cursor_isInheritedFrom( scope_csr, dec_parent ) ) {
+  CXCursor const dec_par_csr = clang_getCursorSemanticParent( dec_csr );
+  if ( clang_equalCursors( scope_csr, dec_par_csr ) ||
+       tidy_Cursor_isInheritedFrom( scope_csr, dec_par_csr ) ) {
     //
     // Don't add the symbol (and the header that declares it) if it's a member
     // (e.g., typedef, data member, etc.) declared within the current class or
@@ -413,7 +413,7 @@ bool is_cxx_mbr_or_base_iwyu_exc( CXCursor dec_csr, CXCursor scope_csr ) {
     //        value_type v = 42;
     //      }
     //
-    // Here, where scope_csr is Derived and dec_parent is Base, despite
+    // Here, where scope_csr is Derived and dec_par_csr is Base, despite
     // referencing value_type (declared in Base.hpp) inside Derived, Base (and
     // Base.hpp) is not needed because Derived.cpp includes Derived.hpp that
     // includes Base.hpp, and that's sufficient --- an IWYU exception.
@@ -444,8 +444,8 @@ bool is_cxx_mbr_ref_iwyu_exc( CXCursor obj_csr ) {
   //
   CXCursor const type_dec_csr = tidy_Cursor_getUnderlyingType( init_csr );
   if ( !tidy_Cursor_isInvalid( type_dec_csr ) ) {
-    CXCursor const sem_parent = clang_getCursorSemanticParent( type_dec_csr );
-    if ( tidy_Cursor_isClassDecl( sem_parent ) )
+    CXCursor const sem_par_csr = clang_getCursorSemanticParent( type_dec_csr );
+    if ( tidy_Cursor_isClassDecl( sem_par_csr ) )
       return true;
   }
 
@@ -492,7 +492,7 @@ bool is_cxx_mbr_ref_iwyu_exc( CXCursor obj_csr ) {
   return false;
 }
 
-bool is_cxx_proxy_qual_ref_iwyu_exc( CXCursor cursor, CXCursor parent_csr,
+bool is_cxx_proxy_qual_ref_iwyu_exc( CXCursor cursor, CXCursor visit_par_csr,
                                      CXCursor scope_csr ) {
   enum CXCursorKind const kind = clang_getCursorKind( cursor );
   if ( clang_isDeclaration( kind ) )    // not a reference
@@ -503,7 +503,7 @@ bool is_cxx_proxy_qual_ref_iwyu_exc( CXCursor cursor, CXCursor parent_csr,
   if ( unlikely( cursor_offset == 0 ) )
     return false;                       // LCOV_EXCL_LINE
 
-  CXSourceRange range = clang_getCursorExtent( parent_csr );
+  CXSourceRange range = clang_getCursorExtent( visit_par_csr );
   if ( unlikely( clang_Range_isNull( range ) ) )
     range = clang_getCursorExtent( cursor );  // LCOV_EXCL_LINE
   if ( unlikely( clang_Range_isNull( range ) ) )
@@ -565,7 +565,7 @@ bool is_cxx_proxy_qual_ref_iwyu_exc( CXCursor cursor, CXCursor parent_csr,
     if ( tidy_Cursor_isInvalid( qual_csr ) )
       break;                            // LCOV_EXCL_LINE
 
-    CXCursor const qual_parent = clang_getCursorSemanticParent( qual_csr );
+    CXCursor const qual_par_csr = clang_getCursorSemanticParent( qual_csr );
     CXCursor const canon_qual_csr =
       tidy_Cursor_getCanonicalTypeDeclaration( qual_csr );
 
@@ -574,7 +574,7 @@ bool is_cxx_proxy_qual_ref_iwyu_exc( CXCursor cursor, CXCursor parent_csr,
       matched = true;
     }
     else if ( tidy_Cursor_isClassDecl( scope_csr ) ) {
-      if ( clang_equalCursors( scope_csr, qual_parent ) ||
+      if ( clang_equalCursors( scope_csr, qual_par_csr ) ||
            clang_equalCursors( scope_csr, qual_csr ) ) {
         matched = true;
       }

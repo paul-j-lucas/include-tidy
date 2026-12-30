@@ -428,7 +428,7 @@ static CXFile get_symbol_file( CXCursor sym_csr,
  * @endparblock
  *
  * @param cursor The cursor to visit.
- * @param parent_csr The parent cursor of \a cursor.
+ * @param vis_par_csr The parent cursor of \a cursor.
  * @param dec_csr The declaration cursor of \a cursor.
  * @param svd The symbols_visitor_data to use.
  * @param rv_def_csr A pointer to receive the definition cursor of \a cursor
@@ -436,7 +436,7 @@ static CXFile get_symbol_file( CXCursor sym_csr,
  * @return Returns `true` only if the definition is needed.
  */
 NODISCARD
-static bool is_symbol_definition_needed( CXCursor cursor, CXCursor parent_csr,
+static bool is_symbol_definition_needed( CXCursor cursor, CXCursor vis_par_csr,
                                          CXCursor dec_csr,
                                          symbols_visitor_data const *svd,
                                          CXCursor *rv_def_csr ) {
@@ -445,7 +445,7 @@ static bool is_symbol_definition_needed( CXCursor cursor, CXCursor parent_csr,
   CXCursor cls_csr;
 
   if ( svd->source->lang == CXLanguage_CPlusPlus &&
-       tidy_Cursor_isOutOfLineDefinition( cursor, parent_csr, &cls_csr ) ) {
+       tidy_Cursor_isOutOfLineDefinition( cursor, vis_par_csr, &cls_csr ) ) {
     *rv_def_csr = clang_getCursorDefinition( cls_csr );
     return true;
   }
@@ -464,7 +464,7 @@ static bool is_symbol_definition_needed( CXCursor cursor, CXCursor parent_csr,
       return false;
   } // switch
 
-  CXType type = clang_getCanonicalType( clang_getCursorType( parent_csr ) );
+  CXType type = clang_getCanonicalType( clang_getCursorType( vis_par_csr ) );
   CXCursor const type_csr = clang_getTypeDeclaration( type );
   if ( tidy_Cursor_isInvalid( type_csr ) )
     return false;
@@ -893,14 +893,14 @@ static void symbols_cleanup( void ) {
  * Visits each symbol in a translation unit.
  *
  * @param cursor The cursor for the symbol in the AST being visited.
- * @param parent_csr Not used.
+ * @param vis_par_csr The visit parent of \a cursor.
  * @param data A pointer to a symbols_visitor_data.
  * @return Always returns `CXChildVisit_Continue`.
  */
 static enum CXChildVisitResult symbols_visitor( CXCursor cursor,
-                                                CXCursor parent_csr,
+                                                CXCursor vis_par_csr,
                                                 CXClientData data ) {
-  (void)parent_csr;
+  (void)vis_par_csr;
   assert( data != NULL );
   symbols_visitor_data *const svd = data;
 
@@ -943,7 +943,7 @@ static enum CXChildVisitResult symbols_visitor( CXCursor cursor,
 
   switch ( kind ) {
     case CXCursor_CallExpr:
-      if ( visit_CallExpr( cursor, parent_csr, svd ) )
+      if ( visit_CallExpr( cursor, vis_par_csr, svd ) )
         goto skip_children;
       break;
 
@@ -955,19 +955,19 @@ static enum CXChildVisitResult symbols_visitor( CXCursor cursor,
     case CXCursor_TypeAliasDecl:
     case CXCursor_TypedefDecl:
     case CXCursor_TypeRef:
-      visit_most_kinds( cursor, parent_csr, svd );
+      visit_most_kinds( cursor, vis_par_csr, svd );
       break;
 
     case CXCursor_FieldDecl:
-      visit_FieldDecl( cursor, parent_csr, svd );
+      visit_FieldDecl( cursor, vis_par_csr, svd );
       break;
 
     case CXCursor_MacroDefinition:
-      visit_MacroDefinition( cursor, parent_csr, svd );
+      visit_MacroDefinition( cursor, vis_par_csr, svd );
       break;
 
     case CXCursor_MemberRefExpr:
-      visit_MemberRefExpr( cursor, parent_csr, svd );
+      visit_MemberRefExpr( cursor, vis_par_csr, svd );
       break;
 
     case CXCursor_NamespaceRef:
@@ -979,7 +979,7 @@ static enum CXChildVisitResult symbols_visitor( CXCursor cursor,
       break;
 
     case CXCursor_OverloadedDeclRef:
-      visit_OverloadedDeclRef( cursor, parent_csr, svd );
+      visit_OverloadedDeclRef( cursor, vis_par_csr, svd );
       break;
 
     default:
@@ -1033,12 +1033,12 @@ skip_children:
  * Visits a `CXCursor_CallExpr` kind of cursor.
  *
  * @param call_csr The call expression's cursor to visit.
- * @param parent_csr The parent cursor of \a call_csr.
+ * @param vis_par_csr The parent cursor of \a call_csr.
  * @param svd The symbols_visitor_data to use.
  * @return Returns `true` only if we've already visited our child AST nodes (so
  * symbols_visitor() shouldn't).
  */
-static bool visit_CallExpr( CXCursor call_csr, CXCursor parent_csr,
+static bool visit_CallExpr( CXCursor call_csr, CXCursor vis_par_csr,
                             symbols_visitor_data *svd ) {
   assert( svd != NULL );
 
@@ -1074,7 +1074,7 @@ static bool visit_CallExpr( CXCursor call_csr, CXCursor parent_csr,
       return true;
   }
 
-  visit_most_kinds( call_csr, parent_csr, svd );
+  visit_most_kinds( call_csr, vis_par_csr, svd );
   return svd->source->lang == CXLanguage_CPlusPlus;
 }
 
@@ -1101,12 +1101,12 @@ static bool visit_CallExpr( CXCursor call_csr, CXCursor parent_csr,
  * @endparblock
  *
  * @param field_csr The field declaration's cursor to visit.
- * @param parent_csr Not used.
+ * @param vis_par_csr The visit parent of \a cursor.
  * @param svd The symbols_visitor_data to use.
  */
-static void visit_FieldDecl( CXCursor field_csr, CXCursor parent_csr,
+static void visit_FieldDecl( CXCursor field_csr, CXCursor vis_par_csr,
                              symbols_visitor_data *svd ) {
-  (void)parent_csr;
+  (void)vis_par_csr;
   assert( svd != NULL );
 
   CXSourceRange const field_range = tidy_getCursorExtent( field_csr );
@@ -1155,12 +1155,12 @@ static void visit_FieldDecl( CXCursor field_csr, CXCursor parent_csr,
  * @endparblock
  *
  * @param macro_csr The macro definition's cursor to visit.
- * @param parent_csr Not used.
+ * @param vis_par_csr The visit parent of \a cursor.
  * @param svd The symbols_visitor_data to use.
  */
-static void visit_MacroDefinition( CXCursor macro_csr, CXCursor parent_csr,
+static void visit_MacroDefinition( CXCursor macro_csr, CXCursor vis_par_csr,
                                    symbols_visitor_data *svd ) {
-  (void)parent_csr;
+  (void)vis_par_csr;
   assert( svd != NULL );
 
   CXSourceRange const macro_range = clang_getCursorExtent( macro_csr );
@@ -1204,10 +1204,10 @@ static void visit_MacroDefinition( CXCursor macro_csr, CXCursor parent_csr,
  * Visit most kinds of cursor.
  *
  * @param cursor The cursor to visit.
- * @param parent_csr The parent cursor of \a cursor.
+ * @param vis_par_csr The parent cursor of \a cursor.
  * @param svd The symbols_visitor_data to use.
  */
-static void visit_most_kinds( CXCursor cursor, CXCursor parent_csr,
+static void visit_most_kinds( CXCursor cursor, CXCursor vis_par_csr,
                               symbols_visitor_data *svd ) {
   assert( svd != NULL );
 
@@ -1229,8 +1229,8 @@ static void visit_most_kinds( CXCursor cursor, CXCursor parent_csr,
         if ( clang_equalCursors( dec_csr, svd->cxx_deferred_fn_csr ) )
           return;
 
-        CXCursor const scope_csr = sid_cxx_scope( svd, parent_csr );
-        if ( is_cxx_proxy_qual_ref_iwyu_exc( cursor, parent_csr, scope_csr ) )
+        CXCursor const scope_csr = sid_cxx_scope( svd, vis_par_csr );
+        if ( is_cxx_proxy_qual_ref_iwyu_exc( cursor, vis_par_csr, scope_csr ) )
           return;
         if ( is_cxx_mbr_or_base_iwyu_exc( dec_csr, scope_csr ) )
           return;
@@ -1245,7 +1245,7 @@ static void visit_most_kinds( CXCursor cursor, CXCursor parent_csr,
           // needed" check below.
           //
           CXCursor const spec_csr =
-            cxx_get_specialization( parent_csr, dec_csr );
+            cxx_get_specialization( vis_par_csr, dec_csr );
           if ( !clang_Cursor_isNull( spec_csr ) ) {
             maybe_add_cxx_spec_symbol( spec_csr, svd );
             return;
@@ -1257,7 +1257,7 @@ static void visit_most_kinds( CXCursor cursor, CXCursor parent_csr,
   }
 
   CXCursor def_csr;
-  if ( is_symbol_definition_needed( cursor, parent_csr, dec_csr, svd,
+  if ( is_symbol_definition_needed( cursor, vis_par_csr, dec_csr, svd,
                                     &def_csr ) ) {
     maybe_add_symbol( dec_csr, def_csr, svd );
   }
@@ -1267,12 +1267,12 @@ static void visit_most_kinds( CXCursor cursor, CXCursor parent_csr,
  * Visits a `CXCursor_MemberRefExpr` kind of cursor.
  *
  * @param mbr_ref_csr The member reference's cursor to visit.
- * @param parent_csr Not used.
+ * @param vis_par_csr The visit parent of \a cursor.
  * @param svd The symbols_visitor_data to use.
  */
-static void visit_MemberRefExpr( CXCursor mbr_ref_csr, CXCursor parent_csr,
+static void visit_MemberRefExpr( CXCursor mbr_ref_csr, CXCursor vis_par_csr,
                                  symbols_visitor_data *svd ) {
-  (void)parent_csr;
+  (void)vis_par_csr;
   assert( svd != NULL );
 
   CXCursor const mbr_csr = clang_getCursorReferenced( mbr_ref_csr );
@@ -1351,13 +1351,13 @@ skip:
  * invalid or null cursor.
  *
  * @param overloaded_csr The overloaded definition's cursor to visit.
- * @param parent_csr Not used.
+ * @param vis_par_csr The visit parent of \a cursor.
  * @param svd The symbols_visitor_data to use.
  */
 static void visit_OverloadedDeclRef( CXCursor overloaded_csr,
-                                     CXCursor parent_csr,
+                                     CXCursor vis_par_csr,
                                      symbols_visitor_data *svd ) {
-  (void)parent_csr;
+  (void)vis_par_csr;
   assert( svd != NULL );
 
   unsigned const num_decls = clang_getNumOverloadedDecls( overloaded_csr );

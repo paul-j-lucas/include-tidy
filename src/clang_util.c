@@ -106,14 +106,14 @@ static bool tidy_Cursor_isScopeDecl( CXCursor );
  * "find_name".
  *
  * @param cursor The cursor being visited.
- * @param parent_csr Not used.
+ * @param vis_par_csr The visit parent of \a cursor.
  * @param data The getCursorByName_data to use.
  * @return Returns either `CXChildVisit_Break` or `CXChildVisit_Recurse`.
  */
 static enum CXChildVisitResult getCursorByName_visitor( CXCursor cursor,
-                                                        CXCursor parent_csr,
+                                                        CXCursor vis_par_csr,
                                                         CXClientData data ) {
-  (void)parent_csr;
+  (void)vis_par_csr;
   assert( data != NULL );
 
   getCursorByName_data *const gcbnd = data;
@@ -167,16 +167,16 @@ skip:
  * child cursor, if any, of a cursor.
  *
  * @param cursor The cursor being visited.
- * @param parent_csr Not used.
+ * @param vis_par_csr The visit parent of \a cursor.
  * @param data A pointer to receive the first child cursor.
  * @return Always returns `CXChildVisit_Break`.
  *
  * @sa getFirstExprChild_visitor()
  */
 static enum CXChildVisitResult getFirstChild_visitor( CXCursor cursor,
-                                                      CXCursor parent_csr,
+                                                      CXCursor vis_par_csr,
                                                       CXClientData data ) {
-  (void)parent_csr;
+  (void)vis_par_csr;
   assert( data != NULL );
 
   CXCursor *const first_csr = data;
@@ -189,7 +189,7 @@ static enum CXChildVisitResult getFirstChild_visitor( CXCursor cursor,
  * first expression child cursor, if any, of a cursor.
  *
  * @param cursor The cursor being visited.
- * @param parent_csr Not used.
+ * @param vis_par_csr The visit parent of \a cursor.
  * @param data A pointer to receive the first expression child cursor.
  * @return Returns `CXChildVisit_Break` if \a cursor is an expression or
  * `CXChildVisit_Continue` otherwise.
@@ -197,9 +197,9 @@ static enum CXChildVisitResult getFirstChild_visitor( CXCursor cursor,
  * @sa getFirstChild_visitor()
  */
 static enum CXChildVisitResult getFirstExprChild_visitor( CXCursor cursor,
-                                                          CXCursor parent_csr,
+                                                          CXCursor vis_par_csr,
                                                           CXClientData data ) {
-  (void)parent_csr;
+  (void)vis_par_csr;
 
   enum CXCursorKind const kind = clang_getCursorKind( cursor );
   if ( clang_isExpression( kind ) ) {
@@ -225,13 +225,13 @@ static void getScopedName_impl( CXCursor cursor, getCursorName_fn name_fn,
   assert( name_fn != NULL );
   assert( sbuf != NULL );
 
-  CXCursor parent_csr = cursor;
+  CXCursor vis_par_csr = cursor;
   do {
-    parent_csr = clang_getCursorSemanticParent( parent_csr );
-  } while ( clang_Cursor_isInlineNamespace( parent_csr ) );
+    vis_par_csr = clang_getCursorSemanticParent( vis_par_csr );
+  } while ( clang_Cursor_isInlineNamespace( vis_par_csr ) );
 
-  if ( tidy_Cursor_isScopeDecl( parent_csr ) )
-    getScopedName_impl( parent_csr, name_fn, sbuf );
+  if ( tidy_Cursor_isScopeDecl( vis_par_csr ) )
+    getScopedName_impl( vis_par_csr, name_fn, sbuf );
 
   CXString const name_cxs = (*name_fn)( cursor );
   char const *const name = null_if_empty( clang_getCString( name_cxs ) );
@@ -273,14 +273,14 @@ static char* getScopedName_thunk( CXCursor cursor, getCursorName_fn name_fn ) {
  * cursor looking for a TypeRef to a class.
  *
  * @param cursor The cursor being visited.
- * @param parent_csr Not used.
+ * @param vis_par_csr The visit parent of \a cursor.
  * @param data A pointer to receive the type cursor.
  * @return Returns either `CXChildVisit_Break` or `CXChildVisit_Recurse`.
  */
 static enum CXChildVisitResult getTypeRef_visitor( CXCursor cursor,
-                                                   CXCursor parent_csr,
+                                                   CXCursor vis_par_csr,
                                                    CXClientData data ) {
-  (void)parent_csr;
+  (void)vis_par_csr;
 
   enum CXCursorKind const kind = clang_getCursorKind( cursor );
   switch ( kind ) {
@@ -306,15 +306,15 @@ static enum CXChildVisitResult getTypeRef_visitor( CXCursor cursor,
  * of a class looking for a base class.
  *
  * @param cursor The cursor being visited.
- * @param parent_csr Not used.
+ * @param vis_par_csr The visit parent of \a cursor.
  * @param data The isBaseClass_data to use.
  * @return Returns `CXChildVisit_Break` only if a base class is found;
  * otherwise returns `CXChildVisit_Continue`.
  */
 static enum CXChildVisitResult isBaseClass_visitor( CXCursor cursor,
-                                                    CXCursor parent_csr,
+                                                    CXCursor vis_par_csr,
                                                     CXClientData data ) {
-  (void)parent_csr;
+  (void)vis_par_csr;
 
   enum CXCursorKind const kind = clang_getCursorKind( cursor );
   if ( kind == CXCursor_CXXBaseSpecifier ) {
@@ -734,14 +734,14 @@ bool tidy_Cursor_isInheritedFrom( CXCursor cursor, CXCursor base_csr ) {
         return true;
     }
 
-    CXCursor parent_csr = clang_getCursorSemanticParent( cursor );
-    if ( unlikely( tidy_Cursor_isInvalid( parent_csr ) ||
-                   clang_equalCursors( parent_csr, cursor ) ) ) {
+    CXCursor par_csr = clang_getCursorSemanticParent( cursor );
+    if ( unlikely( tidy_Cursor_isInvalid( par_csr ) ||
+                   clang_equalCursors( par_csr, cursor ) ) ) {
       // LCOV_EXCL_START
-      parent_csr = clang_getCursorLexicalParent( cursor );
+      par_csr = clang_getCursorLexicalParent( cursor );
       // LCOV_EXCL_STOP
     }
-    cursor = parent_csr;
+    cursor = par_csr;
   } // while
 
   return false;
@@ -755,13 +755,14 @@ bool tidy_Cursor_isInheritedMemberFunctionCall( CXCursor expr_csr,
   expr_csr = tidy_Cursor_getVarInit( expr_csr );
   expr_csr = tidy_Cursor_skipUnexposedDown( expr_csr );
 
-  enum CXCursorKind const kind = clang_getCursorKind( expr_csr );
+  enum CXCursorKind kind = clang_getCursorKind( expr_csr );
   if ( kind != CXCursor_CallExpr )
     return false;                       // LCOV_EXCL_LINE
 
   // Get the class of the member function.
   CXCursor const callee_csr = tidy_Cursor_getFirstExposedChild( expr_csr );
-  if ( clang_getCursorKind( callee_csr ) != CXCursor_MemberRefExpr )
+  kind = clang_getCursorKind( callee_csr );
+  if ( kind != CXCursor_MemberRefExpr )
     return false;                       // LCOV_EXCL_LINE
   CXCursor const mbr_fn_csr = clang_getCursorReferenced( callee_csr );
   if ( clang_Cursor_isNull( mbr_fn_csr ) )
@@ -790,7 +791,7 @@ bool tidy_Cursor_isInheritedMemberFunctionCall( CXCursor expr_csr,
 }
 #endif /* NEED_tidy_Cursor_isInheritedMemberFunctionCall */
 
-bool tidy_Cursor_isOutOfLineDefinition( CXCursor cursor, CXCursor parent_csr,
+bool tidy_Cursor_isOutOfLineDefinition( CXCursor cursor, CXCursor vis_par_csr,
                                         CXCursor *rv_cls_csr ) {
   enum CXCursorKind const kind = clang_getCursorKind( cursor );
   switch ( kind ) {
@@ -801,7 +802,7 @@ bool tidy_Cursor_isOutOfLineDefinition( CXCursor cursor, CXCursor parent_csr,
     case CXCursor_VarDecl:
       if ( clang_isCursorDefinition( cursor ) ) {
         CXCursor const cls_csr = clang_getCursorSemanticParent( cursor );
-        bool const is_out_of_line = !clang_equalCursors( parent_csr, cls_csr );
+        bool const is_out_of_line = !clang_equalCursors( vis_par_csr, cls_csr );
         if ( is_out_of_line && rv_cls_csr != NULL )
           *rv_cls_csr = cls_csr;
         return is_out_of_line;
@@ -833,9 +834,10 @@ bool tidy_Cursor_isReservedName( CXCursor cursor, enum CXLanguageKind lang ) {
             is_reserved = true;
           break;
         case CXLanguage_CPlusPlus:;
-          CXCursor const parent_csr = clang_getCursorSemanticParent( cursor );
-          enum CXCursorKind const kind = clang_getCursorKind( parent_csr );
-          if ( kind == CXCursor_TranslationUnit )
+          CXCursor const sem_par_csr = clang_getCursorSemanticParent( cursor );
+          enum CXCursorKind const sem_par_kind =
+            clang_getCursorKind( sem_par_csr );
+          if ( sem_par_kind == CXCursor_TranslationUnit )
             is_reserved = true;
           break;
         default:
