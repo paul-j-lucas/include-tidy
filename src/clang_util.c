@@ -481,7 +481,8 @@ static bool tidy_Cursor_isInheritable( CXCursor cursor ) {
  * specialization of one.
  *
  * @remarks Such cursors can't be matched via `clang_getCursorUSR()` since an
- * instantiation's USR is different from its declaration's.
+ * instantiation's USR (Unified Symbol Resolution) is different from its
+ * declaration's.
  *
  * @param cursor The cursor to check.
  * @return Returns `true` only if \a cursor is, or is nested within, a class

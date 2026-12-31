@@ -309,7 +309,8 @@ static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
  * header that declares is as necessary.
  *
  * @param sym_name The name of the symbol.  Ownership is taken.
- * @param sym_key The key (USR) of the symbol.  Ownership is taken.
+ * @param sym_key The key (USR: Unified Symbol Resolution) of the symbol.
+ * Ownership is taken.
  * @param sym_file The file that contains the declaration of the symbol.
  * @param svd The symbols_vtor_data to use.
  *
@@ -668,8 +669,8 @@ CXCursor macro_Token_getScopedNameCursor( CXTranslationUnit tu,
  *    (e.g., `std::less` &rarr; `<functional>`) doesn't override the header
  *    that declares the specialization.
  *
- *  + The key is the specialization's own USR since tidy_getCursorUSR() maps
- *    specializations to their primary template.
+ *  + The key is the specialization's own USR (Unified Symbol Resolution) since
+ *    tidy_getCursorUSR() maps specializations to their primary template.
  *
  * @endparblock
  *
