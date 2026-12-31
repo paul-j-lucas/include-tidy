@@ -129,9 +129,9 @@ static bool get_cxx_std_header( char const *basename, strbuf_t *rv_path_buf ) {
  * @param data A pointer to the tidy_source being tidied.
  * @return Always returns `CXChildVisit_Continue`.
  */
-static enum CXChildVisitResult implicit_proxies_visitor( CXCursor cursor,
-                                                         CXCursor visit_par_csr,
-                                                         CXClientData data ) {
+static enum CXChildVisitResult implicit_proxies_vtor( CXCursor cursor,
+                                                      CXCursor visit_par_csr,
+                                                      CXClientData data ) {
   (void)visit_par_csr;
   enum CXCursorKind const kind = clang_getCursorKind( cursor );
   if ( kind != CXCursor_InclusionDirective )
@@ -261,7 +261,7 @@ void source_implicit_proxies( tidy_source const *source ) {
 
   CXCursor const cursor = clang_getTranslationUnitCursor( source->tu );
   clang_visitChildren(
-    cursor, &implicit_proxies_visitor, CONST_CAST( tidy_source*, source )
+    cursor, &implicit_proxies_vtor, CONST_CAST( tidy_source*, source )
   );
 }
 

@@ -76,7 +76,7 @@
  * the header that's needed.
  * @endparblock
  *
- * @param vis_par_csr The visit parent cursor of the `TemplateRef`.
+ * @param vtor_par_csr The visit parent cursor of the `TemplateRef`.
  * @param tmpl_csr The cursor of the class template the `TemplateRef`
  * references.
  * @return Returns said cursor (its definition, if any) or the null cursor if
@@ -85,7 +85,7 @@
  * the same file as the primary template.
  */
 NODISCARD
-CXCursor cxx_get_specialization( CXCursor vis_par_csr, CXCursor tmpl_csr );
+CXCursor cxx_get_specialization( CXCursor vtor_par_csr, CXCursor tmpl_csr );
 
 /**
  * Gets whether a call expression is via a C++ overloaded `operator->` and
@@ -142,7 +142,7 @@ bool is_cxx_arrow_iwyu_exc( CXCursor call_csr, CXCursor mbr_cls_csr );
  *
  * @note This function should be called only when the file being tidied is C++.
  *
- * @sa symbols_visitor_data::cxx_deferred_fn_csr
+ * @sa symbols_vtor_data::cxx_deferred_fn_csr
  */
 NODISCARD
 bool is_cxx_fn_iwyu_exc( CXCursor call_csr, CXCursor fn_csr );

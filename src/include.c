@@ -98,7 +98,7 @@ typedef struct  statistics                statistics;
 ////////// structs ////////////////////////////////////////////////////////////
 
 /**
- * Additional data passed to includes_init_visitor().
+ * Additional data passed to includes_init_vtor().
  */
 struct includes_init_data {
   tidy_source const  *source;                   ///< Source file being tidied.
@@ -133,8 +133,8 @@ struct statistics {
 ////////// local functions ////////////////////////////////////////////////////
 
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
-static void         ii_matrix_visitor( CXFile, CXSourceLocation*, unsigned,
-                                       CXClientData );
+static void         ii_matrix_vtor( CXFile, CXSourceLocation*, unsigned,
+                                    CXClientData );
 #endif /* NEED_II_MATRIX */
 
 NODISCARD
@@ -249,7 +249,7 @@ static void ii_matrix_init( tidy_source const *source, unsigned N ) {
       ii_matrix[i][j] = 0;
   } // for
 
-  clang_getInclusions( source->tu, &ii_matrix_visitor, source->file );
+  clang_getInclusions( source->tu, &ii_matrix_vtor, source->file );
 
   for ( unsigned k = 0; k < N; ++k ) {
     for ( unsigned i = 0; i < N; ++i ) {
@@ -275,9 +275,9 @@ static void ii_matrix_init( tidy_source const *source, unsigned N ) {
  * @param inclusion_len The length of \a inclusion_stack.
  * @param data The `CXFile` for a source_path.
  */
-static void ii_matrix_visitor( CXFile included_file,
-                               CXSourceLocation *inclusion_stack,
-                               unsigned inclusion_len, CXClientData data ) {
+static void ii_matrix_vtor( CXFile included_file,
+                            CXSourceLocation *inclusion_stack,
+                            unsigned inclusion_len, CXClientData data ) {
   assert( data != NULL );
 
   if ( included_file == NULL || inclusion_len == 0 )
@@ -572,9 +572,9 @@ static void includes_cleanup( void ) {
  * @param data A pointer to a includes_init_data.
  * @return Always returns `CXChildVisit_Continue`.
  */
-static enum CXChildVisitResult includes_init_visitor( CXCursor cursor,
-                                                      CXCursor visit_par_csr,
-                                                      CXClientData data ) {
+static enum CXChildVisitResult includes_init_vtor( CXCursor cursor,
+                                                   CXCursor visit_par_csr,
+                                                   CXClientData data ) {
   (void)visit_par_csr;
 
   enum CXCursorKind const kind = clang_getCursorKind( cursor );
@@ -1395,7 +1395,7 @@ void source_includes( tidy_source const *source ) {
 
   CXCursor cursor = clang_getTranslationUnitCursor( source->tu );
   includes_init_data iid = { .source = source };
-  clang_visitChildren( cursor, &includes_init_visitor, &iid );
+  clang_visitChildren( cursor, &includes_init_vtor, &iid );
 
 #ifdef NEED_II_MATRIX                   /* See comment above ii_matrix def. */
   ii_matrix_init( source, include_set.size + 1 );

@@ -113,12 +113,12 @@ static bool is_cxx_mbr_fn_iwyu_exc( CXCursor call_csr, CXCursor fn_csr ) {
 
 ////////// extern functions ///////////////////////////////////////////////////
 
-CXCursor cxx_get_specialization( CXCursor vis_par_csr, CXCursor tmpl_csr ) {
+CXCursor cxx_get_specialization( CXCursor vtor_par_csr, CXCursor tmpl_csr ) {
   enum CXCursorKind kind = clang_getCursorKind( tmpl_csr );
   if ( kind != CXCursor_ClassTemplate )
     return clang_getNullCursor();
 
-  CXCursor type_csr = tidy_Cursor_getUnderlyingType( vis_par_csr );
+  CXCursor type_csr = tidy_Cursor_getUnderlyingType( vtor_par_csr );
   if ( tidy_Cursor_isInvalid( type_csr ) )
     return clang_getNullCursor();       // LCOV_EXCL_LINE
 
