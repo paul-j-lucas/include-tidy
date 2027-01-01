@@ -1,7 +1,7 @@
 /**
  * Test derived from PJL Libarary.
  *
- * Copyright (C) 2017-2026 Paul J. Lucas, et al.
+ * Copyright (C) 2017-2027 Paul J. Lucas, et al.
  *
  * @sa https://github.com/paul-j-lucas/cdecl
  * @sa https://github.com/paul-j-lucas/include-tidy

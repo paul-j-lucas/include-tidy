@@ -1,7 +1,7 @@
 /**
  * Test derived from SWISH++.
  *
- * Copyright (C) 1998-2026 Paul J. Lucas
+ * Copyright (C) 1998-2027 Paul J. Lucas
  *
  * @sa https://github.com/paul-j-lucas/swishxx
  */

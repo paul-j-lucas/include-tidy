@@ -1,7 +1,7 @@
 /**
  * Test derived from cdecl.
  *
- * Copyright (C) 2017-2026 Paul J. Lucas
+ * Copyright (C) 2017-2027 Paul J. Lucas
  *
  * @sa https://github.com/paul-j-lucas/cdecl
  */
