@@ -1,3 +1,8 @@
+2027-01-01  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * clang_util.c, clang_util.h, str_util.c, str_util.h, str_util_test.c,
+     verbose.c: str_is_any now returns int.
+
 2026-12-29  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * options.c: Now merging multiple --verbose options.
