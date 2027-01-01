@@ -193,12 +193,12 @@ static void tidy_Cursor_printAbridgedTokens( CXCursor cursor ) {
   array_t cursor_ranges = ARRAY_INIT( sizeof( CXSourceRange ) );
   clang_visitChildren( cursor, cursor_ranges_vtor, &cursor_ranges );
 
-  bool                      eliding_tokens = false;
-  enum CXLanguageKind const lang = clang_getCursorLanguage( cursor );
-  bool                      prev_token_is_semicolon = false;
-  bool                      prev_token_is_space_after_keyword = false;
-  CXTokenKind               prev_token_kind = STATIC_CAST( CXTokenKind, -1 );
-  bool                      printed_anything = false;
+  bool        eliding_tokens = false;
+  bool const  is_cxx = clang_getCursorLanguage(cursor) == CXLanguage_CPlusPlus;
+  bool        prev_token_is_semicolon = false;
+  bool        prev_token_is_space_after_keyword = false;
+  CXTokenKind prev_token_kind = STATIC_CAST( CXTokenKind, -1 );
+  bool        printed_anything = false;
 
   for ( unsigned i = 0; i < token_count; ++i ) {
     CXTokenKind const token_kind = clang_getTokenKind( tokens[i] );
@@ -239,8 +239,8 @@ static void tidy_Cursor_printAbridgedTokens( CXCursor cursor ) {
     prev_token_is_semicolon = strcmp( token_cs, ";" ) == 0;
     prev_token_kind = token_kind;
     prev_token_is_space_after_keyword = prev_token_kind == CXToken_Keyword &&
-      (str_is_any_list( token_cs, "for", "if", "switch", "while" ) ||
-       (lang == CXLanguage_CPlusPlus && str_is_any_list( token_cs, "catch" )));
+      (str_is_any_list( token_cs, "for", "if", "switch", "while" ) != -1 ||
+       (is_cxx && str_is_any_list( token_cs, "catch" ) != -1));
 
     clang_disposeString( token_cxs );
   } // for

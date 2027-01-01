@@ -54,16 +54,15 @@ char* strdup_or_exit( char const *s ) {
   return dup;
 }
 
-bool str_is_any( char const *s, char const *const strings[static 1] ) {
+int str_is_any( char const *s, char const *const values[static 1] ) {
   assert( s != NULL );
 
-  for (;;) {
-    char const *const next = *strings++;
-    if ( next == NULL )
-      return false;
-    if ( strcmp( s, next ) == 0 )
-      return true;
+  for ( int i = 0; values[i] != NULL; ++i ) {
+    if ( strcmp( s, values[i] ) == 0 )
+      return i;
   } // for
+
+  return -1;
 }
 
 // See comment for NONCONST_OVERLOAD regarding ().

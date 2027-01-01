@@ -704,7 +704,7 @@ bool tidy_Token_isSpellingEqualTo( CXTranslationUnit tu, CXToken token,
  */
 NODISCARD
 int tidy_Token_isSpellingEqualToAny_impl( CXTranslationUnit tu, CXToken token,
-                                          char const *values[] );
+                                          char const *values[static 1] );
 
 ///////////////////////////////////////////////////////////////////////////////
 

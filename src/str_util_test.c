@@ -46,16 +46,16 @@ static bool test_str_is_any( void ) {
     "apple", "banana", "cherry", NULL
   };
 
-  TEST( str_is_any( "apple", TEST_STRINGS ) );
-  TEST( str_is_any( "banana", TEST_STRINGS ) );
-  TEST( str_is_any( "cherry", TEST_STRINGS ) );
+  TEST( str_is_any( "apple", TEST_STRINGS ) != -1 );
+  TEST( str_is_any( "banana", TEST_STRINGS ) != -1 );
+  TEST( str_is_any( "cherry", TEST_STRINGS ) != -1 );
 
-  TEST( !str_is_any( "app", TEST_STRINGS ) );
-  TEST( !str_is_any( "orange", TEST_STRINGS ) );
-  TEST( !str_is_any( "", TEST_STRINGS ) );
+  TEST( str_is_any( "app", TEST_STRINGS ) == -1 );
+  TEST( str_is_any( "orange", TEST_STRINGS ) == -1 );
+  TEST( str_is_any( "", TEST_STRINGS ) == -1 );
 
   static char const *const EMPTY_STRINGS[] = { NULL };
-  TEST( !str_is_any( "apple", EMPTY_STRINGS ) );
+  TEST( str_is_any( "apple", EMPTY_STRINGS ) == -1 );
 
   TEST_FUNC_END();
 }

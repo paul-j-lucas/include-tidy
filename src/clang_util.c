@@ -1181,20 +1181,12 @@ bool tidy_Token_isSpellingEqualTo( CXTranslationUnit tu, CXToken token,
 }
 
 int tidy_Token_isSpellingEqualToAny_impl( CXTranslationUnit tu, CXToken token,
-                                          char const *values[] ) {
+                                          char const *values[static 1] ) {
   assert( values != NULL );
 
   CXString const    token_cxs = clang_getTokenSpelling( tu, token );
   char const *const token_cs = clang_getCString( token_cxs );
-
-  int equal_idx = -1;
-
-  for ( int i = 0; values[i] != NULL; ++i ) {
-    if ( strcmp( token_cs, values[i] ) == 0 ) {
-      equal_idx = i;
-      break;
-    }
-  } // for
+  int const         equal_idx = str_is_any( token_cs, values );
 
   clang_disposeString( token_cxs );
   return equal_idx;

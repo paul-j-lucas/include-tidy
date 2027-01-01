@@ -142,12 +142,12 @@ inline bool str_ends_with( char const *s, char const *end, size_t end_len ) {
  *
  * @param s The string to look for.
  * @param strings The NULL terminated array of strings to look at.
- * @return Returns `true` only if \a s is among \a strings.
+ * @return Returns the index of the matched value or -1 for none.
  *
  * @sa str_is_any_list()
  */
 NODISCARD
-bool str_is_any( char const *s, char const *const strings[static 1] );
+int str_is_any( char const *s, char const *const strings[static 1] );
 
 /**
  * Convenience macro for calling str_is_any() constructing a compound array of
@@ -155,7 +155,7 @@ bool str_is_any( char const *s, char const *const strings[static 1] );
  *
  * @param S The string to look for.
  * @param ... The strings to look at.
- * @return Returns `true` only if \a S is among ...
+ * @return Returns the index of the matched value or -1 for none.
  */
 #define str_is_any_list(S,...)                                        \
   str_is_any( (S),                                                    \
