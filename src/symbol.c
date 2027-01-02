@@ -309,7 +309,8 @@ static void add_symbol( CXCursor name_csr, CXCursor sym_csr, CXFile sym_file,
  * Adds a symbol having the given name and key to the global set and marks the
  * header that declares is as necessary.
  *
- * @param sym_name The name of the symbol.  Ownership is taken.
+ * @param sym_name The name of the symbol.  For C++, it is fully qualified.
+ * Ownership is taken.
  * @param sym_key The key (USR: Unified Symbol Resolution) of the symbol.
  * Ownership is taken.
  * @param sym_file The file that contains the declaration of the symbol.
