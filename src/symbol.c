@@ -691,15 +691,14 @@ static void maybe_add_cxx_spec_symbol( CXCursor spec_csr,
   char *const sym_name = tidy_Cursor_getScopedDisplayName( spec_csr );
   if ( cfg_symbol_is_ignored( sym_name, svd->source->path ) ) {
     free( sym_name );
-    return;
   }
-
-  CXCursor const canon_csr = clang_getCanonicalCursor( spec_csr );
-  char *sym_key = tidy_dupCString( clang_getCursorUSR( canon_csr ) );
-  if ( sym_key == NULL )
-    sym_key = tidy_getCursorUSR( spec_csr );  // LCOV_EXCL_LINE
-
-  add_symbol_impl( sym_name, sym_key, spec_file, svd );
+  else {
+    CXCursor const canon_csr = clang_getCanonicalCursor( spec_csr );
+    char *sym_key = tidy_dupCString( clang_getCursorUSR( canon_csr ) );
+    if ( sym_key == NULL )
+      sym_key = tidy_getCursorUSR( spec_csr );  // LCOV_EXCL_LINE
+    add_symbol_impl( sym_name, sym_key, spec_file, svd );
+  }
 }
 
 /**
