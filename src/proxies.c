@@ -56,12 +56,13 @@
 
 /**
  * Given a C header \a c_name, e.g., `string.h`, gets its corresponding C++
- * header name, e.g., `cstring`.
+ * header name, e.g., `cstring`, but only if the C++ header name is actually a
+ * standard C++ header.
  *
  * @param c_name The C header name.
  * @param rv_path_buf A path buffer to receive the C++ header name, if any.
  * @return Returns `true` only if only if \a c_name has a filename extension of
- * `.h`.
+ * `.h` and the C++ header name is actually a standard C++ header.
  */
 NODISCARD
 static bool get_c_cxx_header( char const *c_name, strbuf_t *rv_path_buf ) {
@@ -84,7 +85,7 @@ static bool get_c_cxx_header( char const *c_name, strbuf_t *rv_path_buf ) {
 
   strbuf_putc( rv_path_buf, 'c' );
   strbuf_putsn( rv_path_buf, c_name, base_len );
-  return true;
+  return cfg_is_standard_include( rv_path_buf->str, CXLanguage_CPlusPlus );
 }
 
 /**
