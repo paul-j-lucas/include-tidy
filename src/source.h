@@ -69,8 +69,8 @@ struct tidy_source {
    */
   array_t const      *ptu_argv;
 
-  unsigned          includes_missing;   ///< Number of missing includes.
-  unsigned          includes_unneeded;  ///< Number of unneeded includes.
+  unsigned            includes_missing;   ///< Number of missing includes.
+  unsigned            includes_unneeded;  ///< Number of unneeded includes.
 };
 
 ////////// extern functions ///////////////////////////////////////////////////
