@@ -68,6 +68,7 @@ include_tidy_SOURCES =	array.c array.h \
 			color.c color.h \
 			compiler.c compiler.h \
 			cxx.c cxx.h \
+			cxx_iwyu.c cxx_iwyu.h \
 			fnv1a.c fnv1a.h \
 			hash_table.c hash_table.h \
 			include-tidy.c include-tidy.h \

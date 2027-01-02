@@ -29,6 +29,7 @@
 #include "cfg.h"
 #include "clang_util.h"
 #include "cxx.h"
+#include "cxx_iwyu.h"
 #include "fnv1a.h"
 #include "hash_table.h"
 #include "include-tidy.h"
