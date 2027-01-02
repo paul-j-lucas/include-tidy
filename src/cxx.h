@@ -28,11 +28,15 @@
 
 // local
 #include "pjl_config.h"
+#include "strbuf.h"
 
 /// @cond DOXYGEN_IGNORE
 
 // libclang
 #include <clang-c/Index.h>
+
+// standard
+#include <stdbool.h>
 
 /// @endcond
 
@@ -80,6 +84,33 @@
  */
 NODISCARD
 CXCursor cxx_get_specialization( CXCursor vtor_par_csr, CXCursor tmpl_csr );
+
+/**
+ * Given a C header \a c_name, e.g., `string.h`, gets its corresponding C++
+ * header name, e.g., `cstring`, but only if the C++ header name is actually a
+ * standard C++ header.
+ *
+ * @param c_name The C header name.
+ * @param rv_path_buf A path buffer to receive the C++ header name, if any.
+ * @return Returns `true` only if only if \a c_name has a filename extension of
+ * `.h` and the C++ header name is actually a standard C++ header.
+ */
+NODISCARD
+bool get_c_cxx_header( char const *c_name, strbuf_t *rv_path_buf );
+
+/**
+ * Gets the name of the standard C++ header that \a basename is likely an
+ * implementation detail of, e.g., given `vector.h` (as from libc++'s
+ * `__vector/vector.h`), gets `vector`.
+ *
+ * @param basename The basename of the (non-standard) implementation header.
+ * @param rv_path_buf A path buffer to receive the standard header name, if
+ * any.
+ * @return Returns `true` only if \a basename has a header extension and its
+ * name without that extension is a standard header.
+ */
+NODISCARD
+bool get_cxx_std_header( char const *basename, strbuf_t *rv_path_buf );
 
 ///////////////////////////////////////////////////////////////////////////////
 

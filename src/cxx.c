@@ -26,14 +26,21 @@
 // local
 #include "pjl_config.h"
 #include "cxx.h"
+#include "cfg.h"
 #include "clang_util.h"
+#include "lang.h"
+#include "path_util.h"
+#include "strbuf.h"
+#include "util.h"
 
 /// @cond DOXYGEN_IGNORE
 
 // libclang
+#include <assert.h>
 #include <clang-c/Index.h>
 
 // standard
+#include <stdbool.h>
 #include <stdlib.h>
 
 /// @endcond
@@ -131,6 +138,50 @@ CXCursor cxx_get_specialization( CXCursor vtor_par_csr, CXCursor tmpl_csr ) {
     return clang_getNullCursor();
 
   return spec_csr;
+}
+
+bool get_c_cxx_header( char const *c_name, strbuf_t *rv_path_buf ) {
+  assert( c_name != NULL );
+
+  char const *const ext = path_ext( c_name );
+  if ( ext == NULL )
+    return false;                       // LCOV_EXCL_LINE
+  tidy_ext const *const text = ext_find( ext );
+  if ( text == NULL )
+    return false;                       // LCOV_EXCL_LINE
+  if ( text->lang != CXLanguage_C )
+    return false;                       // LCOV_EXCL_LINE
+  if ( !text->is_header )
+    return false;                       // LCOV_EXCL_LINE
+
+  char const *const dot = ext - 1;
+  size_t const base_len = STATIC_CAST( size_t, dot - c_name );
+  assert( base_len > 0 );
+
+  strbuf_putc( rv_path_buf, 'c' );
+  strbuf_putsn( rv_path_buf, c_name, base_len );
+  return cfg_is_standard_include( rv_path_buf->str, CXLanguage_CPlusPlus );
+}
+
+bool get_cxx_std_header( char const *basename, strbuf_t *rv_path_buf ) {
+  assert( basename != NULL );
+  assert( rv_path_buf != NULL );
+
+  char const *const ext = path_ext( basename );
+  if ( ext == NULL )
+    return false;
+  tidy_ext const *const text = ext_find( ext );
+  if ( text == NULL )
+    return false;                       // LCOV_EXCL_LINE
+  if ( !text->is_header )
+    return false;                       // LCOV_EXCL_LINE
+
+  char const *const dot = ext - 1;
+  size_t const base_len = STATIC_CAST( size_t, dot - basename );
+  assert( base_len > 0 );
+
+  strbuf_putsn( rv_path_buf, basename, base_len );
+  return cfg_is_standard_include( rv_path_buf->str, CXLanguage_CPlusPlus );
 }
 
 ///////////////////////////////////////////////////////////////////////////////

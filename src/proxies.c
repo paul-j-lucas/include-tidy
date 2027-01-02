@@ -27,8 +27,8 @@
 #include "pjl_config.h"
 #include "proxies.h"
 #include "cfg.h"
+#include "cxx.h"
 #include "include.h"
-#include "lang.h"
 #include "path_util.h"
 #include "source.h"
 #include "strbuf.h"
@@ -53,73 +53,6 @@
  */
 
 ////////// local functions ////////////////////////////////////////////////////
-
-/**
- * Given a C header \a c_name, e.g., `string.h`, gets its corresponding C++
- * header name, e.g., `cstring`, but only if the C++ header name is actually a
- * standard C++ header.
- *
- * @param c_name The C header name.
- * @param rv_path_buf A path buffer to receive the C++ header name, if any.
- * @return Returns `true` only if only if \a c_name has a filename extension of
- * `.h` and the C++ header name is actually a standard C++ header.
- */
-NODISCARD
-static bool get_c_cxx_header( char const *c_name, strbuf_t *rv_path_buf ) {
-  assert( c_name != NULL );
-
-  char const *const ext = path_ext( c_name );
-  if ( ext == NULL )
-    return false;                       // LCOV_EXCL_LINE
-  tidy_ext const *const text = ext_find( ext );
-  if ( text == NULL )
-    return false;                       // LCOV_EXCL_LINE
-  if ( text->lang != CXLanguage_C )
-    return false;                       // LCOV_EXCL_LINE
-  if ( !text->is_header )
-    return false;                       // LCOV_EXCL_LINE
-
-  char const *const dot = ext - 1;
-  size_t const base_len = STATIC_CAST( size_t, dot - c_name );
-  assert( base_len > 0 );
-
-  strbuf_putc( rv_path_buf, 'c' );
-  strbuf_putsn( rv_path_buf, c_name, base_len );
-  return cfg_is_standard_include( rv_path_buf->str, CXLanguage_CPlusPlus );
-}
-
-/**
- * Gets the name of the standard C++ header that \a basename is likely an
- * implementation detail of, e.g., given `vector.h` (as from libc++'s
- * `__vector/vector.h`), gets `vector`.
- *
- * @param basename The basename of the (non-standard) implementation header.
- * @param rv_path_buf A path buffer to receive the standard header name, if
- * any.
- * @return Returns `true` only if \a basename has a header extension and its
- * name without that extension is a standard header.
- */
-NODISCARD
-static bool get_cxx_std_header( char const *basename, strbuf_t *rv_path_buf ) {
-  assert( basename != NULL );
-  assert( rv_path_buf != NULL );
-
-  char const *const ext = path_ext( basename );
-  if ( ext == NULL )
-    return false;
-  tidy_ext const *const text = ext_find( ext );
-  if ( text == NULL )
-    return false;                       // LCOV_EXCL_LINE
-  if ( !text->is_header )
-    return false;                       // LCOV_EXCL_LINE
-
-  char const *const dot = ext - 1;
-  size_t const base_len = STATIC_CAST( size_t, dot - basename );
-  assert( base_len > 0 );
-
-  strbuf_putsn( rv_path_buf, basename, base_len );
-  return cfg_is_standard_include( rv_path_buf->str, CXLanguage_CPlusPlus );
-}
 
 /**
  * Visits each `#include` directive in a translation unit for initializing
