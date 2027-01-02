@@ -337,6 +337,7 @@ declares-symbols = [
 
 ["sys/time.h"]
 declares-symbols = [
+  "itimerval",
   "timeval"
 ]
 
