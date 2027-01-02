@@ -236,6 +236,7 @@ $ include-tidy -Xtidy --directory=data -Xtidy --no-config-layers -Xtidy --config
 // tidy |   "isspace" -> [ "cctype" ]
 // tidy |   "isupper" -> [ "cctype" ]
 // tidy |   "isxdigit" -> [ "cctype" ]
+// tidy |   "itimerval" -> [ "sys/time.h" ]
 // tidy |   "ntohl" -> [ "arpa/inet.h" ]
 // tidy |   "ntohll" -> [ "arpa/inet.h" ]
 // tidy |   "ntohs" -> [ "arpa/inet.h" ]
